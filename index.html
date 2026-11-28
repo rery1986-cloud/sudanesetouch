@@ -1873,14 +1873,31 @@ async function showDisputeDetail(id, box) {
     async function persistProviderProfileToSupabase(profile, authUserId) {
       await ensureProviderRow(profile, authUserId);
     }
+    function showSvcSaveBanner(service, prov) {
+      try {
+        const old = document.getElementById("svcSaveBanner"); if (old) old.remove();
+        const el = document.createElement("div"); el.id = "svcSaveBanner";
+        el.className = "fixed top-4 left-1/2 -translate-x-1/2 z-[200] max-w-md w-[92%] bg-rose-700 text-white px-4 py-3 rounded-2xl shadow-2xl text-sm font-semibold space-y-2";
+        const msg = document.createElement("div");
+        msg.textContent = "⚠ لم تُحفظ الخدمة على الخادم، ولن تراها العميلات حتى تُحفظ." + (service && service.sync_error ? " (" + service.sync_error + ")" : "");
+        const row = document.createElement("div"); row.className = "flex gap-2";
+        const retry = document.createElement("button"); retry.type = "button"; retry.className = "px-3 py-1 rounded-lg bg-white text-rose-700 font-bold text-xs"; retry.textContent = "إعادة المحاولة";
+        retry.onclick = async () => { retry.disabled = true; const ok = await persistServiceToSupabase(service, prov); if (ok) { el.remove(); saveDB(); renderMain(); showToast("✓ تم حفظ الخدمة على الخادم"); } else { retry.disabled = false; msg.textContent = "⚠ ما زالت الخدمة غير محفوظة على الخادم. (" + (service.sync_error || "") + ")"; } };
+        const close = document.createElement("button"); close.type = "button"; close.className = "px-3 py-1 rounded-lg bg-rose-900 text-white font-bold text-xs"; close.textContent = "إغلاق"; close.onclick = () => el.remove();
+        row.appendChild(retry); row.appendChild(close); el.appendChild(msg); el.appendChild(row); document.body.appendChild(el);
+      } catch (e) {}
+    }
     async function persistServiceToSupabase(service, providerProfile) {
-      const user = currentUser(); if (!supabaseClient || !user?.auth_user_id || !service || !providerProfile) return;
+      const user = currentUser(); if (!supabaseClient || !user?.auth_user_id || !service || !providerProfile) { if (service) service.sync_error = "لم يتم التعرف على حسابك، سجّلي الخروج ثم الدخول وحاولي مجدداً."; return false; }
       if (!providerProfile.supabase_id) await ensureProviderRow(providerProfile, user.auth_user_id);
-      if (!providerProfile.supabase_id) return;
+      if (!providerProfile.supabase_id) { service.sync_error = "تعذر حفظ ملفك المهني على الخادم."; return false; }
       const cat = (db.categories || []).find(c => c.id === service.category_id);
       const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), status: "published" };
       const result = service.supabase_id ? await supabaseClient.from("service_offers").update(payload).eq("id", service.supabase_id).select("id").maybeSingle() : await supabaseClient.from("service_offers").insert(payload).select("id").single();
-      if (result.error) { console.warn("Supabase service save failed:", result.error.message); showToast("تعذر حفظ الخدمة على الخادم: " + result.error.message, "error"); } else if (result.data?.id) service.supabase_id = result.data.id;
+      if (result.error) { console.warn("Supabase service save failed:", result.error.message); service.sync_error = result.error.message; showToast("تعذر حفظ الخدمة على الخادم: " + result.error.message, "error"); return false; }
+      if (result.data?.id) service.supabase_id = result.data.id;
+      service.sync_error = "";
+      return !!service.supabase_id;
     }
     async function createBookingOnServer(service, fd) {
       const user = currentUser();
@@ -3663,6 +3680,10 @@ async function showDisputeDetail(id, box) {
               <input name="description" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="وصف مختصر للخدمة" />
               <button type="submit" class="btn-rose w-full py-2.5 rounded-xl text-sm font-bold">+ إضافة الخدمة</button>
             </form>
+            <div id="mySvcSyncBox" class="glass-card p-4 rounded-3xl space-y-2 text-xs">
+              <h3 class="font-bold text-sm text-[#4A332A]">خدماتي وحالة الحفظ</h3>
+              ${mySvcs.length ? mySvcs.map(s => '<div class="flex items-center justify-between gap-2"><span class="font-semibold">' + esc(s.title) + " • " + esc(String(s.price_sar || 0)) + '</span>' + (s.supabase_id ? '<span class="text-emerald-700 font-bold">✓ محفوظة على الخادم</span>' : '<span class="flex items-center gap-2"><span class="text-rose-700 font-bold">⚠ غير محفوظة على الخادم</span><button type="button" data-svc-retry="' + s.id + '" class="svc-retry-btn px-2 py-1 rounded-lg bg-rose-600 text-white font-bold">إعادة المحاولة</button></span>') + "</div>").join("") : '<p class="text-[#735447]">لا توجد خدمات بعد.</p>'}
+            </div>
           </div>
 
           <!-- Upload Portfolio -->
@@ -5544,6 +5565,7 @@ async function showDisputeDetail(id, box) {
           saveDB(); renderMain(); showToast(p.approval_status === "approved" ? "تم حفظ الملف المهني" : "تم حفظ الملف المهني، وسيظهر للجميع بعد اعتماد الإدارة");
         };
       }
+      document.querySelectorAll(".svc-retry-btn").forEach(b => { b.onclick = async () => { const s = db.services.find(x => x.id === Number(b.dataset.svcRetry)); const p0 = s && db.providerProfiles.find(x => x.id === s.provider_id); if (!s || !p0) return; b.disabled = true; const ok = await persistServiceToSupabase(s, p0); if (ok) { saveDB(); renderMain(); showToast("✓ تم حفظ الخدمة على الخادم"); } else { b.disabled = false; showSvcSaveBanner(s, p0); } }; });
       const addSvcForm = document.getElementById("addServiceForm");
       if (addSvcForm) {
         addSvcForm.onsubmit = e => {
@@ -5556,7 +5578,7 @@ async function showDisputeDetail(id, box) {
             description: fd.get("description"), price_sar: Number(fd.get("price_sar")),
             duration_min: Number(fd.get("duration_min")), home_service: true, salon_service: true
           });
-          void persistServiceToSupabase(db.services[db.services.length - 1], p);
+          const newSvc = db.services[db.services.length - 1]; persistServiceToSupabase(newSvc, p).then(ok => { try { if (ok) { saveDB(); renderMain(); showToast("✓ تم حفظ الخدمة على الخادم"); } else showSvcSaveBanner(newSvc, p); } catch (e) {} });
           saveDB(); renderMain(); showToast(p.approval_status === "approved" ? "تمت إضافة الخدمة" : "تم حفظ الخدمة، وستظهر للجميع بعد اعتماد الإدارة لحسابك");
         };
       }
