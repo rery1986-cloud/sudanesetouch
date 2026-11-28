@@ -914,6 +914,7 @@
         return bind();
       }
       const m = shopData.find(x => x.merchant_id === sel);
+      if (m) logStoreView(m.merchant_id);
       if (!m) { h.innerHTML = '<button type="button" data-shop-all="1" class="text-xs font-bold underline">← كل المتاجر</button>'; return bind(); }
       h.innerHTML = '<div class="glass-card rounded-2xl overflow-hidden">' + (m.merchantCover ? '<img src="' + esc(m.merchantCover) + '" class="w-full h-32 sm:h-44 object-cover" />' : '<div class="w-full h-20 bg-gradient-to-r from-[#EFE0C3] to-[#D9B87C]"></div>') + '<div class="p-5 flex flex-wrap items-center gap-4">' +
         (m.merchantAvatar ? '<img src="' + esc(m.merchantAvatar) + '" class="w-16 h-16 rounded-full object-cover" />' : '<div class="w-16 h-16 rounded-full bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-3xl">🛍️</div>') +
@@ -937,10 +938,10 @@
             <div class="text-xs text-[#735447]"><button type="button" data-shop-store="${esc(p.merchant_id)}" class="font-bold underline">${esc(p.merchantName || "التاجرة")}</button>${p.merchantCity ? " · " + esc(p.merchantCity) : ""}${" · " + esc(catLbl(shopCatOf(p)))}</div>
             <div class="text-xs leading-relaxed text-[#4A332A] flex-1">${esc(p.description || "")}</div>
             <div class="text-base font-extrabold text-[#6D1A36]">${esc(p.price)} ${esc(p.currency)}</div>
-            <button data-shop-mid="${esc(p.merchant_id)}" data-shop-name="${esc(p.merchantName || "التاجرة")}" class="shop-contact-btn btn-primary py-2 rounded-xl text-xs font-bold">📞 تواصلي مع التاجرة</button>
+            <button data-shop-mid="${esc(p.merchant_id)}" data-shop-pid="${esc(p.id)}" data-shop-name="${esc(p.merchantName || "التاجرة")}" class="shop-contact-btn btn-primary py-2 rounded-xl text-xs font-bold">📞 تواصلي مع التاجرة</button>
           </div>
         </div>`).join("") || '<p class="text-sm text-[#735447]">لا توجد منتجات معروضة بعد.</p>';
-      grid.querySelectorAll(".shop-contact-btn").forEach(b => { b.onclick = () => showMerchantContact(b.dataset.shopMid, b.dataset.shopName); });
+      grid.querySelectorAll(".shop-contact-btn").forEach(b => { b.onclick = () => { const pp = shopData.find(x => x.id === b.dataset.shopPid); showMerchantContact(b.dataset.shopMid, b.dataset.shopName, pp ? { id: pp.id, name: pp.name, price: pp.price, currency: pp.currency } : null); }; });
       grid.querySelectorAll("[data-shop-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.shopStore }); window.scrollTo(0, 0); }; });
     }
     async function loadShop() {
@@ -958,7 +959,14 @@
       shopData = pr.data.map(p => ({ ...p, merchantName: names[p.merchant_id]?.business_name || names[p.merchant_id]?.display_name || "", merchantCity: names[p.merchant_id]?.city || "", merchantDesc: names[p.merchant_id]?.description || "", merchantAvatar: names[p.merchant_id]?.avatar_url || "", merchantCover: names[p.merchant_id]?.cover_url || "", merchantDistrict: names[p.merchant_id]?.district || "", merchantEmail: names[p.merchant_id]?.store_email || "", merchantLinks: names[p.merchant_id]?.social_links || {}, merchantQr: names[p.merchant_id]?.qr_url || "" }));
       drawShop();
     }
-    async function showMerchantContact(merchantId, name) {
+    const storeViewed = new Set();
+    function logStoreEvent(mid, pid, kind) {
+      try { const u = currentUser(); if (!supabaseClient || !u || !u.auth_user_id) return false; void supabaseClient.rpc("log_store_event", { p_merchant_id: mid, p_product_id: pid || null, p_kind: kind }).then(() => {}, () => {}); return true; } catch (err) { return false; }
+    }
+    function logStoreView(mid) { if (storeViewed.has(mid)) return; if (logStoreEvent(mid, null, "view")) storeViewed.add(mid); }
+    function waNumber(phone) { let d = String(phone || "").replace(/[^0-9]/g, ""); if (d.startsWith("00")) d = d.slice(2); else if (/^05\d{8}$/.test(d)) d = "966" + d.slice(1); return d; }
+    function storeLink(mid) { return window.location.origin + window.location.pathname + "#store=" + mid; }
+    async function showMerchantContact(merchantId, name, prod) {
       const user = currentUser();
       if (!user) { showToast("سجّلي الدخول للتواصل مع التاجرة", "warn"); return showLoginModal(); }
       if (!supabaseClient || !user.auth_user_id) { showToast("سجّلي الدخول بحسابك الحقيقي للتواصل", "warn"); return; }
@@ -966,12 +974,14 @@
       if (r.error) return showToast("تعذر جلب وسيلة التواصل: " + r.error.message, "error");
       const phone = String(r.data || "").trim();
       if (!phone) return showToast("لم تضف التاجرة رقم تواصل بعد", "warn");
-      const digits = phone.replace(/[^0-9]/g, "");
+      const digits = waNumber(phone);
+      const msg = prod ? "السلام عليكم، أريد هذا المنتج: " + prod.name + " (" + prod.price + " " + prod.currency + ") من متجر " + name + " عبر لمسة" + "\n" + storeLink(merchantId) : "السلام عليكم، أريد الاستفسار عن متجر " + name + " عبر لمسة" + "\n" + storeLink(merchantId);
+      logStoreEvent(merchantId, prod ? prod.id : null, "contact");
       openModal(`
         <h2 class="text-lg font-extrabold text-[#4A332A] mb-2">التواصل مع ${esc(name)}</h2>
         <p class="text-sm font-bold text-[#4A332A] mb-3" dir="ltr">${esc(phone)}</p>
         <div class="flex flex-wrap gap-2">
-          <a href="https://wa.me/${esc(digits)}" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">واتساب</a>
+          <a href="https://wa.me/${esc(digits)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">واتساب</a>
           <a href="tel:${esc(phone)}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">اتصال</a>
         </div>`);
     }
@@ -4687,6 +4697,11 @@ async function showDisputeDetail(id, box) {
       if (up.error) throw new Error("تعذر رفع الصورة: " + up.error.message);
       return supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl;
     }
+    function admActLine(a, hasUser) {
+      if (!a) return "";
+      const d = v => (v ? String(v).slice(0, 10) : "-");
+      return '<div class="text-[11px] text-[#735447] mt-0.5">👁 مشاهدات: ' + (a.views || 0) + " · 📞 تواصل: " + (a.contacts || 0) + " (آخر 7 أيام: " + (a.contacts_7d || 0) + ") · آخر تواصل: " + d(a.last_contact_at) + " · آخر دخول للتاجرة: " + (hasUser ? (a.last_login_at ? d(a.last_login_at) : "لم تدخل بعد") : "بدون حساب") + "</div>";
+    }
     async function renderAdmStores(body) {
       if (!body || !supabaseClient) return;
       body.textContent = "جاري التحميل...";
@@ -4694,9 +4709,10 @@ async function showDisputeDetail(id, box) {
       if (r.error) { body.textContent = "تعذر التحميل: " + r.error.message; return; }
       const pc = await supabaseClient.from("products").select("merchant_id").limit(5000);
       const cnt = {}; (pc.data || []).forEach(p => { cnt[p.merchant_id] = (cnt[p.merchant_id] || 0) + 1; });
+      const ar = await supabaseClient.rpc("admin_store_activity"); const act = {}; (ar.data || []).forEach(a => { act[a.merchant_id] = a; });
       body.innerHTML = '<button type="button" id="admStoreNew" class="mb-3 px-3 py-2 rounded-xl btn-primary text-xs font-extrabold">➕ إضافة متجر</button><p class="mb-2 text-[11px] font-bold">عدد المتاجر: ' + r.data.length + '</p>' + (r.data.map(x =>
         '<div class="flex flex-wrap items-center justify-between gap-2 py-2 border-t border-[#E8DACA]">' +
-        '<div><span class="font-bold">' + esc(x.business_name || x.display_name || "-") + '</span> <span class="text-[11px]">' + esc(x.city || "") + " · " + esc(MERCHANT_STATUS[x.verification_status] || x.verification_status) + " · منتجات: " + (cnt[x.id] || 0) + (x.user_id ? "" : " · بدون حساب") + "</span></div>" +
+        '<div><span class="font-bold">' + esc(x.business_name || x.display_name || "-") + '</span> <span class="text-[11px]">' + esc(x.city || "") + " · " + esc(MERCHANT_STATUS[x.verification_status] || x.verification_status) + " · منتجات: " + (cnt[x.id] || 0) + (x.user_id ? "" : " · بدون حساب") + "</span>" + admActLine(act[x.id], !!x.user_id) + "</div>" +
         '<button type="button" data-store-edit="' + esc(x.id) + '" class="adm-store-edit px-3 py-1 rounded-lg bg-[#4A332A] text-white text-[11px] font-bold">فتح وتعديل</button></div>').join("") || '<p class="mt-2 text-xs">لا توجد متاجر بعد.</p>');
       const nsb = document.getElementById("admStoreNew"); if (nsb) nsb.onclick = () => { void openAdmStoreNew(body); };
       body.querySelectorAll(".adm-store-edit").forEach(b => { b.onclick = () => { void openAdmStore(b.dataset.storeEdit); }; });
@@ -4736,6 +4752,7 @@ async function showDisputeDetail(id, box) {
       const pr = await supabaseClient.from("products").select("id, name, description, category, price, currency, image_url, status").eq("merchant_id", mid).order("created_at", { ascending: false }).limit(300);
       const m = mr.data, sl = m.social_links || {}, prods = pr.data || [];
       const phr = await supabaseClient.rpc("get_merchant_contact", { p_merchant_id: mid }); const phone = phr.data || "";
+      const pa = await supabaseClient.rpc("admin_product_activity", { p_merchant_id: mid }); const pact = {}; (pa.data || []).forEach(a => { pact[a.product_id] = a.contacts; });
       const inp = (n, v, ph, ltr) => '<input name="' + n + '" value="' + esc(v || "") + '" placeholder="' + ph + '" maxlength="300" class="px-2 py-1.5 rounded-lg bg-white border w-full"' + (ltr ? ' dir="ltr"' : "") + " />";
       const img = (u, c) => (u ? '<img src="' + esc(u) + '" class="' + c + ' object-cover rounded-lg border" />' : "");
       box.innerHTML = '<div class="max-h-[75vh] overflow-y-auto space-y-3 pr-1">' +
@@ -4759,7 +4776,7 @@ async function showDisputeDetail(id, box) {
         '<button type="submit" class="sm:col-span-2 btn-primary py-1.5 rounded-lg font-bold">إضافة</button></form>' +
         '<h3 class="font-extrabold text-sm text-[#4A332A]">🛍️ المنتجات (' + prods.length + ")</h3>" +
         (prods.map(p => '<form data-prod-form="' + esc(p.id) + '" class="adm-prod-form grid grid-cols-1 sm:grid-cols-6 gap-2 p-3 rounded-xl bg-white border border-[#E8DACA]">' +
-          '<div class="sm:col-span-6 flex items-center gap-2">' + img(p.image_url, "w-14 h-14") + '<span class="text-[11px]">' + (p.status === "published" ? "ظاهر" : "مخفي") + "</span></div>" +
+          '<div class="sm:col-span-6 flex items-center gap-2">' + img(p.image_url, "w-14 h-14") + '<span class="text-[11px]">' + (p.status === "published" ? "ظاهر" : "مخفي") + " · 📞 تواصل: " + (pact[p.id] || 0) + "</span></div>" +
           '<input name="name" required maxlength="150" value="' + esc(p.name) + '" class="sm:col-span-3 px-2 py-1.5 rounded-lg bg-white border font-bold" />' +
           '<input name="price" type="number" min="0" step="0.01" required value="' + esc(p.price) + '" class="sm:col-span-1 px-2 py-1.5 rounded-lg bg-white border" />' +
           '<select name="category" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border">' + SHOP_CATS.map(c => '<option value="' + c + '"' + (c === shopCatOf(p) ? " selected" : "") + ">" + catLbl(c) + "</option>").join("") + "</select>" +
@@ -6170,6 +6187,7 @@ async function showDisputeDetail(id, box) {
       try {
         if (h.startsWith("#open_invite=")) setTimeout(() => showOpenInviteModal(decodeURIComponent(h.slice(13))), 300);
         else if (h.startsWith("#invite=")) setTimeout(() => showAcceptInviteModal(decodeURIComponent(h.slice(8))), 300);
+        else if (/^#store=[0-9a-f-]{36}$/i.test(h)) setTimeout(() => { navigate("shop", { shopMerchant: h.slice(7) }); }, 300);
       } catch (err) { console.warn("invite link not opened:", err); }
     })();
   </script>
