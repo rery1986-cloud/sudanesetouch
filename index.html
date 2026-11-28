@@ -1201,7 +1201,17 @@
       };
     }
     document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-adreq]"); if (b) void openAdRequestModal(); });
+    async function fillProvAccountStatus() {
+      try {
+        const els = Array.from(document.querySelectorAll("[data-prov-auth]")); if (!els.length || !supabaseClient) return;
+        const r = await supabaseClient.from("profiles").select("id, is_active").in("id", els.map(e => e.getAttribute("data-prov-auth")));
+        if (r.error) { els.forEach(e => { e.textContent = "غير معروف"; }); return; }
+        const m = new Map((r.data || []).map(x => [x.id, x.is_active]));
+        els.forEach(e => { const v = m.get(e.getAttribute("data-prov-auth")); e.textContent = v === true ? "نشط" : (v === false ? "معطل" : "غير معروف"); });
+      } catch (e) {}
+    }
     async function loadAdminPendingAds() {
+      void fillProvAccountStatus();
       const box = document.getElementById("adminPendingAdsBox"); if (!box || !supabaseClient) return;
       const r = await supabaseClient.from("advertisements").select("id, title, description, image_url, status, created_at, meta").eq("status", "pending").order("created_at", { ascending: false }).limit(50);
       if (r.error) { box.textContent = "الإعلانات المعلقة غير متاحة: " + r.error.message; return; }
@@ -4081,7 +4091,7 @@ async function showDisputeDetail(id, box) {
                         <div class="min-w-0">
                           <div class="font-bold text-sm text-[#4A332A]">${esc(p.display_name)} <span class="text-xs font-normal text-[#735447]">(${esc(p.city)})</span></div>
                           <div class="text-xs text-[#735447]">${esc(p.specialty_title || '')} ${u ? `• ${esc(u.email)}` : ""}</div>
-                          <div class="text-[11px] text-[#735447]">الحالة: <strong>${p.approval_status}</strong> • الحساب: <strong>${u && u.is_active ? "نشط" : "معطل"}</strong></div>
+                          <div class="text-[11px] text-[#735447]">الحالة: <strong>${p.approval_status}</strong> • الحساب: <strong ${!u && p.auth_user_id ? 'data-prov-auth="' + esc(p.auth_user_id) + '"' : ""}>${u ? (u.is_active ? "نشط" : "معطل") : (p.auth_user_id ? "..." : "غير مربوط")}</strong></div>
                         </div>
                       </div>
                       <div class="flex flex-wrap gap-1.5">
