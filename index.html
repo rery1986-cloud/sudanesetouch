@@ -1249,6 +1249,20 @@
     };
     const AOV_RPC = { clients: ["admin_list_users", { p_type: "client" }], providers: ["admin_list_users", { p_type: "service_provider" }], merchants: ["admin_list_users", { p_type: "merchant" }], bookings: ["admin_list_bookings", {}], revenue: ["admin_list_revenues", {}], ads: ["admin_list_ads", {}], bazaars: ["admin_list_bazaars", {}], discounts: ["admin_list_discount_codes", {}], reviews: ["admin_list_reviews", {}] };
     let aovTab = "summary", aovRows = [], modCanApprove = false;
+    async function drawAdmBkStats() {
+      const box = document.getElementById("admBkStats"); if (!box) return;
+      const r = await supabaseClient.rpc("admin_booking_stats");
+      if (r.error) { box.textContent = "تعذر تحميل إحصاءات الحجوزات: " + r.error.message; return; }
+      const rows = r.data || [];
+      const sum = k => rows.reduce((a, x) => a + Number(x[k] || 0), 0);
+      const tiles = [["اليوم", "today"], ["7 أيام", "d7"], ["30 يوم", "d30"], ["الإجمالي", "total"], ["مكتملة", "completed"]];
+      const th = ["مقدمة الخدمة", "الإجمالي", "اليوم", "7 أيام", "30 يوم", "بانتظار القبول", "مؤكدة", "مكتملة", "ملغية/مرفوضة", "آخر حجز"];
+      const cell = (v) => '<td class="px-2 py-1.5 text-center">' + esc(String(v == null ? 0 : v)) + "</td>";
+      box.innerHTML = '<div class="text-xs font-extrabold text-[#4A332A] mb-1">📈 الحجوزات عبر المنصة لكل مقدمة خدمة</div>' +
+        '<div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center mb-2">' + tiles.map(c => '<div class="p-2 rounded-xl bg-white border border-[#E8DACA]"><div class="text-lg font-extrabold text-[#4A332A]">' + sum(c[1]) + '</div><div class="text-[10px] text-[#735447]">' + c[0] + "</div></div>").join("") + "</div>" +
+        '<div class="overflow-x-auto mb-3"><table class="w-full text-[11px] bg-white rounded-xl border border-[#E8DACA]"><thead><tr class="bg-[#F3EAE0]">' + th.map(h => '<th class="px-2 py-1.5">' + h + "</th>").join("") + "</tr></thead><tbody>" +
+        (rows.length ? rows.map(x => "<tr class=\"border-t border-[#F0E6DA]\"><td class=\"px-2 py-1.5 font-bold\">" + esc(x.provider_name || "-") + "</td>" + cell(x.total) + cell(x.today) + cell(x.d7) + cell(x.d30) + cell(x.pending) + cell(x.confirmed) + cell(x.completed) + cell(x.cancelled) + '<td class="px-2 py-1.5 text-center">' + (x.last_booking_at ? aovD(x.last_booking_at) : "-") + "</td></tr>").join("") : '<tr><td colspan="10" class="px-2 py-3 text-center text-[#735447]">لا توجد حجوزات بعد.</td></tr>') + "</tbody></table></div>";
+    }
     const MOD_TAB_PERM = { providers: "manage_providers", ads: "manage_ads", bazaars: "manage_ads", disputes: "manage_reports" };
     const MOD_RPC = { providers: ["mod_list_users", { p_type: "service_provider" }], ads: ["mod_list_ads", {}], bazaars: ["mod_list_bazaars", {}] };
     const MOD_COLS = {
@@ -1342,9 +1356,10 @@
       const r = await supabaseClient.rpc(spec[0], spec[1]);
       if (r.error) { body.textContent = "تعذر التحميل: " + r.error.message; return; }
       aovRows = r.data || [];
-      body.innerHTML = (aovTab === "discounts" ? '<div id="admDiscSettings" class="p-3 rounded-2xl bg-white border border-[#E8DACA] mb-3 text-[11px]">جاري التحميل...</div>' : "") + '<input id="admOvSearch" class="w-full px-3 py-2 rounded-xl bg-white border text-xs mb-2" placeholder="بحث بالاسم أو البريد أو الجوال أو المدينة..." /><div id="admOvTable"></div>';
+      body.innerHTML = (aovTab === "bookings" ? '<div id="admBkStats">جاري تحميل إحصاءات الحجوزات...</div>' : "") + (aovTab === "discounts" ? '<div id="admDiscSettings" class="p-3 rounded-2xl bg-white border border-[#E8DACA] mb-3 text-[11px]">جاري التحميل...</div>' : "") + '<input id="admOvSearch" class="w-full px-3 py-2 rounded-xl bg-white border text-xs mb-2" placeholder="بحث بالاسم أو البريد أو الجوال أو المدينة..." /><div id="admOvTable"></div>';
       document.getElementById("admOvSearch").oninput = aovTable;
       aovTable();
+      if (aovTab === "bookings") void drawAdmBkStats();
       if (aovTab === "providers" || aovTab === "merchants" || aovTab === "ads") {
         body.onclick = async ev => {
           const b = ev.target.closest(".adm-st"); if (!b) return;
