@@ -461,7 +461,8 @@
           { id: 6, slug: "nails", name_ar: "الأظافر والمانيكير والبديكير", icon: "💅", is_active: true },
           { id: 7, slug: "waxing", name_ar: "إزالة الشعر وشيل الجسم", icon: "🌸", is_active: true },
           { id: 8, slug: "skincare", name_ar: "العناية بالبشرة والجسم", icon: "🧴", is_active: true },
-          { id: 9, slug: "bridal", name_ar: "تجهيز العرائس والمناسبات", icon: "👑", is_active: true }
+          { id: 9, slug: "bridal", name_ar: "تجهيز العرائس والمناسبات", icon: "👑", is_active: true },
+          { id: 10, slug: "medical", name_ar: "طب وتجميل", icon: "🩺", is_active: true }
         ],
         users: [
           { id: 1, full_name: "إدارة منصة لمسة", email: "admin@lamsa.sa", phone_private: "+966500000001", password: null, role: "admin", city: "الرياض", is_active: true, is_demo: true },
@@ -733,6 +734,8 @@
             init.users.forEach(u => { if (!parsed.users.some(x => x.id === u.id)) parsed.users.push(u); });
             init.providerProfiles.forEach(p => { if (!parsed.providerProfiles.some(x => x.id === p.id)) parsed.providerProfiles.push(p); });
             init.services.forEach(sv => { if (!parsed.services.some(x => x.id === sv.id)) parsed.services.push(sv); });
+            if (!Array.isArray(parsed.categories)) parsed.categories = [];
+            init.categories.forEach(c => { if (!parsed.categories.some(x => x.slug === c.slug)) parsed.categories.push(c); });
             return parsed;
           }
         }
@@ -752,8 +755,8 @@
     const MERCHANT_STATUS = { pending: "قيد المراجعة", approved: "معتمدة", rejected: "مرفوضة" };
     let shopData = [];
     let shopCat = "";
-    const SHOP_CATS = ["أزياء وعبايات", "الثوب السوداني", "مكياج", "براندات", "عطور وبخور", "عناية بالبشرة والجسم", "شعر", "أكل وأسر منتجة", "هدايا ومناسبات", "هاند ميد", "أخرى"];
-    const SHOP_CAT_ICON = { "أزياء وعبايات": "👗", "الثوب السوداني": "👘", "مكياج": "💄", "براندات": "🏷️", "عطور وبخور": "🌸", "عناية بالبشرة والجسم": "🧴", "شعر": "💇", "أكل وأسر منتجة": "🍲", "هدايا ومناسبات": "🎁", "هاند ميد": "🧶", "أخرى": "✨" };
+    const SHOP_CATS = ["أزياء وعبايات", "الثوب السوداني", "مكياج", "براندات", "عطور وبخور", "عناية بالبشرة والجسم", "شعر", "أكل وأسر منتجة", "هدايا ومناسبات", "هاند ميد", "أواني منزلية", "أخرى"];
+    const SHOP_CAT_ICON = { "أزياء وعبايات": "👗", "الثوب السوداني": "👘", "مكياج": "💄", "براندات": "🏷️", "عطور وبخور": "🌸", "عناية بالبشرة والجسم": "🧴", "شعر": "💇", "أكل وأسر منتجة": "🍲", "هدايا ومناسبات": "🎁", "هاند ميد": "🧶", "أواني منزلية": "🍽️", "أخرى": "✨" };
     const catLbl = c => (SHOP_CAT_ICON[c] ? SHOP_CAT_ICON[c] + " " : "") + c;
     const shopCatOf = p => (SHOP_CATS.includes(p && p.category) ? p.category : "أخرى");
     async function loadMyProducts() {
@@ -964,7 +967,18 @@
       try { const u = currentUser(); if (!supabaseClient || !u || !u.auth_user_id) return false; void supabaseClient.rpc("log_store_event", { p_merchant_id: mid, p_product_id: pid || null, p_kind: kind }).then(() => {}, () => {}); return true; } catch (err) { return false; }
     }
     function logStoreView(mid) { if (storeViewed.has(mid)) return; if (logStoreEvent(mid, null, "view")) storeViewed.add(mid); }
-    function waNumber(phone) { let d = String(phone || "").replace(/[^0-9]/g, ""); if (d.startsWith("00")) d = d.slice(2); else if (/^05\d{8}$/.test(d)) d = "966" + d.slice(1); return d; }
+    const WA_DIAL = { SA: "966", EG: "20", AE: "971", SD: "249", KW: "965", QA: "974", BH: "973", OM: "968", JO: "962", LY: "218" };
+    function waNumber(phone, city) {
+      const raw = String(phone || "").trim(); const d = raw.replace(/[^0-9]/g, "");
+      if (!d) return d;
+      if (raw.startsWith("+")) return d;
+      if (d.startsWith("00")) return d.slice(2);
+      const c = COUNTRY_LIST.find(x => x.cities.includes(city)) || COUNTRY_LIST.find(x => x.name === city);
+      if (!c) return /^05\d{8}$/.test(d) ? "966" + d.slice(1) : d;
+      const dial = WA_DIAL[c.code]; if (!dial) return d;
+      if (d.startsWith(dial) && d.length >= dial.length + 8) return d;
+      return dial + d.replace(/^0/, "");
+    }
     function storeLink(mid) { return window.location.origin + window.location.pathname + "#store=" + mid; }
     async function showMerchantContact(merchantId, name, prod) {
       const user = currentUser();
@@ -974,7 +988,8 @@
       if (r.error) return showToast("تعذر جلب وسيلة التواصل: " + r.error.message, "error");
       const phone = String(r.data || "").trim();
       if (!phone) return showToast("لم تضف التاجرة رقم تواصل بعد", "warn");
-      const digits = waNumber(phone);
+      const mcity = (shopData.find(x => x.merchant_id === merchantId) || {}).merchantCity || "";
+      const digits = waNumber(phone, mcity);
       const msg = prod ? "السلام عليكم، أريد هذا المنتج: " + prod.name + " (" + prod.price + " " + prod.currency + ") من متجر " + name + " عبر لمسة" + "\n" + storeLink(merchantId) : "السلام عليكم، أريد الاستفسار عن متجر " + name + " عبر لمسة" + "\n" + storeLink(merchantId);
       logStoreEvent(merchantId, prod ? prod.id : null, "contact");
       openModal(`
@@ -1888,6 +1903,7 @@ async function showDisputeDetail(id, box) {
         }
         if (data?.data) {
           db = shrinkEmbeddedAssets(data.data);
+          try { if (!Array.isArray(db.categories)) db.categories = []; createInitialDB().categories.forEach(c => { if (!db.categories.some(x => x.slug === c.slug)) db.categories.push(c); }); } catch (e) {}
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
           if (typeof render === "function") render();
         }
