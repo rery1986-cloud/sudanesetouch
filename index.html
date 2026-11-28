@@ -979,7 +979,8 @@
       if (d.startsWith(dial) && d.length >= dial.length + 8) return d;
       return dial + d.replace(/^0/, "");
     }
-    function storeLink(mid) { return window.location.origin + window.location.pathname + "#store=" + mid; }
+    const SITE_URL = "https://sudanesetouch.vercel.app/";
+    function storeLink(mid) { return SITE_URL + "#store=" + mid; }
     async function showMerchantContact(merchantId, name, prod) {
       const user = currentUser();
       if (!user) { showToast("سجّلي الدخول للتواصل مع التاجرة", "warn"); return showLoginModal(); }
@@ -2233,7 +2234,7 @@ async function showDisputeDetail(id, box) {
 
     function getInviteUrl(token) {
       try {
-        const base = (window.location.href || "").split("#")[0];
+        const base = SITE_URL;
         return base + "#invite=" + encodeURIComponent(token);
       } catch (e) {
         return "#invite=" + encodeURIComponent(token);
