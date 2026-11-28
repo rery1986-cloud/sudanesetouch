@@ -1908,7 +1908,7 @@ async function showDisputeDetail(id, box) {
       if (cust.error || !cust.data?.id) { showToast("تعذر تجهيز حساب العميلة: " + (cust.error?.message || ""), "error"); return null; }
       const when = new Date(String(fd.get("booking_date")) + "T" + String(fd.get("booking_time")));
       if (isNaN(when.getTime())) { showToast("التاريخ أو الوقت غير صالح", "error"); return null; }
-      const res = await supabaseClient.from("bookings").insert({ customer_id: cust.data.id, offer_id: service.supabase_id, scheduled_at: when.toISOString(), customer_notes: String(fd.get("notes") || ""), location_type: fd.get("location_type"), address: String(fd.get("address") || ""), discount_code: String(fd.get("discount_code") || "").trim().toUpperCase() || null }).select("id, total_amount, currency, status").single();
+      const res = await supabaseClient.from("bookings").insert({ customer_id: cust.data.id, offer_id: service.supabase_id, scheduled_at: when.toISOString(), customer_notes: String(fd.get("notes") || ""), location_type: fd.get("location_type"), address: String(fd.get("address") || ""), discount_code: String(fd.get("discount_code") || "").trim().toUpperCase() || null }).select("id, booking_number, total_amount, currency, status").single();
       if (res.error) { console.warn("Supabase booking failed:", res.error.message); showToast("تعذر إرسال الحجز: " + res.error.message, "error"); return null; }
       return res.data;
     }
@@ -3425,8 +3425,10 @@ async function showDisputeDetail(id, box) {
                       </div>
                       <p class="text-xs text-[#735447]">الخبيرة: ${prov ? prov.display_name : ""} • 📅 ${b.booking_date} الساعة ${b.booking_time}</p>
                       <p class="text-xs text-[#735447]">المكان: ${b.location_type === "home" ? "منزل العميلة" : "مكان الخبيرة"} (${b.address}) • السعر: <strong>${b.total_price_sar} ${curOfProv(b.provider_id)}</strong></p>
+                      ${(b.status === "confirmed" || b.status === "completed") ? `<p class="text-xs font-bold text-emerald-800" data-bk-phone="${b.id}">📞 جاري جلب رقم الخبيرة...</p>` : (b.status === "pending" ? `<p class="text-[11px] text-[#735447]">🔒 يظهر رقم الخبيرة بعد قبولها للحجز</p>` : "")}
                     </div>
                     <div class="flex flex-wrap gap-2">
+                      <button data-msg-prov="${prov && prov.supabase_id ? prov.supabase_id : ""}" class="msg-prov-bk-btn px-3 py-1.5 rounded-xl border border-[#4A332A] text-xs font-bold">💬 مراسلة الخبيرة</button>
                       ${(b.status === "pending" || b.status === "accepted" || b.status === "confirmed")
                         ? `<button data-cancel-bk="${b.id}" class="cancel-bk-btn px-3 py-1.5 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold">إلغاء الحجز</button>` : ""}
                       ${b.status === "completed" && !alreadyReviewed
@@ -4602,9 +4604,11 @@ async function showDisputeDetail(id, box) {
       const svc = db.services.find(s => s.id === serviceId);
       const prov = db.providerProfiles.find(p => p.id === svc.provider_id);
       if (prov && prov.is_demo) return showToast("هذا حساب نموذجي للعرض فقط ولا يقبل حجوزات", "warn");
+      if (!svc.supabase_id) return showToast("هذه الخدمة لم تُحفظ على المنصة بعد، لا يمكن حجزها الآن. راسلي الخبيرة وستكمل حفظها.", "warn");
       openModal(`
         <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">حجز خدمة: ${svc.title}</h2>
         <p class="text-xs text-[#735447] mb-4">مع ${prov.display_name} • السعر: <strong>${svc.price_sar} ${currencyForProvider(prov)}</strong></p>
+        <div id="bkSummary" class="hidden space-y-3"></div>
         <form id="bookingForm" class="space-y-3">
           <div class="grid grid-cols-2 gap-2">
             <div><label class="text-xs font-bold">التاريخ</label><input name="booking_date" type="date" required value="${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-xl bg-white border text-sm" /></div>
@@ -4617,14 +4621,11 @@ async function showDisputeDetail(id, box) {
           <input name="address" required placeholder="المدينة والحي / العنوان" value="${user.city} - " class="w-full px-3 py-2 rounded-xl bg-white border text-sm" />
           <input name="discount_code" dir="ltr" placeholder="كود الخصم (إن وُجد)" class="w-full px-3 py-2 rounded-xl bg-white border text-sm" />
           <textarea name="notes" rows="2" placeholder="ملاحظات إضافية (اختياري)" class="w-full px-3 py-2 rounded-xl bg-white border text-sm"></textarea>
-          <button type="submit" class="btn-rose w-full py-2.5 rounded-xl font-bold text-sm">إرسال طلب الحجز</button>
+          <button type="submit" class="btn-rose w-full py-2.5 rounded-xl font-bold text-sm">مراجعة الحجز</button>
         </form>
       `);
-      document.getElementById("bookingForm").onsubmit = async e => {
-        e.preventDefault();
-        const fd = new FormData(e.target);
-        let serverRes = null;
-        if (svc.supabase_id) { serverRes = await createBookingOnServer(svc, fd); if (!serverRes) return; }
+      const doBook = async fd => {
+        const serverRes = await createBookingOnServer(svc, fd); if (!serverRes) return;
         const bid = Math.max(0, ...db.bookings.map(b => b.id)) + 1;
         db.bookings.push({
           id: bid, client_id: user.id, provider_id: prov.id, service_id: svc.id,
@@ -4639,9 +4640,49 @@ async function showDisputeDetail(id, box) {
           title: "طلب حجز جديد", body: `لديك طلب حجز جديد على ${svc.title} من ${user.full_name}`, is_read: false
         });
         saveDB();
-        closeModal();
-        navigate("dashboard");
-        showToast("تم إرسال طلب الحجز بنجاح!");
+        const bkNum = serverRes.booking_number ? "#" + serverRes.booking_number : "";
+        openModal(`
+          <div class="text-center space-y-3">
+            <div class="text-4xl">✅</div>
+            <h2 class="text-xl font-extrabold text-[#4A332A]">تم إرسال طلب الحجز ${esc(bkNum)}</h2>
+            <p class="text-sm text-[#735447]">بانتظار قبول ${esc(prov.display_name)}. يظهر رقم جوالها لكِ بعد قبولها للحجز، وتقدرين تراسليها الآن داخل المنصة.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="bkDoneMsg" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">💬 مراسلة الخبيرة</button>
+              <button type="button" id="bkDoneList" class="btn-rose py-2.5 rounded-xl text-sm font-bold">حجوزاتي</button>
+            </div>
+          </div>
+        `);
+        document.getElementById("bkDoneMsg").onclick = () => { closeModal(); void openChatWithProvider(prov.supabase_id); };
+        document.getElementById("bkDoneList").onclick = () => { closeModal(); navigate("dashboard"); };
+      };
+      document.getElementById("bookingForm").onsubmit = e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const form = e.target; const sm = document.getElementById("bkSummary");
+        const loc = fd.get("location_type") === "home" ? "في منزلي" : "عند مقدمة الخدمة";
+        const code = String(fd.get("discount_code") || "").trim().toUpperCase();
+        const nt = String(fd.get("notes") || "").trim();
+        sm.innerHTML = `
+          <h3 class="text-lg font-extrabold text-[#4A332A]">مراجعة تفاصيل الحجز</h3>
+          <div class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] text-xs space-y-1.5">
+            <div>👤 الاسم: <strong>${esc(user.full_name)}</strong></div>
+            <div>💼 الخدمة: <strong>${esc(svc.title)}</strong></div>
+            <div>👑 مقدمة الخدمة: <strong>${esc(prov.display_name)}</strong></div>
+            <div>📅 الموعد: <strong>${esc(fd.get("booking_date"))} • ${esc(fd.get("booking_time"))}</strong></div>
+            <div>📍 المكان: <strong>${loc}</strong> (${esc(fd.get("address"))})</div>
+            ${nt ? `<div>📝 ملاحظات: ${esc(nt)}</div>` : ""}
+            ${code ? `<div>🎁 كود الخصم: <strong>${esc(code)}</strong> (يُحتسب عند التأكيد)</div>` : ""}
+            <div>💰 السعر: <strong>${esc(svc.price_sar + " " + currencyForProvider(prov))}</strong></div>
+          </div>
+          <p class="text-[11px] text-[#735447]">🔒 رقم جوال الخبيرة يظهر لكِ بعد قبولها للحجز. تقدرين تراسليها داخل المنصة في أي وقت.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="bkBack" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">رجوع وتعديل</button>
+            <button type="button" id="bkConfirm" class="btn-rose py-2.5 rounded-xl text-sm font-bold">✓ تأكيد الحجز</button>
+          </div>`;
+        form.classList.add("hidden"); sm.classList.remove("hidden");
+        document.getElementById("bkBack").onclick = () => { sm.classList.add("hidden"); form.classList.remove("hidden"); };
+        const cb = document.getElementById("bkConfirm");
+        cb.onclick = async () => { cb.disabled = true; await doBook(fd); cb.disabled = false; };
       };
     }
 
@@ -5546,6 +5587,16 @@ async function showDisputeDetail(id, box) {
         };
       });
       document.querySelectorAll(".review-bk-btn").forEach(b => { b.onclick = () => showReviewModal(Number(b.dataset.reviewBk)); });
+      document.querySelectorAll(".msg-prov-bk-btn").forEach(b => { b.onclick = () => openChatWithProvider(b.dataset.msgProv); });
+      document.querySelectorAll("[data-bk-phone]").forEach(async el => {
+        const bk = db.bookings.find(x => x.id === Number(el.dataset.bkPhone));
+        const pr = bk && db.providerProfiles.find(x => x.id === bk.provider_id);
+        if (!pr || !pr.supabase_id || !supabaseClient) { el.textContent = ""; return; }
+        const r = await supabaseClient.rpc("get_provider_contact", { p_provider_id: pr.supabase_id });
+        const ph = r && r.data ? String(r.data).trim() : "";
+        if (!ph) { el.textContent = "🔒 الرقم غير متاح الآن، راسليها داخل المنصة"; return; }
+        el.innerHTML = '📞 رقم الخبيرة: <span dir="ltr">' + esc(ph) + '</span> · <a class="underline" target="_blank" rel="noopener" href="https://wa.me/' + esc(waNumber(ph, pr.city)) + '">واتساب</a>';
+      });
 
       // Provider Dashboard actions
       document.querySelectorAll(".prov-bk-btn").forEach(b => {
