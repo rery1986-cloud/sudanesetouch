@@ -224,7 +224,8 @@
       henna: "assets/henna.jpg",
       makeup: "assets/makeup.jpg",
       hair: "assets/hair.jpg",
-      nails: "assets/nails.jpg"
+      nails: "assets/nails.jpg",
+      logo: "assets/logo.jpg"
     };
     const ASSET_FP = { "jFaoBEYDzIwMjYxMTIxMTczMjIxWjAKBggqhkjOPQQDAgNJADBGAiEA2JD7p|1141591": "hero", "DE0MFqgERgPMjAyNjExMjIxNzQxNDBaMAoGCCqGSM49BAMCA0kAMEYCIQC9D|1109719": "henna", "VqgERgPMjAyNjExMjExNzMyMjFaMAoGCCqGSM49BAMCA0kAMEYCIQDYkPumn|969775": "makeup", "jFaoBEYDzIwMjYxMTIxMTczMjIxWjAKBggqhkjOPQQDAgNJADBGAiEA2JD7p|1065967": "hair", "jFaoBEYDzIwMjYxMTIxMTczMjIxWjAKBggqhkjOPQQDAgNJADBGAiEA2JD7p|1011895": "nails" };
     function shrinkEmbeddedAssets(node) {
@@ -2648,7 +2649,7 @@ async function showDisputeDetail(id, box) {
         <div class="glass-card rounded-3xl overflow-hidden flex flex-col justify-between hover:shadow-xl transition">
           <div>
             <div class="relative h-44">
-              <img src="${p.avatar_url || ASSETS.hero}" alt="${p.display_name}" class="w-full h-full object-cover" />
+              <img src="${providerPhoto(p)}" alt="${p.display_name}" class="${providerPhotoCls(p, 'w-full h-full object-cover')}" />
               ${p.is_promoted ? `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-full badge-gold text-[11px] font-bold shadow">✨ إعلان مميز</span>` : ""}
               <button data-fav="${p.id}" class="fav-btn absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 flex items-center justify-center shadow text-sm">${isFav ? "❤️" : "🤍"}</button>
             </div>
@@ -3025,6 +3026,18 @@ async function showDisputeDetail(id, box) {
       `;
     }
 
+    function providerPhoto(p) {
+      const own = p && p.avatar_url ? String(p.avatar_url) : "";
+      if (own && !/assets\/hero\.jpg$/.test(own)) return own;
+      const svcT = (db.services || []).filter(s => p && s.provider_id === p.id).map(s => (s.title || "") + " " + (((db.categories || []).find(c => c.id === s.category_id) || {}).slug || "")).join(" ");
+      const t = ((p && p.specialties) || []).join(" ") + " " + (p ? (p.specialty_title || "") + " " + (p.display_name || "") + " " + (p.bio || "") : "") + " " + svcT;
+      if (/رموش|حواجب|مكياج|عرائس|lashes|brows|makeup|bridal/i.test(t)) return ASSETS.makeup;
+      if (/حنة|حنه|نقش|حناء|henna|تاتو/i.test(t)) return ASSETS.henna;
+      if (/شعر|ضفائر|ضفير|جدائل|تسريح|hair/i.test(t)) return ASSETS.hair;
+      if (/أظافر|اظافر|مانيكير|بديكير|nails/i.test(t)) return ASSETS.nails;
+      return ASSETS.logo;
+    }
+    function providerPhotoCls(p, base) { return providerPhoto(p) === ASSETS.logo ? base.replace("object-cover", "object-contain bg-[#FBF7F2] p-2") : base; }
     function renderProviderDetail() {
       const p = db.providerProfiles.find(x => x.id === appState.selectedProviderId);
       if (!p) return `<div class="p-8 text-center">لم يتم العثور على مقدمة الخدمة.</div>`;
@@ -3038,7 +3051,7 @@ async function showDisputeDetail(id, box) {
 
           <!-- Profile Header -->
           <div class="glass-card rounded-3xl p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-            <img src="${p.avatar_url || ASSETS.hero}" class="md:col-span-4 w-full h-64 object-cover rounded-2xl shadow" />
+            <img src="${providerPhoto(p)}" class="${providerPhotoCls(p, 'md:col-span-4 w-full h-64 object-cover rounded-2xl shadow')}" />
             <div class="md:col-span-8 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-[#4A332A]">${p.display_name} ${p.is_demo ? '<span class="mr-1 px-2 py-0.5 rounded-full bg-[#EFE0C3] text-[#4A332A] text-[10px] font-bold">نموذج</span>' : ""}</h1>
