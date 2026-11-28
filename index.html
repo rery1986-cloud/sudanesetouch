@@ -1815,7 +1815,7 @@ async function showDisputeDetail(id, box) {
             let local = db.services.find(x => x.supabase_id === row.id);
             if (!local) { local = { id: db.services.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1 }; db.services.push(local); }
             const cat = (db.categories || []).find(c => c.slug === row.category);
-            Object.assign(local, { supabase_id: row.id, provider_id: provider.id, category_id: cat ? cat.id : (local.category_id || null), title: row.title, description: row.description || "", price_sar: Number(row.price || 0), currency: row.currency || "SAR", duration_min: Number(row.duration_minutes || 60), discount_percent: Number(row.discount_percent || 0), offer_ends_at: row.ends_at || null, home_service: true, salon_service: true, is_active: true, is_demo: false });
+            Object.assign(local, { supabase_id: row.id, provider_id: provider.id, category_id: cat ? cat.id : (local.category_id || null), title: row.title, description: row.description || "", price_sar: Number(row.price || 0), currency: row.currency || "SAR", duration_min: Number(row.duration_minutes || 60), image_url: row.image_url || local.image_url || "", discount_percent: Number(row.discount_percent || 0), offer_ends_at: row.ends_at || null, home_service: true, salon_service: true, is_active: true, is_demo: false });
           });
           (remoteWorks || []).forEach(row => {
             const provider = db.providerProfiles.find(x => x.supabase_id === row.provider_id);
@@ -1873,6 +1873,17 @@ async function showDisputeDetail(id, box) {
       if (ins.error) { console.warn("Supabase portfolio save failed:", ins.error.message); showToast("تعذر حفظ العمل: " + ins.error.message, "error"); return null; }
       return { url, id: ins.data.id };
     }
+    async function uploadServiceImage(file) {
+      const user = currentUser();
+      if (!supabaseClient || !user?.auth_user_id) return null;
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { showToast("الصيغ المسموحة: JPG أو PNG أو WEBP فقط", "error"); return null; }
+      if (file.size > 25 * 1024 * 1024) { showToast("حجم الصورة أكبر من 25 ميغابايت", "error"); return null; }
+      const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg");
+      const path = user.auth_user_id + "/svc_" + Date.now() + "." + ext;
+      const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false });
+      if (up.error) { showToast("تعذر رفع صورة الخدمة: " + up.error.message, "error"); return null; }
+      return supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl;
+    }
     async function ensureProviderRow(profile, authUserId) {
       if (!supabaseClient || !authUserId || !profile) return null;
       const fields = { display_name: profile.display_name, bio: profile.bio || "", service_categories: Array.isArray(profile.specialties) ? profile.specialties : [], city: profile.city || "", district: profile.district || "" };
@@ -1908,7 +1919,7 @@ async function showDisputeDetail(id, box) {
       if (!providerProfile.supabase_id) await ensureProviderRow(providerProfile, user.auth_user_id);
       if (!providerProfile.supabase_id) { service.sync_error = "تعذر حفظ ملفك المهني على الخادم."; return false; }
       const cat = (db.categories || []).find(c => c.id === service.category_id);
-      const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), status: "published" };
+      const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), status: "published" }; if (service.image_url) payload.image_url = service.image_url;
       const result = service.supabase_id ? await supabaseClient.from("service_offers").update(payload).eq("id", service.supabase_id).select("id").maybeSingle() : await supabaseClient.from("service_offers").insert(payload).select("id").single();
       if (result.error) { console.warn("Supabase service save failed:", result.error.message); service.sync_error = result.error.message; showToast("تعذر حفظ الخدمة على الخادم: " + result.error.message, "error"); return false; }
       if (result.data?.id) service.supabase_id = result.data.id;
@@ -3053,6 +3064,26 @@ async function showDisputeDetail(id, box) {
       return ASSETS.logo;
     }
     function providerPhotoCls(p, base) { return providerPhoto(p) === ASSETS.logo ? base.replace("object-cover", "object-contain bg-[#FBF7F2] p-2") : base; }
+    function serviceVisual(s, p) {
+      if (s.image_url) return '<img src="' + esc(s.image_url) + '" alt="' + esc(s.title) + '" loading="lazy" class="w-full h-44 object-cover" />';
+      const slug = (((db.categories || []).find(c => c.id === s.category_id)) || {}).slug || "";
+      const t = (s.title || "") + " " + (s.description || "") + " " + slug;
+      let img = "", em = "✨";
+      if (/رموش|عيون|حواجب|lash|brow/i.test(t)) em = "👁️";
+      else if (/مكياج|عرائس|makeup|bridal/i.test(t)) img = ASSETS.makeup;
+      else if (/حنة|حنه|نقش|حناء|henna/i.test(t)) img = ASSETS.henna;
+      else if (/شعر|ضفائر|ضفير|جدائل|تسريح|hair/i.test(t)) img = ASSETS.hair;
+      else if (/أظافر|اظافر|مانيكير|بديكير|nail/i.test(t)) img = ASSETS.nails;
+      else if (/بشرة|دلكة|جسم|skin|body/i.test(t)) em = "🧴";
+      if (img) return '<img src="' + esc(img) + '" alt="' + esc(s.title) + '" loading="lazy" class="w-full h-44 object-cover" />';
+      return '<div class="w-full h-44 bg-gradient-to-br from-[#F6E3E0] to-[#EFE0C3] flex items-center justify-center text-6xl">' + em + "</div>";
+    }
+    function servicePriceHtml(s, p) {
+      const cur = esc(currencyForProvider(p)); const base = Number(s.price_sar) || 0; const d = Number(s.discount_percent) || 0;
+      const live = d > 0 && (!s.offer_ends_at || new Date(s.offer_ends_at) > new Date());
+      if (!live) return base + " " + cur;
+      return '<span class="text-xs text-[#735447] line-through ml-1">' + base + "</span>" + Math.round(base * (100 - d)) / 100 + " " + cur + ' <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">-' + d + "%</span>";
+    }
     function renderProviderDetail() {
       const p = db.providerProfiles.find(x => x.id === appState.selectedProviderId);
       if (!p) return `<div class="p-8 text-center">لم يتم العثور على مقدمة الخدمة.</div>`;
@@ -3076,11 +3107,13 @@ async function showDisputeDetail(id, box) {
                 </div>
               </div>
               <p class="text-sm font-semibold text-[#735447]">📍 ${p.city} · ${p.reviews_count || 0} تقييمًا · ${p.completed_bookings_count || 0} حجزاً • 🕒 ${p.working_hours || "حسب الاتفاق"}</p>
+              ${svcs.length ? `<p class="text-sm font-extrabold text-[#6D1A36]">تبدأ الخدمات من ${Math.min(...svcs.map(x => Number(x.price_sar) || 0))} ${currencyForProvider(p)}</p>` : ""}
               <p class="text-sm leading-relaxed text-[#4A332A]">${p.bio}</p>
               <div class="flex flex-wrap gap-2">
                 ${p.specialties.map(sp => `<span class="px-3 py-1 rounded-xl bg-[#F3EAE0] text-xs font-bold text-[#4A332A]">${sp}</span>`).join("")}
               </div>
               <div class="pt-2 flex flex-wrap gap-3">
+                <button type="button" id="provBookScroll" class="btn-rose px-4 py-2 rounded-xl text-sm font-bold">🗓️ احجزي الآن</button>
                 <button id="msgProviderBtn" data-sbid="${p.supabase_id || ""}" data-uid="${p.user_id}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-sm font-bold hover:bg-[#F3EAE0]">💬 مراسلة الخبيرة</button>
                 <button data-waitlist-prov="${p.id}" class="waitlist-prov-btn px-4 py-2 rounded-xl bg-[#EFE0C3] text-sm font-bold text-[#4A332A] hover:bg-[#E6C98A]">🔔 قائمة الانتظار الذكية</button>
                 <span class="text-xs text-[#735447] self-center">🔒 رقم الهاتف محمي ولا يُعرض للعامة</span>
@@ -3090,18 +3123,19 @@ async function showDisputeDetail(id, box) {
 
           <!-- Services -->
           <div class="space-y-4">
-            <h2 class="text-xl font-extrabold text-[#4A332A]">قائمة الخدمات والأسعار</h2>${svcs.length ? "" : '<p class="text-sm text-[#735447]">لم تضف الخبيرة خدماتها بعد. يمكنكِ مراسلتها للاتفاق على الحجز.</p>'}
+            <h2 id="provServices" class="text-xl font-extrabold text-[#4A332A]">قائمة الخدمات والأسعار</h2>${svcs.length ? "" : '<p class="text-sm text-[#735447]">لم تضف الخبيرة خدماتها بعد. يمكنكِ مراسلتها للاتفاق على الحجز.</p>'}
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               ${svcs.map(s => `
-                <div class="glass-card p-5 rounded-2xl flex items-center justify-between gap-4">
-                  <div class="space-y-1">
-                    <h3 class="font-bold text-base text-[#4A332A]">${s.title}</h3>
-                    <p class="text-xs text-[#735447]">${s.description}</p>
-                    <p class="text-xs text-[#B3746E] font-semibold">المدة: ${s.duration_min} دقيقة • ${s.home_service ? "منزلية" : ""} ${s.salon_service ? "/ لدى الخبيرة" : ""}</p>
-                  </div>
-                  <div class="text-left shrink-0 space-y-2">
-                    <div class="text-lg font-extrabold text-[#4A332A]">${s.price_sar} ${currencyForProvider(p)}</div>
-                    <button data-book-svc="${s.id}" class="book-svc-btn btn-rose px-4 py-2 rounded-xl text-xs font-bold">احجزي الآن</button>
+                <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
+                  ${serviceVisual(s, p)}
+                  <div class="p-4 space-y-2 flex-1 flex flex-col">
+                    <h3 class="font-extrabold text-base text-[#4A332A]">${esc(s.title)}</h3>
+                    <p class="text-xs text-[#735447] leading-relaxed flex-1">${esc(s.description || "")}</p>
+                    <p class="text-[11px] text-[#B3746E] font-semibold">⏱ ${s.duration_min || 60} دقيقة</p>
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="text-lg font-extrabold text-[#6D1A36]">${servicePriceHtml(s, p)}</div>
+                      <button data-book-svc="${s.id}" class="book-svc-btn btn-rose px-4 py-2 rounded-xl text-xs font-bold">احجزي الآن</button>
+                    </div>
                   </div>
                 </div>
               `).join("")}
@@ -3708,6 +3742,8 @@ async function showDisputeDetail(id, box) {
                 <input name="duration_min" type="number" value="60" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="المدة (دقيقة)" required />
               </div>
               <input name="description" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="وصف مختصر للخدمة" />
+              <label class="block text-xs font-bold text-[#735447]">صورة الخدمة (اختياري، مثل صورة الرموش أو الحنة)</label>
+              <input name="service_image" type="file" accept="image/jpeg,image/png,image/webp" class="text-xs" />
               <button type="submit" class="btn-rose w-full py-2.5 rounded-xl text-sm font-bold">+ إضافة الخدمة</button>
             </form>
             <div id="mySvcSyncBox" class="glass-card p-4 rounded-3xl space-y-2 text-xs">
@@ -5588,6 +5624,7 @@ async function showDisputeDetail(id, box) {
       document.querySelectorAll(".book-svc-btn").forEach(b => { b.onclick = () => showBookingModal(Number(b.dataset.bookSvc)); });
       const msgBtn = document.getElementById("msgProviderBtn");
       if (msgBtn) msgBtn.onclick = () => openChatWithProvider(msgBtn.dataset.sbid);
+      const bookScroll = document.getElementById("provBookScroll"); if (bookScroll) bookScroll.onclick = () => { const t = document.getElementById("provServices"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); };
       document.querySelectorAll(".report-btn").forEach(b => { b.onclick = () => showReportModal(b.dataset.reportType, b.dataset.reportId); });
 
       // Client Dashboard actions
@@ -5647,7 +5684,7 @@ async function showDisputeDetail(id, box) {
       document.querySelectorAll(".svc-retry-btn").forEach(b => { b.onclick = async () => { const s = db.services.find(x => x.id === Number(b.dataset.svcRetry)); const p0 = s && db.providerProfiles.find(x => x.id === s.provider_id); if (!s || !p0) return; b.disabled = true; const ok = await persistServiceToSupabase(s, p0); if (ok) { saveDB(); renderMain(); showToast("✓ تم حفظ الخدمة على الخادم"); } else { b.disabled = false; showSvcSaveBanner(s, p0); } }; });
       const addSvcForm = document.getElementById("addServiceForm");
       if (addSvcForm) {
-        addSvcForm.onsubmit = e => {
+        addSvcForm.onsubmit = async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
           const p = db.providerProfiles.find(x => x.user_id === currentUser().id);
@@ -5657,7 +5694,7 @@ async function showDisputeDetail(id, box) {
             description: fd.get("description"), price_sar: Number(fd.get("price_sar")),
             duration_min: Number(fd.get("duration_min")), home_service: true, salon_service: true
           });
-          const newSvc = db.services[db.services.length - 1]; persistServiceToSupabase(newSvc, p).then(ok => { try { if (ok) { saveDB(); renderMain(); showToast("✓ تم حفظ الخدمة على الخادم"); } else showSvcSaveBanner(newSvc, p); } catch (e) {} });
+          const newSvc = db.services[db.services.length - 1]; const sImg = fd.get("service_image"); if (sImg && sImg.size) { const u = await uploadServiceImage(sImg); if (u) newSvc.image_url = u; } persistServiceToSupabase(newSvc, p).then(ok => { try { if (ok) { saveDB(); renderMain(); showToast("✓ تم حفظ الخدمة على الخادم"); } else showSvcSaveBanner(newSvc, p); } catch (e) {} });
           saveDB(); renderMain(); showToast(p.approval_status === "approved" ? "تمت إضافة الخدمة" : "تم حفظ الخدمة، وستظهر للجميع بعد اعتماد الإدارة لحسابك");
         };
       }
