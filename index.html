@@ -982,6 +982,16 @@
         '<div class="p-3 space-y-1"><div class="font-extrabold text-sm text-[#4A332A] truncate">' + esc(p.name) + (p.status === "sold" ? " ✅ تم البيع" : "") + '</div><div class="text-[11px] text-[#735447] truncate">' + (isFeat(m) ? "⭐ " : "") + esc(m.business_name || m.display_name || "") + '</div><div class="text-sm font-extrabold text-[#6D1A36]">' + esc(p.price) + " " + esc(p.currency) + "</div></div></button>"; }).join("");
       box.querySelectorAll("[data-home-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.homeStore }); window.scrollTo(0, 0); }; });
     }
+    async function drawHomeBrands() {
+      const box = document.getElementById("homeBrandsGrid"); if (!box || !supabaseClient) return;
+      const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, avatar_url, is_featured, featured_until").eq("verification_status", "approved").not("avatar_url", "is", null).limit(60);
+      const list = (mr.data || []).filter(m => m.avatar_url && (m.business_name || m.display_name));
+      const sec = document.getElementById("homeBrandsSec");
+      if (mr.error || !list.length) { if (sec) sec.classList.add("hidden"); return; }
+      list.sort((a, b) => (isFeat(b) ? 1 : 0) - (isFeat(a) ? 1 : 0));
+      box.innerHTML = list.slice(0, 12).map(m => '<button type="button" data-home-brand="' + esc(m.id) + '" class="flex flex-col items-center gap-2 w-24 shrink-0 hover:-translate-y-0.5 transition"><img src="' + esc(m.avatar_url) + '" alt="" loading="lazy" class="w-20 h-20 rounded-full object-cover border-2 border-[#D9B87C] bg-white" /><span class="text-xs font-extrabold text-[#4A332A] text-center leading-tight">' + esc(m.business_name || m.display_name) + "</span></button>").join("");
+      box.querySelectorAll("[data-home-brand]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.homeBrand }); window.scrollTo(0, 0); }; });
+    }
     async function loadShop() {
       const search = document.getElementById("shopSearch"); if (search) search.oninput = drawShop; const shopSel = document.getElementById("shopCountry"); if (shopSel) shopSel.onchange = drawShop;
       if (!supabaseClient) return;
@@ -2626,6 +2636,15 @@ async function showDisputeDetail(id, box) {
             <button data-nav="shop" class="nav-btn text-sm font-bold text-[#B3746E] hover:underline">عرض كل المنتجات ←</button>
           </div>
           <div id="homeShopGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+        </section>
+
+        <!-- Brands -->
+        <section id="homeBrandsSec" class="max-w-7xl mx-auto px-4 py-8">
+          ${(setTimeout(drawHomeBrands, 0), "")}
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="text-2xl font-extrabold text-[#4A332A]">🏷️ براندات</h2>
+          </div>
+          <div id="homeBrandsGrid" class="flex gap-4 overflow-x-auto pb-2"></div>
         </section>
 
         <!-- Offers & Ads -->
