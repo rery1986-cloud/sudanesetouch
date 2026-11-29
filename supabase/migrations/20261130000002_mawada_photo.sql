@@ -1,0 +1,1 @@
+update public.service_providers set avatar_url = 'https://rery1986-cloud.github.io/sudanesetouch/assets/people/mawada_1.jpg' where id = '72e64336-7673-4e15-8cde-16aa99b629b5' and user_id = 'bc657d4a-ab05-42cf-9ac2-be144f34ef3f';
