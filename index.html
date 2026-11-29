@@ -6972,5 +6972,53 @@ async function showDisputeDetail(id, box) {
       } catch (err) { console.warn("invite link not opened:", err); }
     })();
   </script>
+<script>
+(function(){
+  if (window.__lamsaLightbox) return; window.__lamsaLightbox = true;
+  var box = null, prevOverflow = "";
+  function close() {
+    if (!box) return;
+    box.remove(); box = null; document.body.style.overflow = prevOverflow;
+    document.removeEventListener("keydown", onKey, true);
+  }
+  function onKey(e) { if (e.key === "Escape") close(); }
+  function open(src, alt) {
+    close();
+    prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    box = document.createElement("div");
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "عرض الصورة كاملة");
+    box.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(20,12,9,.92);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out";
+    var im = document.createElement("img");
+    im.src = src; im.alt = alt || "";
+    im.style.cssText = "max-width:96vw;max-height:88vh;width:auto;height:auto;object-fit:contain;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.5);background:#2E1F19";
+    var x = document.createElement("button");
+    x.type = "button"; x.textContent = "✕ إغلاق";
+    x.style.cssText = "position:absolute;top:14px;left:14px;padding:10px 18px;border-radius:999px;background:#FBF7F2;color:#4A332A;font-weight:700;font-size:15px;border:0;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.4)";
+    box.appendChild(im); box.appendChild(x);
+    box.addEventListener("click", function (e) { if (e.target !== im) close(); });
+    im.addEventListener("click", close);
+    document.body.appendChild(box);
+    document.addEventListener("keydown", onKey, true);
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== "IMG" || !t.src || box) return;
+    if (t.closest("button, a, [role=dialog]")) return;
+    var card = t.closest(".glass-card");
+    if (!card) return;
+    var sec = card.closest(".space-y-4");
+    if (!sec) return;
+    var h = sec.querySelector("h2");
+    if (!h) return;
+    var tx = h.textContent || "";
+    if (h.id !== "provServices" && tx.indexOf("معرض الأعمال") < 0) return;
+    e.preventDefault(); e.stopPropagation();
+    open(t.currentSrc || t.src, t.alt);
+  }, true);
+})();
+
+</script>
 </body>
 </html>
