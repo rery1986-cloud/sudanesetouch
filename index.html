@@ -947,8 +947,8 @@
     const MERCHANT_STATUS = { pending: "قيد المراجعة", approved: "معتمدة", rejected: "مرفوضة" };
     let shopData = [];
     let shopCat = "";
-    const SHOP_CATS = ["أزياء وعبايات", "الثوب السوداني", "مكياج", "براندات", "عطور وبخور", "عناية بالبشرة والجسم", "شعر", "أكل وأسر منتجة", "هدايا ومناسبات", "هاند ميد", "أواني منزلية", "أخرى"];
-    const SHOP_CAT_ICON = { "أزياء وعبايات": "👗", "الثوب السوداني": "👘", "مكياج": "💄", "براندات": "🏷️", "عطور وبخور": "🌸", "عناية بالبشرة والجسم": "🧴", "شعر": "💇", "أكل وأسر منتجة": "🍲", "هدايا ومناسبات": "🎁", "هاند ميد": "🧶", "أواني منزلية": "🍽️", "أخرى": "✨" };
+    const SHOP_CATS = ["أزياء وعبايات", "الثوب السوداني", "باقات العروس والجرتق", "مكياج", "براندات", "عطور وبخور", "عناية بالبشرة والجسم", "شعر", "أكل وأسر منتجة", "هدايا ومناسبات", "هاند ميد", "أواني منزلية", "أخرى"];
+    const SHOP_CAT_ICON = { "أزياء وعبايات": "👗", "الثوب السوداني": "👘", "باقات العروس والجرتق": "👑", "مكياج": "💄", "براندات": "🏷️", "عطور وبخور": "🌸", "عناية بالبشرة والجسم": "🧴", "شعر": "💇", "أكل وأسر منتجة": "🍲", "هدايا ومناسبات": "🎁", "هاند ميد": "🧶", "أواني منزلية": "🍽️", "أخرى": "✨" };
     const catLbl = c => (SHOP_CAT_ICON[c] ? SHOP_CAT_ICON[c] + " " : "") + c;
     const shopCatOf = p => (SHOP_CATS.includes(p && p.category) ? p.category : "أخرى");
     async function loadMyProducts() {
@@ -3023,7 +3023,7 @@ async function showDisputeDetail(id, box) {
               </div>
             </div>
             <div class="lg:col-span-5">
-              <div class="rounded-3xl overflow-hidden shadow-xl border-4 border-white relative">
+              <div id="heroPromo" role="button" tabindex="0" class="rounded-3xl overflow-hidden shadow-xl border-4 border-white relative cursor-pointer">
                 <img src="${ASSETS.hero}" alt="لمسة للجمال السوداني" class="w-full h-64 sm:h-80 object-cover" />
                 <div class="absolute bottom-3 right-3 left-3 bg-[#4A332A]/85 backdrop-blur text-[#FBF7F2] p-3 rounded-2xl flex items-center justify-between text-xs">
                   <span>👑 باقات العروس والجرتق</span>
@@ -6083,6 +6083,7 @@ async function showDisputeDetail(id, box) {
         };
       });
 
+      const heroPromo = document.getElementById("heroPromo"); if (heroPromo) heroPromo.onclick = () => { shopCat = "باقات العروس والجرتق"; navigate("shop", { shopMerchant: null }); window.scrollTo(0, 0); };
       document.querySelectorAll(".cat-card").forEach(c => {
         c.onclick = () => { appState.filters.categoryId = c.dataset.cat; navigate("explore"); };
       });
