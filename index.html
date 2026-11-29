@@ -1112,6 +1112,7 @@
         } else {
           local.owner_user_id = me.role === "admin" && row.advertiser_user_id !== me.auth_user_id ? (authToLocal.get(row.advertiser_user_id) || local.owner_user_id || 0) : me.id;
         }
+        local.server_meta = m;
       });
       for (let i = ads.length - 1; i >= 0; i--) { if (ads[i].supabase_id && !seen.has(ads[i].supabase_id)) ads.splice(i, 1); }
       renderVisualAdStrip();
@@ -1148,6 +1149,7 @@
             target_url: ad.target_type === "url" ? (ad.target_value || null) : null,
             meta: { placements: ad.placements || undefined, source: ad.request_ad ? "request" : undefined, ad_type: ad.ad_type, subtitle: ad.subtitle || "", cta_text: ad.cta_text || "", target_type: ad.target_type || "ad_detail", target_value: ad.target_value || "", owner_name: ad.owner_name || "", owner_avatar: ad.owner_avatar || "", logo_url: ad.bazaar_logo || "", video_url: ad.video_url || "", participants: ad.participants || [], items: ad.items || [] }
           };
+          if (ad.supabase_id && ad.server_meta) payload.meta = Object.assign({}, ad.server_meta, JSON.parse(JSON.stringify(payload.meta)));
           const h = JSON.stringify(payload);
           if (ad.supabase_id) {
             if (ad.sync_hash === h) continue;
@@ -1248,6 +1250,22 @@
         + row("السعر", '<span class="px-2 py-0.5 rounded-full text-[11px] ' + (Number(a.price) > 0 ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-800") + '">' + adPriceLabel(a.price) + "</span>")
         + (a.ends ? row("ينتهي في", esc(new Date(a.ends).toLocaleDateString("ar-SA", { dateStyle: "medium" }))) : "");
     }
+    function adPreviewModal(x) {
+      const m = x.meta || {}; const pls = Array.isArray(m.placements) ? m.placements : []; const price = Number(m.price) || 0;
+      const img = x.image_url ? '<img src="' + esc(x.image_url) + '" alt="" class="w-14 h-14 rounded-xl object-cover shrink-0" />' : "";
+      const small = '<div class="flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-[#E8DACA]">' + img + '<div class="min-w-0"><div class="text-[10px] font-bold text-[#6D1A36]">📢 إعلان' + (m.owner_name ? " · " + esc(m.owner_name) : "") + '</div><div class="font-extrabold text-xs text-[#4A332A] truncate">' + esc(x.title) + '</div><div class="text-[11px] text-[#735447]">' + esc(x.description || "") + "</div></div></div>";
+      const big = '<div class="rounded-3xl overflow-hidden bg-gradient-to-l from-[#4A332A] to-[#6E4E42] text-[#FBF7F2] border border-[#C89D54]/40">' + (x.image_url ? '<img src="' + esc(x.image_url) + '" alt="" class="w-full h-40 object-cover" />' : "")
+        + '<div class="p-4 space-y-1"><span class="px-3 py-1 rounded-full bg-[#C98E88] text-white text-[11px] font-bold">إعلان ممول</span><h3 class="text-lg font-bold text-[#E6C98A]">' + esc(x.title) + '</h3><p class="text-xs text-[#F3EAE0]">' + esc(x.description || "") + "</p></div></div>";
+      const blocks = pls.map(k => '<div class="mb-3"><div class="text-[11px] font-bold text-[#735447] mb-1">' + esc(AD_PL_AR[k] || k) + "</div>" + (k === "big" ? big : small) + "</div>").join("");
+      const canPay = x.status === "active" && price > 0 && !m.paid;
+      openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-2">👁️ معاينة إعلانك</h2><p class="text-[11px] text-[#735447] mb-3">هكذا سيظهر إعلانك للزائرات.</p>' + (blocks || '<p class="text-xs">لا يوجد مكان محدد.</p>')
+        + '<div class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] text-xs mb-3">' + adSumHtml({ title: x.title, details: x.description, places: pls, days: m.duration_days, price: price, ends: x.ends_at }) + "</div>"
+        + (x.status === "active" ? "" : '<p class="p-2 rounded-xl bg-amber-50 text-amber-900 text-[11px] mb-3">الدفع يظهر بعد اعتماد الإدارة للإعلان.</p>')
+        + '<div class="flex flex-wrap gap-2">' + (canPay ? '<button type="button" id="adPrevOk" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">تأكيد والدفع</button>' : (x.status === "active" ? '<button type="button" id="adPrevOk" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">تأكيد</button>' : ""))
+        + '<button type="button" id="adPrevBack" class="px-4 py-2 rounded-xl bg-[#EFE0C3] text-xs font-bold">رجوع</button></div>');
+      const ok = document.getElementById("adPrevOk"); if (ok) ok.onclick = () => { if (canPay) void adPayModal(x); else { showToast("تم تأكيد الإعلان"); void openAdRequestModal(); } };
+      document.getElementById("adPrevBack").onclick = () => void openAdRequestModal();
+    }
     async function adPayModal(x) {
       const m = x.meta || {};
       openModal('<div id="adPayBox" class="text-sm">جاري التحميل...</div>');
@@ -1296,7 +1314,7 @@
       const tbl = me.role === "merchant" ? "merchants" : "service_providers";
       const st = await supabaseClient.from(tbl).select("id, verification_status").eq("user_id", me.auth_user_id).limit(1);
       const approved = !!(st.data && st.data[0] && st.data[0].verification_status === "approved");
-      const mine = await supabaseClient.from("advertisements").select("id, title, status, meta, created_at, ends_at").eq("advertiser_user_id", me.auth_user_id).order("created_at", { ascending: false }).limit(20);
+      const mine = await supabaseClient.from("advertisements").select("id, title, description, image_url, status, meta, created_at, ends_at").eq("advertiser_user_id", me.auth_user_id).order("created_at", { ascending: false }).limit(20);
       const body = document.getElementById("adReqBody"); if (!body) return;
       await adLoadPrices();
       const form = '<p class="text-xs text-[#735447] mb-2">السعر حسب مكان الظهور والمدة، ويظهر الإعلان بعد اعتماد الإدارة.</p>'
@@ -1310,12 +1328,13 @@
         + '<div id="adReqSum" class="p-3 rounded-2xl bg-white border border-[#C89D54]/50 text-xs"></div>'
         + '<button type="submit" class="w-full btn-primary py-2 rounded-xl font-extrabold">إرسال طلب الإعلان</button></form>';
       const rows = (mine.data || []).map(x => { const mt = x.meta || {}; const pr = Number(mt.price) || 0; const expired = x.status === "active" && x.ends_at && new Date(x.ends_at) < new Date();
-        return '<div class="py-1.5 border-t border-[#E8DACA]"><div class="flex items-center justify-between gap-2"><span class="font-bold truncate">' + esc(x.title) + '</span><span class="px-2 py-0.5 rounded-full bg-[#EFE0C3] text-[10px] font-bold shrink-0">' + esc(expired ? "انتهت مدته" : (AD_ST_AR[x.status] || x.status)) + "</span></div>"
+        return '<div data-adprev="' + esc(x.id) + '" style="cursor:pointer" class="py-1.5 border-t border-[#E8DACA]"><div class="flex items-center justify-between gap-2"><span class="font-bold truncate">' + esc(x.title) + '</span><span class="px-2 py-0.5 rounded-full bg-[#EFE0C3] text-[10px] font-bold shrink-0">' + esc(expired ? "انتهت مدته" : (AD_ST_AR[x.status] || x.status)) + "</span></div>"
           + '<div class="text-[11px] text-[#735447] flex flex-wrap items-center gap-x-2">' + esc((mt.placements || []).map(k => AD_PL_AR[k] || k).join("، ")) + (mt.duration_days ? " • " + esc(adDurLabel(mt.duration_days)) : "") + " • " + adPriceLabel(pr) + (mt.paid ? " • مدفوع ✓" : "") + (x.ends_at ? " • ينتهي " + esc(new Date(x.ends_at).toLocaleDateString("ar-SA", { dateStyle: "medium" })) : "")
           + (x.status === "active" && pr > 0 && !mt.paid ? ' <button type="button" data-adpay="' + esc(x.id) + '" class="px-2 py-0.5 rounded-lg bg-[#6D1A36] text-white text-[10px] font-bold">الدفع</button>' : "") + "</div></div>"; }).join("");
       body.innerHTML = (approved ? form : '<p class="p-3 rounded-xl bg-amber-50 text-amber-900 text-xs">يمكنك طلب إعلان بعد اعتماد حسابك من الإدارة.</p>')
-        + '<div class="mt-4"><div class="font-extrabold text-[#4A332A] mb-1">طلباتي (' + (mine.data || []).length + ')</div>' + (rows || '<p class="text-xs text-[#735447]">لا توجد طلبات بعد.</p>') + '</div>';
+        + '<div class="mt-4"><div class="font-extrabold text-[#4A332A] mb-1">طلباتي (' + (mine.data || []).length + ')</div><div class="text-[11px] text-[#735447] mb-1">اضغطي على الإعلان لمعاينته.</div>' + (rows || '<p class="text-xs text-[#735447]">لا توجد طلبات بعد.</p>') + '</div>';
       body.querySelectorAll("[data-adpay]").forEach(b => { b.onclick = () => { const a = (mine.data || []).find(z => z.id === b.dataset.adpay); if (a) void adPayModal(a); }; });
+      body.querySelectorAll("[data-adprev]").forEach(r => { r.onclick = ev => { if (ev.target.closest("[data-adpay]")) return; const a = (mine.data || []).find(z => z.id === r.dataset.adprev); if (a) adPreviewModal(a); }; });
       const fm = document.getElementById("adReqForm");
       if (fm) { const upSum = () => { const fd = new FormData(fm); const pl = AD_PLACES.map(p => p[0]).filter(k => fd.get("pl_" + k)); const dd = Number(fd.get("dur")); const f = fd.get("photo"); const sm = document.getElementById("adReqSum"); if (sm) sm.innerHTML = '<div class="font-extrabold text-[#4A332A] mb-1">ملخص الطلب</div>' + adSumHtml({ title: String(fd.get("title") || ""), details: String(fd.get("details") || ""), places: pl, days: dd, price: adPriceOf(pl, dd), image: f && f.size ? URL.createObjectURL(f) : "" }); }; fm.addEventListener("change", upSum); fm.addEventListener("input", upSum); upSum(); }
       if (fm) fm.onsubmit = async e => {
