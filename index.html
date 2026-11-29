@@ -1033,24 +1033,26 @@
     }
     async function showMerchantContact(merchantId, name, prod) {
       const user = currentUser();
-      if (user && user.role === "admin" && supabaseClient && user.auth_user_id) return openChatWithMerchant(merchantId, name);
+      const isAdm = !!(user && user.role === "admin" && supabaseClient && user.auth_user_id);
       if (!user) { showToast("سجّلي الدخول للتواصل مع التاجرة", "warn"); return showLoginModal(); }
       if (!supabaseClient || !user.auth_user_id) { showToast("سجّلي الدخول بحسابك الحقيقي للتواصل", "warn"); return; }
       const r = await supabaseClient.rpc("get_merchant_contact", { p_merchant_id: merchantId });
       if (r.error) return showToast("تعذر جلب وسيلة التواصل: " + r.error.message, "error");
       const phone = String(r.data || "").trim();
-      if (!phone) return showToast("لم تضف التاجرة رقم تواصل بعد", "warn");
+      if (!phone && !isAdm) return showToast("لم تضف التاجرة رقم تواصل بعد", "warn");
       const mcity = (shopData.find(x => x.merchant_id === merchantId) || {}).merchantCity || "";
       const digits = waNumber(phone, mcity);
       const msg = prod ? "السلام عليكم، أريد هذا المنتج: " + prod.name + " (" + prod.price + " " + prod.currency + ") من متجر " + name + " عبر لمسة" + "\n" + storeLink(merchantId) : "السلام عليكم، أريد الاستفسار عن متجر " + name + " عبر لمسة" + "\n" + storeLink(merchantId);
       logStoreEvent(merchantId, prod ? prod.id : null, "contact"); setTimeout(() => { const wl = document.querySelector("#modalRoot a[href*='wa.me']"); if (wl) wl.addEventListener("click", () => { logStoreEvent(merchantId, prod ? prod.id : null, "whatsapp"); }); }, 50);
       openModal(`
         <h2 class="text-lg font-extrabold text-[#4A332A] mb-2">التواصل مع ${esc(name)}</h2>
-        <p class="text-sm font-bold text-[#4A332A] mb-3" dir="ltr">${esc(phone)}</p>
+        <p class="text-sm font-bold text-[#4A332A] mb-3" dir="ltr">${esc(phone || "لا يوجد رقم")}</p>
         <div class="flex flex-wrap gap-2">
-          <a href="https://wa.me/${esc(digits)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">واتساب</a>
-          <a href="tel:${esc(phone)}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">اتصال</a>
+          ${isAdm ? '<button type="button" id="admMsgBtn" class="px-4 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">رسالة داخل لمسة</button>' : ""}
+          ${phone ? `<a href="https://wa.me/${esc(digits)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">واتساب</a>
+          <a href="tel:${esc(phone)}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">اتصال</a>` : ""}
         </div>`);
+      if (isAdm) setTimeout(() => { const ab = document.getElementById("admMsgBtn"); if (ab) ab.onclick = () => { closeModal(); void openChatWithMerchant(merchantId, name); }; }, 50);
     }
     async function loadAdminMerchants() {
       const box = document.getElementById("adminMerchantsBox"); if (!box || !supabaseClient) return;
