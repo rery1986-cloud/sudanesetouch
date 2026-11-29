@@ -2532,6 +2532,10 @@ async function showDisputeDetail(id, box) {
       }
     }
 
+    var navDepth = 0, navRestoring = false;
+    function navPush() { if (navRestoring) return; try { const st = JSON.stringify(appState); const cur = history.state; if (cur && cur.st === st) return; navDepth += 1; history.pushState({ st, d: navDepth }, ""); } catch (e) {} }
+    window.addEventListener("popstate", ev => { const s = ev.state; if (!s || !s.st) return; try { navDepth = s.d || 0; const o = JSON.parse(s.st); try { closeModal(); } catch (e) {} navRestoring = true; navigate(o.route, o); navRestoring = false; } catch (e) { navRestoring = false; } });
+    try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, ""); } catch (e) {}
     function navigate(route, extra = {}) {
       appState.route = route;
       Object.assign(appState, extra);
@@ -2545,6 +2549,7 @@ async function showDisputeDetail(id, box) {
       renderHeader();
       renderMain();
       window.scrollTo({ top: 0, behavior: "smooth" });
+      navPush();
     }
 
     // =========================================================================
@@ -5519,6 +5524,7 @@ async function showDisputeDetail(id, box) {
       else if (appState.route === "dashboard") main.innerHTML = renderDashboard();
       else if (appState.route === "shop") main.innerHTML = renderShop();
       else if (appState.route === "messages") main.innerHTML = '<div id="msgPage" class="max-w-3xl mx-auto"></div>';
+      if (appState.route !== "home") { main.insertAdjacentHTML("afterbegin", '<div class="max-w-7xl mx-auto px-4 pt-3"><button type="button" id="navBackBtn" class="px-3 py-1.5 rounded-xl bg-white border border-[#E8DACA] text-sm font-bold text-[#4A332A]">→ رجوع</button></div>'); const nb = document.getElementById("navBackBtn"); if (nb) nb.onclick = () => { if (navDepth > 0) history.back(); else navigate("home"); }; }
       bindEvents();
       if (appState.route === "shop") void loadShop();
       if (appState.route === "messages") void renderMessagesPage();
