@@ -1009,7 +1009,7 @@
               <div class="flex gap-2 text-[11px] font-bold">
                 <button data-prod-toggle="${esc(p.id)}" data-prod-st="${p.status === "published" ? "draft" : "published"}" class="prod-toggle-btn px-3 py-1 rounded-lg bg-[#EFE0C3]">${p.status === "published" ? "إخفاء" : p.status === "sold" ? "إعادة عرض" : "إظهار"}</button>
                 ${p.status === "sold" ? "" : `<button data-prod-toggle="${esc(p.id)}" data-prod-st="sold" class="prod-toggle-btn px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700">تم البيع</button>`}
-                <button data-prod-del="${esc(p.id)}" class="prod-del-btn px-3 py-1 rounded-lg bg-rose-50 text-rose-700">حذف</button>
+                <button data-prod-edit="${esc(p.id)}" class="prod-edit-btn px-3 py-1 rounded-lg bg-[#EFE0C3]">تعديل</button><button data-prod-del="${esc(p.id)}" class="prod-del-btn px-3 py-1 rounded-lg bg-rose-50 text-rose-700">حذف</button>
               </div>
             </div>`).join("") || '<p class="text-xs text-[#735447]">لا توجد منتجات بعد.</p>'}
         </div>`;
@@ -1070,6 +1070,41 @@
         if (!confirm("حذف هذا المنتج؟")) return;
         const r = await supabaseClient.from("products").delete().eq("id", b.dataset.prodDel);
         if (r.error) return showToast("تعذر الحذف: " + r.error.message, "error"); void loadMyProducts(); }; });
+      box.querySelectorAll(".prod-edit-btn").forEach(b => { b.onclick = () => {
+        const p = pr.data.find(x => String(x.id) === String(b.dataset.prodEdit)); if (!p) return;
+        const ov = document.createElement("div"); ov.className = "fixed inset-0 z-[300] bg-black/50 flex items-center justify-center p-4";
+        ov.innerHTML = '<form class="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 text-sm" dir="rtl"><h3 class="font-extrabold text-base">تعديل المنتج</h3>'
+          + '<input name="p_name" required maxlength="150" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم المنتج" />'
+          + '<div class="grid grid-cols-2 gap-2"><input name="p_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><select name="p_cur" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"></select></div>'
+          + '<textarea name="p_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea>'
+          + '<label class="block text-xs font-bold">صورة المنتج (اختاري صورة لتغييرها)<input name="p_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
+          + '<div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="p-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>';
+        document.body.appendChild(ov);
+        const fm = ov.querySelector("form"); const sel = fm.elements.p_cur; const cl = curs.includes(p.currency) ? curs : curs.concat([p.currency]);
+        cl.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
+        fm.elements.p_name.value = p.name || ""; fm.elements.p_price.value = p.price; sel.value = p.currency; fm.elements.p_desc.value = p.description || "";
+        ov.querySelector(".p-edit-cancel").onclick = () => ov.remove();
+        fm.onsubmit = async e => {
+          e.preventDefault(); const btn = fm.querySelector("button[type=submit]"); if (btn.disabled) return; btn.disabled = true;
+          try {
+            const fd = new FormData(fm); const upd = { name: String(fd.get("p_name") || "").trim(), price: Number(fd.get("p_price")), currency: fd.get("p_cur"), description: String(fd.get("p_desc") || "") };
+            if (!upd.name || !(upd.price >= 0)) throw new Error("بيانات غير صحيحة");
+            const file = fd.get("p_img");
+            if (file && file.size) {
+              if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("الصيغ المسموحة: JPG أو PNG أو WEBP فقط");
+              if (file.size > 25 * 1024 * 1024) throw new Error("حجم الصورة أكبر من 25 ميغابايت");
+              const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg");
+              const path = user.auth_user_id + "/p" + Date.now() + "." + ext;
+              const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false });
+              if (up.error) throw new Error("تعذر رفع الصورة: " + up.error.message);
+              upd.image_url = supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl;
+            }
+            const r = await supabaseClient.from("products").update(upd).eq("id", p.id).select("id").maybeSingle();
+            if (r.error || !r.data) throw new Error(r.error ? r.error.message : "غير مسموح");
+            ov.remove(); showToast("✓ تم حفظ التعديل"); void loadMyProducts();
+          } catch (err) { btn.disabled = false; showToast("تعذر الحفظ: " + err.message, "error"); }
+        };
+      }; });
     }
     function renderShop() {
       return `
@@ -2396,6 +2431,30 @@ async function showDisputeDetail(id, box) {
         const close = document.createElement("button"); close.type = "button"; close.className = "px-3 py-1 rounded-lg bg-rose-900 text-white font-bold text-xs"; close.textContent = "إغلاق"; close.onclick = () => el.remove();
         row.appendChild(retry); row.appendChild(close); el.appendChild(msg); el.appendChild(row); document.body.appendChild(el);
       } catch (e) {}
+    }
+    function openSvcEditor(s, p0) {
+      const old0 = document.getElementById("svcEditModal"); if (old0) old0.remove();
+      const ov = document.createElement("div"); ov.id = "svcEditModal"; ov.className = "fixed inset-0 z-[300] bg-black/50 flex items-center justify-center p-4";
+      ov.innerHTML = '<form class="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 text-sm" dir="rtl"><h3 class="font-extrabold text-base">تعديل الخدمة</h3>'
+        + '<input name="svc_title" required maxlength="150" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم الخدمة" />'
+        + '<div class="grid grid-cols-2 gap-2"><input name="svc_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><input name="svc_dur" type="number" min="5" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="المدة بالدقائق" /></div>'
+        + '<textarea name="svc_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea>'
+        + '<label class="block text-xs font-bold">صورة الخدمة (اختاري صورة لتغييرها)<input name="svc_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
+        + '<div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="svc-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>';
+      document.body.appendChild(ov);
+      const fm = ov.querySelector("form"); fm.elements.svc_title.value = s.title || ""; fm.elements.svc_price.value = s.price_sar || 0; fm.elements.svc_dur.value = s.duration_min || 60; fm.elements.svc_desc.value = s.description || "";
+      ov.querySelector(".svc-edit-cancel").onclick = () => ov.remove();
+      fm.onsubmit = async e => {
+        e.preventDefault(); const btn = fm.querySelector("button[type=submit]"); if (btn.disabled) return; btn.disabled = true;
+        const fd = new FormData(fm); const t = String(fd.get("svc_title") || "").trim(); const pr = Number(fd.get("svc_price")); const du = Number(fd.get("svc_dur"));
+        if (!t || !(pr >= 0) || !(du >= 5)) { btn.disabled = false; showToast("بيانات غير صحيحة", "error"); return; }
+        const bak = { title: s.title, price_sar: s.price_sar, duration_min: s.duration_min, description: s.description, image_url: s.image_url };
+        const im = fd.get("svc_img"); if (im && im.size) { const u = await uploadServiceImage(im); if (!u) { btn.disabled = false; return; } s.image_url = u; }
+        s.title = t; s.price_sar = pr; s.duration_min = du; s.description = String(fd.get("svc_desc") || "");
+        const ok = await persistServiceToSupabase(s, p0);
+        if (!ok) { Object.assign(s, bak); btn.disabled = false; return; }
+        ov.remove(); saveDB(); renderMain(); showToast("✓ تم حفظ التعديل");
+      };
     }
     async function persistServiceToSupabase(service, providerProfile) {
       const user = currentUser(); if (!supabaseClient || !user?.auth_user_id || !service || !providerProfile) { if (service) service.sync_error = "لم يتم التعرف على حسابك، سجّلي الخروج ثم الدخول وحاولي مجدداً."; return false; }
@@ -4262,7 +4321,7 @@ async function showDisputeDetail(id, box) {
             </form>
             <div id="mySvcSyncBox" class="glass-card p-4 rounded-3xl space-y-2 text-xs">
               <h3 class="font-bold text-sm text-[#4A332A]">خدماتي وحالة الحفظ</h3>
-              ${mySvcs.length ? mySvcs.map(s => '<div class="flex items-center justify-between gap-2"><span class="font-semibold">' + esc(s.title) + " • " + esc(String(s.price_sar || 0)) + '</span>' + (s.supabase_id ? '<span class="flex items-center gap-2"><span class="text-emerald-700 font-bold">✓ محفوظة على الخادم</span><button type="button" data-svc-edit="' + s.id + '" class="svc-edit-btn px-2 py-1 rounded-lg bg-[#EFE0C3] font-bold">تعديل</button></span>' : '<span class="flex items-center gap-2"><span class="text-rose-700 font-bold">⚠ غير محفوظة على الخادم</span><button type="button" data-svc-retry="' + s.id + '" class="svc-retry-btn px-2 py-1 rounded-lg bg-rose-600 text-white font-bold">إعادة المحاولة</button></span>') + "</div>").join("") : '<p class="text-[#735447]">لا توجد خدمات بعد.</p>'}
+              ${mySvcs.length ? mySvcs.map(s => '<div class="flex items-center justify-between gap-2"><span class="font-semibold">' + esc(s.title) + " • " + esc(String(s.price_sar || 0)) + '</span>' + (s.supabase_id ? '<span class="flex items-center gap-2"><span class="text-emerald-700 font-bold">✓ محفوظة على الخادم</span><button type="button" data-svc-edit="' + s.id + '" class="svc-edit-btn px-2 py-1 rounded-lg bg-[#EFE0C3] font-bold">تعديل</button><button type="button" data-svc-del="' + s.id + '" class="svc-del-btn px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold">حذف</button></span>' : '<span class="flex items-center gap-2"><span class="text-rose-700 font-bold">⚠ غير محفوظة على الخادم</span><button type="button" data-svc-retry="' + s.id + '" class="svc-retry-btn px-2 py-1 rounded-lg bg-rose-600 text-white font-bold">إعادة المحاولة</button></span>') + "</div>").join("") : '<p class="text-[#735447]">لا توجد خدمات بعد.</p>'}
             </div>
           </div>
 
@@ -6204,12 +6263,13 @@ async function showDisputeDetail(id, box) {
           saveDB(); renderMain(); showToast(p.approval_status === "approved" ? "تم حفظ الملف المهني" : "تم حفظ الملف المهني، وسيظهر للجميع بعد اعتماد الإدارة");
         };
       }
-      document.querySelectorAll(".svc-edit-btn").forEach(b => { b.onclick = async () => { const s = db.services.find(x => x.id === Number(b.dataset.svcEdit)); const p0 = s && db.providerProfiles.find(x => x.id === s.provider_id); if (!s || !p0) return; const t = prompt("اسم الخدمة", s.title); if (t === null) return; const pr = prompt("السعر", String(s.price_sar || 0)); if (pr === null) return; const n = Number(pr); if (!t.trim() || !(n >= 0)) { showToast("بيانات غير صحيحة", "error"); return; } const old = [s.title, s.price_sar]; s.title = t.trim(); s.price_sar = n; const ok = await persistServiceToSupabase(s, p0); if (!ok) { s.title = old[0]; s.price_sar = old[1]; return; } saveDB(); renderMain(); showToast("✓ تم حفظ التعديل"); }; });
+      document.querySelectorAll(".svc-edit-btn").forEach(b => { b.onclick = () => { const s = db.services.find(x => x.id === Number(b.dataset.svcEdit)); const p0 = s && db.providerProfiles.find(x => x.id === s.provider_id); if (!s || !p0) return; openSvcEditor(s, p0); }; });
+      document.querySelectorAll(".svc-del-btn").forEach(b => { b.onclick = async () => { const s = db.services.find(x => x.id === Number(b.dataset.svcDel)); if (!s || !s.supabase_id) return; if (!confirm("حذف هذه الخدمة؟ ستختفي من الموقع.")) return; b.disabled = true; const r = await supabaseClient.from("service_offers").update({ status: "archived" }).eq("id", s.supabase_id).select("id").maybeSingle(); if (r.error || !r.data) { b.disabled = false; showToast("تعذر الحذف: " + (r.error ? r.error.message : "غير مسموح"), "error"); return; } db.services = db.services.filter(x => x.id !== s.id); saveDB(); renderMain(); showToast("✓ تم حذف الخدمة"); }; });
       document.querySelectorAll(".svc-retry-btn").forEach(b => { b.onclick = async () => { const s = db.services.find(x => x.id === Number(b.dataset.svcRetry)); const p0 = s && db.providerProfiles.find(x => x.id === s.provider_id); if (!s || !p0) return; b.disabled = true; const ok = await persistServiceToSupabase(s, p0); if (ok) { saveDB(); renderMain(); showToast("✓ تم حفظ الخدمة على الخادم"); } else { b.disabled = false; showSvcSaveBanner(s, p0); } }; });
       const addSvcForm = document.getElementById("addServiceForm");
       if (addSvcForm) {
         addSvcForm.onsubmit = async e => {
-          e.preventDefault();
+          e.preventDefault(); const sbtn = e.target.querySelector("button[type=submit]"); if (sbtn) { if (sbtn.disabled) return; sbtn.disabled = true; }
           const fd = new FormData(e.target);
           const p = db.providerProfiles.find(x => x.user_id === currentUser().id);
           db.services.push({
