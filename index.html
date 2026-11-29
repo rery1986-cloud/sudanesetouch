@@ -1267,7 +1267,7 @@
     }
     const AOV_ST = { pending: "قيد المراجعة", approved: "معتمد", rejected: "مرفوض", active: "نشط", completed: "مكتمل", cancelled: "ملغي", confirmed: "مؤكد", draft: "مسودة", paid: "مدفوع", suspended: "موقوف", incomplete: "غير مكتمل", published: "منشور" };
     const aovSt = s => esc(AOV_ST[s] || s || "-");
-    const aovD = s => s ? esc(String(s).slice(0, 10)) : "-";
+    const aovD = s => { if (!s) return "-"; const t = String(s); if (t.length <= 10) return esc(t); const d = new Date(t); return isNaN(d) ? esc(t.slice(0, 10)) : esc(d.toLocaleDateString("en-CA")); };
     const aovN = v => Number(v || 0).toLocaleString("en-US");
     const aovLtr = v => '<span dir="ltr">' + esc(v || "-") + '</span>';
     const AOV_TABS = [["summary", "📊 ملخص"], ["clients", "العميلات"], ["providers", "مقدمات الخدمة"], ["merchants", "التاجرات"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["staff", "💬 المشرفات"]];
