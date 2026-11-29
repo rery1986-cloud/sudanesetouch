@@ -884,7 +884,8 @@
         <section class="max-w-6xl mx-auto px-4 py-8 space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h1 class="text-2xl font-extrabold text-[#4A332A]">🛍️ المتجر</h1>
-            <input id="shopSearch" placeholder="ابحثي عن منتج..." class="px-3 py-2 rounded-xl bg-white border text-sm w-full sm:w-64" />
+            <select id="shopCountry" class="px-3 py-2 rounded-xl bg-white border text-sm"><option value="">🌍 الكل</option>${COUNTRY_LIST.map(c => `<option value="${c.code}">${c.flag} ${c.name}</option>`).join("")}</select>
+            <input id="shopSearch" placeholder="ابحثي: منتج، متجر، دولة، مدينة..." class="px-3 py-2 rounded-xl bg-white border text-sm w-full sm:w-64" />
           </div>
           <div id="shopStoreHead"></div><div id="shopCatChips" class="flex flex-wrap items-center gap-2"></div><div id="shopGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"><p class="text-sm text-[#735447]">جاري التحميل...</p></div>
         </section>`;
@@ -926,15 +927,26 @@
         '<div class="flex gap-2"><button type="button" data-shop-mid="' + esc(m.merchant_id) + '" data-shop-name="' + esc(m.merchantName || "التاجرة") + '" class="shop-head-contact btn-primary px-4 py-2 rounded-xl text-xs font-bold">📞 تواصلي مع التاجرة</button><button type="button" data-shop-all="1" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">← كل المتاجر</button></div></div>';
       bind();
     }
+    const normAr = s => String(s || "").toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+    function shopCountryCode(p) {
+      const city = String((p && p.merchantCity) || "").trim(); if (!city) return "";
+      const c = COUNTRY_LIST.find(x => x.name === city || (x.cities || []).includes(city));
+      return c ? c.code : "";
+    }
+    function shopCountrySort(list) {
+      const mine = db.selectedCountry || "SA";
+      return list.map((p, i) => [p, i]).sort((a, b) => ((shopCountryCode(a[0]) === mine ? 0 : 1) - (shopCountryCode(b[0]) === mine ? 0 : 1)) || (a[1] - b[1])).map(x => x[0]);
+    }
     function drawShop() {
       const grid = document.getElementById("shopGrid"); if (!grid) return;
       const chips = document.getElementById("shopCatChips");
       if (chips) { chips.innerHTML = ["", ...SHOP_CATS].map(c => '<button type="button" data-shop-cat="' + esc(c) + '" class="px-3 py-1.5 rounded-full text-xs font-bold border ' + (c === shopCat ? "bg-[#4A332A] text-white border-[#4A332A]" : "bg-white text-[#4A332A] border-[#E8DACA]") + '">' + (c ? catLbl(c) : "🛍️ الكل") + "</button>").join("");
         chips.querySelectorAll("[data-shop-cat]").forEach(b => { b.onclick = () => { shopCat = b.dataset.shopCat; drawShop(); }; }); }
       const q = (document.getElementById("shopSearch")?.value || "").trim().toLowerCase();
-      const list = shopData.filter(p => (!appState.shopMerchant || p.merchant_id === appState.shopMerchant) && (!shopCat || shopCatOf(p) === shopCat) && (!q || (p.name + " " + (p.category || "") + " " + (p.description || "") + " " + (p.merchantName || "")).toLowerCase().includes(q)));
+      const qt = normAr(q).split(/\s+/).filter(Boolean); const cSel = document.getElementById("shopCountry")?.value || "";
+      const list = shopData.filter(p => (!appState.shopMerchant || p.merchant_id === appState.shopMerchant) && (!shopCat || shopCatOf(p) === shopCat) && (!cSel || shopCountryCode(p) === cSel) && (!qt.length || (hay => qt.every(t => hay.includes(t)))(normAr([p.name, p.category, p.description, p.merchantName, p.merchantCity, p.merchantDistrict, (COUNTRIES_DATA[shopCountryCode(p)] || {}).name].join(" ")))));
       drawShopHead();
-      grid.innerHTML = featSort(list).map(p => `
+      grid.innerHTML = featSort(shopCountrySort(list)).map(p => `
         <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
           ${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" class="w-full h-48 object-cover" />` : '<div class="w-full h-48 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-4xl">🛍️</div>'}
           <div class="p-4 space-y-1.5 flex-1 flex flex-col">
@@ -969,7 +981,7 @@
       box.querySelectorAll("[data-home-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.homeStore }); window.scrollTo(0, 0); }; });
     }
     async function loadShop() {
-      const search = document.getElementById("shopSearch"); if (search) search.oninput = drawShop;
+      const search = document.getElementById("shopSearch"); if (search) search.oninput = drawShop; const shopSel = document.getElementById("shopCountry"); if (shopSel) shopSel.onchange = drawShop;
       if (!supabaseClient) return;
       const pr = await supabaseClient.from("products").select("id, merchant_id, name, description, category, price, currency, image_url").eq("status", "published").order("created_at", { ascending: false }).limit(200);
       const grid = document.getElementById("shopGrid");
