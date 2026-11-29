@@ -5837,7 +5837,7 @@ async function showDisputeDetail(id, box) {
         wrap.innerHTML = "";
         return;
       }
-      const allActive = getVisualAds().filter(a => a.is_active !== false && (!a.request_ad || (appState.route === "home" && (a.placements || []).some(p => p === "ticker" || p === "home"))));
+      const allActive = getVisualAds().filter(a => a.is_active !== false && !(!a.supabase_id && a.title === "بازار لمسة الشتوي للجمال والعطور") && (!a.request_ad || (appState.route === "home" && (a.placements || []).some(p => p === "ticker" || p === "home"))));
       if (!allActive.length) {
         wrap.innerHTML = "";
         return;
