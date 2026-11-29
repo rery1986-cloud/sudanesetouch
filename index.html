@@ -810,13 +810,14 @@
         </form>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           ${pr.data.map(p => `
-            <div class="p-3 rounded-2xl bg-white border space-y-2 ${p.status === "draft" ? "opacity-60" : ""}">
+            <div class="p-3 rounded-2xl bg-white border space-y-2 ${p.status !== "published" ? "opacity-60" : ""}">
               ${p.image_url ? `<img src="${esc(p.image_url)}" class="w-full h-36 object-cover rounded-xl" />` : ""}
-              <div class="font-extrabold text-sm text-[#4A332A]">${esc(p.name)}</div>
+              <div class="font-extrabold text-sm text-[#4A332A]">${esc(p.name)}${p.status === "sold" ? ' <span class="text-[11px] text-emerald-700">✅ تم البيع</span>' : ""}</div>
               <select data-prod-cat="${esc(p.id)}" class="prod-cat-sel text-xs px-2 py-1 rounded-lg bg-white border">${SHOP_CATS.map(c => `<option value="${c}"${c === shopCatOf(p) ? " selected" : ""}>${catLbl(c)}</option>`).join("")}</select>
               <div class="text-sm font-bold text-[#6D1A36]">${esc(p.price)} ${esc(p.currency)}</div>
               <div class="flex gap-2 text-[11px] font-bold">
-                <button data-prod-toggle="${esc(p.id)}" data-prod-st="${p.status === "published" ? "draft" : "published"}" class="prod-toggle-btn px-3 py-1 rounded-lg bg-[#EFE0C3]">${p.status === "published" ? "إخفاء" : "إظهار"}</button>
+                <button data-prod-toggle="${esc(p.id)}" data-prod-st="${p.status === "published" ? "draft" : "published"}" class="prod-toggle-btn px-3 py-1 rounded-lg bg-[#EFE0C3]">${p.status === "published" ? "إخفاء" : p.status === "sold" ? "إعادة عرض" : "إظهار"}</button>
+                ${p.status === "sold" ? "" : `<button data-prod-toggle="${esc(p.id)}" data-prod-st="sold" class="prod-toggle-btn px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700">تم البيع</button>`}
                 <button data-prod-del="${esc(p.id)}" class="prod-del-btn px-3 py-1 rounded-lg bg-rose-50 text-rose-700">حذف</button>
               </div>
             </div>`).join("") || '<p class="text-xs text-[#735447]">لا توجد منتجات بعد.</p>'}
@@ -946,15 +947,15 @@
       const qt = normAr(q).split(/\s+/).filter(Boolean); const cSel = document.getElementById("shopCountry")?.value || "";
       const list = shopData.filter(p => (!appState.shopMerchant || p.merchant_id === appState.shopMerchant) && (!shopCat || shopCatOf(p) === shopCat) && (!cSel || shopCountryCode(p) === cSel) && (!qt.length || (hay => qt.every(t => hay.includes(t)))(normAr([p.name, p.category, p.description, p.merchantName, p.merchantCity, p.merchantDistrict, (COUNTRIES_DATA[shopCountryCode(p)] || {}).name].join(" ")))));
       drawShopHead();
-      grid.innerHTML = featSort(shopCountrySort(list)).map(p => `
-        <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
+      grid.innerHTML = soldLast(featSort(shopCountrySort(list))).map(p => `
+        <div class="glass-card rounded-2xl overflow-hidden flex flex-col${p.status === "sold" ? " opacity-60" : ""}">
           ${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" class="w-full h-48 object-cover" />` : '<div class="w-full h-48 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-4xl">🛍️</div>'}
           <div class="p-4 space-y-1.5 flex-1 flex flex-col">
-            <div class="font-extrabold text-[#4A332A]">${esc(p.name)}</div>
+            <div class="font-extrabold text-[#4A332A]">${esc(p.name)}${p.status === "sold" ? ' <span class="text-xs text-emerald-700">✅ تم البيع</span>' : ""}</div>
             <div class="text-xs text-[#735447]"><button type="button" data-shop-store="${esc(p.merchant_id)}" class="font-bold underline">${esc(p.merchantName || "التاجرة")}</button>${p.merchantCity ? " · " + esc(p.merchantCity) : ""}${" · " + esc(catLbl(shopCatOf(p)))}</div>
             <div class="text-xs leading-relaxed text-[#4A332A] flex-1">${esc(p.description || "")}</div>
             <div class="text-base font-extrabold text-[#6D1A36]">${esc(p.price)} ${esc(p.currency)}</div>
-            <button data-shop-mid="${esc(p.merchant_id)}" data-shop-pid="${esc(p.id)}" data-shop-name="${esc(p.merchantName || "التاجرة")}" class="shop-contact-btn btn-primary py-2 rounded-xl text-xs font-bold">📞 تواصلي مع التاجرة</button>
+            ${p.status === "sold" ? '<div class="py-2 rounded-xl text-xs font-bold text-center bg-[#EFE0C3] text-[#735447]">تم البيع</div>' : `<button data-shop-mid="${esc(p.merchant_id)}" data-shop-pid="${esc(p.id)}" data-shop-name="${esc(p.merchantName || "التاجرة")}" class="shop-contact-btn btn-primary py-2 rounded-xl text-xs font-bold">📞 تواصلي مع التاجرة</button>`}
           </div>
         </div>`).join("") || '<p class="text-sm text-[#735447]">لا توجد منتجات معروضة بعد.</p>';
       grid.querySelectorAll(".shop-contact-btn").forEach(b => { b.onclick = () => { const pp = shopData.find(x => x.id === b.dataset.shopPid); showMerchantContact(b.dataset.shopMid, b.dataset.shopName, pp ? { id: pp.id, name: pp.name, price: pp.price, currency: pp.currency } : null); }; });
@@ -962,28 +963,29 @@
     }
     const shopFeat = {};
     function isFeat(m) { return !!(m && m.is_featured && (!m.featured_until || String(m.featured_until) >= new Date().toISOString().slice(0, 10))); }
+    function soldLast(list) { return list.map((p, i) => [p, i]).sort((a, b) => ((a[0].status === "sold" ? 1 : 0) - (b[0].status === "sold" ? 1 : 0)) || (a[1] - b[1])).map(x => x[0]); }
     function featSort(list) { return list.map((p, i) => [p, i]).sort((a, b) => ((shopFeat[b[0].merchant_id] ? 1 : 0) - (shopFeat[a[0].merchant_id] ? 1 : 0)) || (a[1] - b[1])).map(x => x[0]); }
     async function drawHomeShop() {
       const box = document.getElementById("homeShopGrid"); if (!box || !supabaseClient) return;
-      const pr = await supabaseClient.from("products").select("id, merchant_id, name, price, currency, image_url, created_at").eq("status", "published").order("created_at", { ascending: false }).limit(150);
+      const pr = await supabaseClient.from("products").select("id, merchant_id, name, price, currency, image_url, created_at, status").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(150);
       if (pr.error || !(pr.data || []).length) { const sec = document.getElementById("homeShopSec"); if (sec) sec.classList.add("hidden"); return; }
       const ids = Array.from(new Set(pr.data.map(p => p.merchant_id)));
       const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, city, is_featured, featured_until").in("id", ids);
       const ms = {}; (mr.data || []).forEach(x => { ms[x.id] = x; });
       const co = getCountryObj(db.selectedCountry || "SA");
       const score = p => { const m = ms[p.merchant_id] || {}; return (isFeat(m) ? 2 : 0) + ((m.city === co.name || (co.cities || []).includes(m.city)) ? 1 : 0); };
-      const sorted = pr.data.map((p, i) => [p, i]).sort((a, b) => (score(b[0]) - score(a[0])) || (a[1] - b[1])).map(x => x[0]);
+      const sorted = pr.data.map((p, i) => [p, i]).sort((a, b) => ((a[0].status === "sold" ? 1 : 0) - (b[0].status === "sold" ? 1 : 0)) || (score(b[0]) - score(a[0])) || (a[1] - b[1])).map(x => x[0]);
       const per = {}; const pick = [];
       for (const p of sorted) { per[p.merchant_id] = (per[p.merchant_id] || 0) + 1; if (per[p.merchant_id] <= 2) pick.push(p); if (pick.length >= 8) break; }
-      box.innerHTML = pick.map(p => { const m = ms[p.merchant_id] || {}; return '<button type="button" data-home-store="' + esc(p.merchant_id) + '" class="glass-card rounded-2xl overflow-hidden text-right flex flex-col hover:-translate-y-0.5 transition">' +
+      box.innerHTML = pick.map(p => { const m = ms[p.merchant_id] || {}; return '<button type="button" data-home-store="' + esc(p.merchant_id) + '" class="glass-card rounded-2xl overflow-hidden text-right flex flex-col hover:-translate-y-0.5 transition' + (p.status === "sold" ? " opacity-60" : "") + '">' +
         (p.image_url ? '<img src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '" loading="lazy" class="w-full h-36 object-cover" />' : '<div class="w-full h-36 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-4xl">🛍️</div>') +
-        '<div class="p-3 space-y-1"><div class="font-extrabold text-sm text-[#4A332A] truncate">' + esc(p.name) + '</div><div class="text-[11px] text-[#735447] truncate">' + (isFeat(m) ? "⭐ " : "") + esc(m.business_name || m.display_name || "") + '</div><div class="text-sm font-extrabold text-[#6D1A36]">' + esc(p.price) + " " + esc(p.currency) + "</div></div></button>"; }).join("");
+        '<div class="p-3 space-y-1"><div class="font-extrabold text-sm text-[#4A332A] truncate">' + esc(p.name) + (p.status === "sold" ? " ✅ تم البيع" : "") + '</div><div class="text-[11px] text-[#735447] truncate">' + (isFeat(m) ? "⭐ " : "") + esc(m.business_name || m.display_name || "") + '</div><div class="text-sm font-extrabold text-[#6D1A36]">' + esc(p.price) + " " + esc(p.currency) + "</div></div></button>"; }).join("");
       box.querySelectorAll("[data-home-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.homeStore }); window.scrollTo(0, 0); }; });
     }
     async function loadShop() {
       const search = document.getElementById("shopSearch"); if (search) search.oninput = drawShop; const shopSel = document.getElementById("shopCountry"); if (shopSel) shopSel.onchange = drawShop;
       if (!supabaseClient) return;
-      const pr = await supabaseClient.from("products").select("id, merchant_id, name, description, category, price, currency, image_url").eq("status", "published").order("created_at", { ascending: false }).limit(200);
+      const pr = await supabaseClient.from("products").select("id, merchant_id, name, description, category, price, currency, image_url, status").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(200);
       const grid = document.getElementById("shopGrid");
       if (pr.error) { if (grid) grid.textContent = "تعذر تحميل المتجر: " + pr.error.message; return; }
       const ids = Array.from(new Set(pr.data.map(p => p.merchant_id)));
@@ -4977,7 +4979,7 @@ async function showDisputeDetail(id, box) {
         '<button type="submit" class="sm:col-span-2 btn-primary py-1.5 rounded-lg font-bold">إضافة</button></form>' +
         '<h3 class="font-extrabold text-sm text-[#4A332A]">🛍️ المنتجات (' + prods.length + ")</h3>" +
         (prods.map(p => '<form data-prod-form="' + esc(p.id) + '" class="adm-prod-form grid grid-cols-1 sm:grid-cols-6 gap-2 p-3 rounded-xl bg-white border border-[#E8DACA]">' +
-          '<div class="sm:col-span-6 flex items-center gap-2">' + img(p.image_url, "w-14 h-14") + '<span class="text-[11px]">' + (p.status === "published" ? "ظاهر" : "مخفي") + " · 📞 تواصل: " + (pact[p.id] || 0) + "</span></div>" +
+          '<div class="sm:col-span-6 flex items-center gap-2">' + img(p.image_url, "w-14 h-14") + '<span class="text-[11px]">' + (p.status === "published" ? "ظاهر" : p.status === "sold" ? "تم البيع" : "مخفي") + " · 📞 تواصل: " + (pact[p.id] || 0) + "</span></div>" +
           '<input name="name" required maxlength="150" value="' + esc(p.name) + '" class="sm:col-span-3 px-2 py-1.5 rounded-lg bg-white border font-bold" />' +
           '<input name="price" type="number" min="0" step="0.01" required value="' + esc(p.price) + '" class="sm:col-span-1 px-2 py-1.5 rounded-lg bg-white border" />' +
           '<select name="category" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border">' + SHOP_CATS.map(c => '<option value="' + c + '"' + (c === shopCatOf(p) ? " selected" : "") + ">" + catLbl(c) + "</option>").join("") + "</select>" +
