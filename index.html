@@ -934,7 +934,7 @@
       const q = (document.getElementById("shopSearch")?.value || "").trim().toLowerCase();
       const list = shopData.filter(p => (!appState.shopMerchant || p.merchant_id === appState.shopMerchant) && (!shopCat || shopCatOf(p) === shopCat) && (!q || (p.name + " " + (p.category || "") + " " + (p.description || "") + " " + (p.merchantName || "")).toLowerCase().includes(q)));
       drawShopHead();
-      grid.innerHTML = list.map(p => `
+      grid.innerHTML = featSort(list).map(p => `
         <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
           ${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" class="w-full h-48 object-cover" />` : '<div class="w-full h-48 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-4xl">🛍️</div>'}
           <div class="p-4 space-y-1.5 flex-1 flex flex-col">
@@ -948,6 +948,26 @@
       grid.querySelectorAll(".shop-contact-btn").forEach(b => { b.onclick = () => { const pp = shopData.find(x => x.id === b.dataset.shopPid); showMerchantContact(b.dataset.shopMid, b.dataset.shopName, pp ? { id: pp.id, name: pp.name, price: pp.price, currency: pp.currency } : null); }; });
       grid.querySelectorAll("[data-shop-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.shopStore }); window.scrollTo(0, 0); }; });
     }
+    const shopFeat = {};
+    function isFeat(m) { return !!(m && m.is_featured && (!m.featured_until || String(m.featured_until) >= new Date().toISOString().slice(0, 10))); }
+    function featSort(list) { return list.map((p, i) => [p, i]).sort((a, b) => ((shopFeat[b[0].merchant_id] ? 1 : 0) - (shopFeat[a[0].merchant_id] ? 1 : 0)) || (a[1] - b[1])).map(x => x[0]); }
+    async function drawHomeShop() {
+      const box = document.getElementById("homeShopGrid"); if (!box || !supabaseClient) return;
+      const pr = await supabaseClient.from("products").select("id, merchant_id, name, price, currency, image_url, created_at").eq("status", "published").order("created_at", { ascending: false }).limit(150);
+      if (pr.error || !(pr.data || []).length) { const sec = document.getElementById("homeShopSec"); if (sec) sec.classList.add("hidden"); return; }
+      const ids = Array.from(new Set(pr.data.map(p => p.merchant_id)));
+      const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, city, is_featured, featured_until").in("id", ids);
+      const ms = {}; (mr.data || []).forEach(x => { ms[x.id] = x; });
+      const co = getCountryObj(db.selectedCountry || "SA");
+      const score = p => { const m = ms[p.merchant_id] || {}; return (isFeat(m) ? 2 : 0) + ((m.city === co.name || (co.cities || []).includes(m.city)) ? 1 : 0); };
+      const sorted = pr.data.map((p, i) => [p, i]).sort((a, b) => (score(b[0]) - score(a[0])) || (a[1] - b[1])).map(x => x[0]);
+      const per = {}; const pick = [];
+      for (const p of sorted) { per[p.merchant_id] = (per[p.merchant_id] || 0) + 1; if (per[p.merchant_id] <= 2) pick.push(p); if (pick.length >= 8) break; }
+      box.innerHTML = pick.map(p => { const m = ms[p.merchant_id] || {}; return '<button type="button" data-home-store="' + esc(p.merchant_id) + '" class="glass-card rounded-2xl overflow-hidden text-right flex flex-col hover:-translate-y-0.5 transition">' +
+        (p.image_url ? '<img src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '" loading="lazy" class="w-full h-36 object-cover" />' : '<div class="w-full h-36 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-4xl">🛍️</div>') +
+        '<div class="p-3 space-y-1"><div class="font-extrabold text-sm text-[#4A332A] truncate">' + esc(p.name) + '</div><div class="text-[11px] text-[#735447] truncate">' + (isFeat(m) ? "⭐ " : "") + esc(m.business_name || m.display_name || "") + '</div><div class="text-sm font-extrabold text-[#6D1A36]">' + esc(p.price) + " " + esc(p.currency) + "</div></div></button>"; }).join("");
+      box.querySelectorAll("[data-home-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.homeStore }); window.scrollTo(0, 0); }; });
+    }
     async function loadShop() {
       const search = document.getElementById("shopSearch"); if (search) search.oninput = drawShop;
       if (!supabaseClient) return;
@@ -957,8 +977,8 @@
       const ids = Array.from(new Set(pr.data.map(p => p.merchant_id)));
       const names = {};
       if (ids.length) {
-        const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, city, district, description, avatar_url, cover_url, store_email, social_links, qr_url").in("id", ids);
-        (mr.data || []).forEach(x => { names[x.id] = x; });
+        const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, city, district, description, avatar_url, cover_url, store_email, social_links, qr_url, is_featured, featured_until").in("id", ids);
+        (mr.data || []).forEach(x => { names[x.id] = x; shopFeat[x.id] = isFeat(x); });
       }
       shopData = pr.data.map(p => ({ ...p, merchantName: names[p.merchant_id]?.business_name || names[p.merchant_id]?.display_name || "", merchantCity: names[p.merchant_id]?.city || "", merchantDesc: names[p.merchant_id]?.description || "", merchantAvatar: names[p.merchant_id]?.avatar_url || "", merchantCover: names[p.merchant_id]?.cover_url || "", merchantDistrict: names[p.merchant_id]?.district || "", merchantEmail: names[p.merchant_id]?.store_email || "", merchantLinks: names[p.merchant_id]?.social_links || {}, merchantQr: names[p.merchant_id]?.qr_url || "" }));
       drawShop();
@@ -1137,7 +1157,7 @@
       const ads = await loadPlacedAds();
       boxes.forEach(box => {
         const place = box.dataset.place;
-        const list = ads.filter(x => x.meta.placements.includes(place));
+        const list = place === "home" ? ads : ads.filter(x => x.meta.placements.includes(place));
         if (!list.length) { box.innerHTML = ""; return; }
         const card = (x, wide) => {
           const u = safeAdUrl(x.target_url); const tag = u ? "a" : "div";
@@ -2564,6 +2584,10 @@ async function showDisputeDetail(id, box) {
             <button data-nav="explore" class="nav-btn text-sm font-bold text-[#B3746E] hover:underline">عرض الكل ←</button>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <button data-nav="shop" class="nav-btn glass-card p-4 rounded-2xl text-right hover:border-[#C98E88] hover:-translate-y-0.5 transition flex flex-col gap-2 border-[#C89D54]">
+              <span class="text-2xl">🛍️</span>
+              <span class="font-bold text-sm text-[#4A332A] leading-snug">المتجر</span>
+            </button>
             ${activeCats.map(c => `
               <button data-cat="${c.id}" class="cat-card glass-card p-4 rounded-2xl text-right hover:border-[#C98E88] hover:-translate-y-0.5 transition flex flex-col gap-2">
                 <span class="text-2xl">${c.icon}</span>
@@ -2571,6 +2595,16 @@ async function showDisputeDetail(id, box) {
               </button>
             `).join("")}
           </div>
+        </section>
+
+        <!-- Shop products -->
+        <section id="homeShopSec" class="max-w-7xl mx-auto px-4 py-8">
+          ${(setTimeout(drawHomeShop, 0), "")}
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="text-2xl font-extrabold text-[#4A332A]">🛍️ من متجر لمسة</h2>
+            <button data-nav="shop" class="nav-btn text-sm font-bold text-[#B3746E] hover:underline">عرض كل المنتجات ←</button>
+          </div>
+          <div id="homeShopGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
         </section>
 
         <!-- Offers & Ads -->
@@ -4900,7 +4934,7 @@ async function showDisputeDetail(id, box) {
     async function openAdmStore(mid) {
       openModal('<div id="admStoreBox" class="text-xs">جاري التحميل...</div>');
       const box = document.getElementById("admStoreBox"); if (!box) return;
-      const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, description, city, district, avatar_url, cover_url, store_email, social_links, qr_url, verification_status, user_id").eq("id", mid).maybeSingle();
+      const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, description, city, district, avatar_url, cover_url, store_email, social_links, qr_url, verification_status, user_id, is_featured, featured_until").eq("id", mid).maybeSingle();
       if (mr.error || !mr.data) { box.textContent = "تعذر التحميل: " + (mr.error ? mr.error.message : "المتجر غير موجود"); return; }
       const pr = await supabaseClient.from("products").select("id, name, description, category, price, currency, image_url, status").eq("merchant_id", mid).order("created_at", { ascending: false }).limit(300);
       const m = mr.data, sl = m.social_links || {}, prods = pr.data || [];
@@ -4910,6 +4944,7 @@ async function showDisputeDetail(id, box) {
       const img = (u, c) => (u ? '<img src="' + esc(u) + '" class="' + c + ' object-cover rounded-lg border" />' : "");
       box.innerHTML = '<div class="max-h-[75vh] overflow-y-auto space-y-3 pr-1">' +
         '<h2 class="text-lg font-extrabold text-[#4A332A]">🏪 ' + esc(m.business_name || m.display_name || "") + "</h2>" +
+                '<form id="admFeat" class="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA]"><label class="font-extrabold"><input type="checkbox" name="feat"' + (m.is_featured ? " checked" : "") + ' /> ⭐ مميز على الصفحة الرئيسية</label><label class="text-[11px] font-bold">حتى تاريخ (اختياري) <input type="date" name="until" value="' + esc(m.featured_until || "") + '" class="px-2 py-1 rounded-lg bg-white border" /></label><button type="submit" class="btn-primary px-3 py-1.5 rounded-lg font-bold">حفظ</button></form>' +
         '<form id="admStoreForm" class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA]">' +
         inp("business_name", m.business_name, "اسم المتجر") + inp("city", m.city, "الموقع: الدولة أو المدينة") + inp("district", m.district, "الحي") + inp("store_email", m.store_email, "بريد المتجر", true) + inp("contact_phone", phone, "رقم التواصل (يظهر فقط بزر التواصل بعد الدخول)", true) +
         inp("tiktok", sl.tiktok, "TikTok", true) + inp("instagram", sl.instagram, "Instagram", true) + inp("snapchat", sl.snapchat, "Snapchat", true) +
@@ -4952,6 +4987,12 @@ async function showDisputeDetail(id, box) {
           if (r.error) throw new Error(r.error.message);
           showToast("تم حفظ ملف المتجر"); void openAdmStore(mid);
         } catch (err) { showToast("تعذر الحفظ: " + err.message, "error"); btn.disabled = false; }
+      };
+      document.getElementById("admFeat").onsubmit = async e => {
+        e.preventDefault(); const fd = new FormData(e.target);
+        const r = await supabaseClient.rpc("admin_set_store_featured", { p_merchant_id: mid, p_featured: fd.get("feat") === "on", p_until: String(fd.get("until") || "") || null });
+        if (r.error) return showToast("تعذر الحفظ: " + r.error.message, "error");
+        showToast("تم حفظ التمييز");
       };
       const lb = document.getElementById("admLinkBtn");
       if (lb) lb.onclick = async () => {
