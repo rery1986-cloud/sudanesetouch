@@ -2403,7 +2403,7 @@ async function showDisputeDetail(id, box) {
       if (!providerProfile.supabase_id) { service.sync_error = "تعذر حفظ ملفك المهني على الخادم."; return false; }
       const cat = (db.categories || []).find(c => c.id === service.category_id);
       const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), status: "published" }; if (service.image_url) payload.image_url = service.image_url;
-      const result = service.supabase_id ? await supabaseClient.from("service_offers").update(payload).eq("id", service.supabase_id).select("id").maybeSingle() : await supabaseClient.from("service_offers").insert(payload).select("id").single();
+      const result = service.supabase_id ? await supabaseClient.from("service_offers").update((({ provider_id, ...rest }) => rest)(payload)).eq("id", service.supabase_id).select("id").maybeSingle() : await supabaseClient.from("service_offers").insert(payload).select("id").single();
       if (result.error) { console.warn("Supabase service save failed:", result.error.message); service.sync_error = result.error.message; showToast("تعذر حفظ الخدمة على الخادم: " + result.error.message, "error"); return false; }
       if (result.data?.id) service.supabase_id = result.data.id;
       service.sync_error = "";
