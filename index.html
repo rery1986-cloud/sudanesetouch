@@ -1164,7 +1164,7 @@
       box.innerHTML = ads.map((x, i) => {
         const mt = x.meta || {}; const until = x.ends_at ? new Date(x.ends_at).toLocaleDateString("ar-SA", { dateStyle: "medium" }) : "";
         return '<div data-bigad="' + i + '" class="md:col-span-2 rounded-3xl overflow-hidden bg-gradient-to-l from-[#4A332A] to-[#6E4E42] text-[#FBF7F2] shadow-lg border border-[#C89D54]/40 cursor-pointer">'
-          + (x.image_url ? '<img src="' + esc(x.image_url) + '" alt="" class="w-full h-56 sm:h-72 object-cover" />' : "")
+          + (x.image_url ? '<img src="' + esc(x.image_url) + '" alt="" class="w-full max-h-[34rem] object-contain bg-[#2E1F19]" />' : "")
           + '<div class="p-5 space-y-2"><div class="flex items-center justify-between gap-2"><span class="px-3 py-1 rounded-full bg-[#C98E88] text-white text-xs font-bold">إعلان ممول</span>' + (mt.owner_name ? '<span class="text-xs text-[#E8DACA]">' + esc(mt.owner_name) + "</span>" : "") + "</div>"
           + '<h3 class="text-xl font-bold text-[#E6C98A]">' + esc(x.title) + "</h3>" + (x.description ? '<p class="text-sm text-[#F3EAE0]">' + esc(x.description) + "</p>" : "")
           + '<div class="flex items-center justify-between text-xs text-[#E8DACA]"><span>' + (until ? "ساري حتى: " + esc(until) : "") + '</span><span class="px-3 py-1.5 rounded-xl bg-white/15 font-bold">التفاصيل ←</span></div></div></div>';
