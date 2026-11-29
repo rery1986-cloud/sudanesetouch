@@ -1738,9 +1738,10 @@
         '<div class="overflow-x-auto mb-3"><table class="w-full text-[11px] bg-white rounded-xl border border-[#E8DACA]"><thead><tr class="bg-[#F3EAE0]">' + th.map(h => '<th class="px-2 py-1.5">' + h + "</th>").join("") + "</tr></thead><tbody>" +
         (rows.length ? rows.map(x => "<tr class=\"border-t border-[#F0E6DA]\"><td class=\"px-2 py-1.5 font-bold\">" + esc(x.provider_name || "-") + "</td>" + cell(x.total) + cell(x.today) + cell(x.d7) + cell(x.d30) + cell(x.pending) + cell(x.confirmed) + cell(x.completed) + cell(x.cancelled) + '<td class="px-2 py-1.5 text-center">' + (x.last_booking_at ? aovD(x.last_booking_at) : "-") + "</td></tr>").join("") : '<tr><td colspan="10" class="px-2 py-3 text-center text-[#735447]">لا توجد حجوزات بعد.</td></tr>') + "</tbody></table></div>";
     }
-    const MOD_TAB_PERM = { providers: "manage_providers", ads: "manage_ads", bazaars: "manage_ads", disputes: "manage_reports" };
-    const MOD_RPC = { providers: ["mod_list_users", { p_type: "service_provider" }], ads: ["mod_list_ads", {}], bazaars: ["mod_list_bazaars", {}] };
+    const MOD_TAB_PERM = { merchants: "manage_merchants", providers: "manage_providers", ads: "manage_ads", bazaars: "manage_ads", disputes: "manage_reports" };
+    const MOD_RPC = { merchants: ["mod_list_merchants", {}], providers: ["mod_list_users", { p_type: "service_provider" }], ads: ["mod_list_ads", {}], bazaars: ["mod_list_bazaars", {}] };
     const MOD_COLS = {
+      merchants: [["المتجر", x => esc(x.merchant_name || x.full_name || "-")], ["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحالة", x => aovSt(x.merchant_status || x.approval_status)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => modCanApprove ? aovAct("merchant", x.merchant_id, x.merchant_status) : "-"]],
       providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => modCanApprove ? aovAct("provider", x.provider_id, x.provider_status) : "-"]],
       ads: [["العنوان", x => esc(x.title || "-")], ["المعلن", x => esc(x.advertiser_name || "-")], ["الموضع", x => esc(x.placement || "-")], ["الحالة", x => aovSt(x.status)], ["التاريخ", x => aovD(x.created_at)], ["إجراء", x => modCanApprove ? aovAct("ad", x.id, x.status) : "-"]],
       bazaars: [["الاسم", x => esc(x.name || "-")], ["المنظِّمة", x => esc(x.organizer_name || "-")], ["المكان", x => esc((x.venue || "-") + " / " + (x.city || "-"))], ["من", x => aovD(x.starts_at)], ["إلى", x => aovD(x.ends_at)], ["الحالة", x => aovSt(x.status)]]
@@ -1831,15 +1832,15 @@
       const r = await supabaseClient.rpc(spec[0], spec[1]);
       if (r.error) { body.textContent = "تعذر التحميل: " + r.error.message; return; }
       aovRows = r.data || [];
-      body.innerHTML = (aovTab === "bookings" ? '<div id="admBkStats">جاري تحميل إحصاءات الحجوزات...</div>' : "") + (aovTab === "discounts" ? '<div id="admDiscSettings" class="p-3 rounded-2xl bg-white border border-[#E8DACA] mb-3 text-[11px]">جاري التحميل...</div>' : "") + '<input id="admOvSearch" class="w-full px-3 py-2 rounded-xl bg-white border text-xs mb-2" placeholder="بحث بالاسم أو البريد أو الجوال أو المدينة..." /><div id="admOvTable"></div>';
+      body.innerHTML = ((isModUser() && (aovTab === "providers" || aovTab === "merchants") && Array.isArray(currentUser().permissions) && currentUser().permissions.includes("approve_registrations")) ? '<div id="adminNotifBox" class="p-3 mb-3 rounded-2xl bg-[#FFF8E7] border border-[#C89D54]/40 text-xs text-[#735447]">جاري تحميل إشعارات التسجيل...</div>' : "") + (aovTab === "bookings" ? '<div id="admBkStats">جاري تحميل إحصاءات الحجوزات...</div>' : "") + (aovTab === "discounts" ? '<div id="admDiscSettings" class="p-3 rounded-2xl bg-white border border-[#E8DACA] mb-3 text-[11px]">جاري التحميل...</div>' : "") + '<input id="admOvSearch" class="w-full px-3 py-2 rounded-xl bg-white border text-xs mb-2" placeholder="بحث بالاسم أو البريد أو الجوال أو المدينة..." /><div id="admOvTable"></div>';
       document.getElementById("admOvSearch").oninput = aovTable;
       aovTable();
-      if (aovTab === "bookings") void drawAdmBkStats();
+      if (document.getElementById("adminNotifBox")) void loadAdminNotifBox(); if (aovTab === "bookings") void drawAdmBkStats();
       if (aovTab === "providers" || aovTab === "merchants" || aovTab === "ads") {
         body.onclick = async ev => {
           const b = ev.target.closest(".adm-st"); if (!b) return;
           if (!confirm(b.dataset.s === "rejected" ? "تأكيد الرفض؟" : "تأكيد الاعتماد؟")) return;
-          const m = { provider: [isModUser() ? "mod_set_provider_status" : "set_provider_status", "p_provider_id"], merchant: ["set_merchant_status", "p_merchant_id"], ad: [isModUser() ? "mod_set_ad_status" : "set_ad_status", "p_ad_id"] }[b.dataset.k];
+          const m = { provider: [isModUser() ? "mod_set_provider_status" : "set_provider_status", "p_provider_id"], merchant: [isModUser() ? "mod_set_merchant_status" : "set_merchant_status", "p_merchant_id"], ad: [isModUser() ? "mod_set_ad_status" : "set_ad_status", "p_ad_id"] }[b.dataset.k];
           const args = { p_status: b.dataset.s }; args[m[1]] = b.dataset.id;
           b.disabled = true;
           const rr = await supabaseClient.rpc(m[0], args);
@@ -1897,14 +1898,43 @@
       }
       await renderAdmOv();
     }
+
+let lamsaAudio = null, lamsaBellPending = false, lamsaBellInit = false;
+function lamsaUnlockAudio() {
+  try {
+    if (!lamsaAudio) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; lamsaAudio = new AC(); }
+    if (lamsaAudio.state === "suspended") void lamsaAudio.resume();
+    if (lamsaBellPending && lamsaAudio.state === "running") { lamsaBellPending = false; lamsaPlayBell(); }
+  } catch (e) {}
+}
+["pointerdown", "touchstart", "keydown", "click"].forEach(ev => document.addEventListener(ev, lamsaUnlockAudio, { passive: true }));
+function lamsaPlayBell() {
+  try {
+    if (!lamsaAudio || lamsaAudio.state !== "running") { lamsaBellPending = true; return; }
+    const t0 = lamsaAudio.currentTime;
+    [0, 0.45].forEach(off => [880, 1320, 1760].forEach((fr, i) => {
+      const o = lamsaAudio.createOscillator(), g = lamsaAudio.createGain();
+      o.type = "sine"; o.frequency.value = fr;
+      g.gain.setValueAtTime(0.0001, t0 + off);
+      g.gain.exponentialRampToValueAtTime(0.28 / (i + 1), t0 + off + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + off + 1.1);
+      o.connect(g); g.connect(lamsaAudio.destination); o.start(t0 + off); o.stop(t0 + off + 1.15);
+    }));
+  } catch (e) {}
+}
+function lamsaBellCheck(prev, now) {
+  if (!lamsaBellInit) { lamsaBellInit = true; if (now > 0) lamsaPlayBell(); return; }
+  if (now > prev) { lamsaPlayBell(); try { showToast("🔔 تسجيل جديد بانتظار الموافقة"); } catch (e) {} }
+}
+function admNotifUser(u) { return !!u && (u.role === "admin" || (u.role === "moderator" && Array.isArray(u.permissions) && u.permissions.includes("approve_registrations"))); }
 let admNotifUnread = 0, admNotifTimer = null;
 const ADM_BADGE_ON = "absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center";
 function admNotifBadgeHtml() { return '<span id="admNotifBadge" class="' + (admNotifUnread ? ADM_BADGE_ON : "hidden") + '">' + (admNotifUnread || "") + "</span>"; }
 async function refreshAdminNotifUnread() {
-  const u = currentUser(); if (!supabaseClient || !u || u.role !== "admin") return;
+  const u = currentUser(); if (!supabaseClient || !admNotifUser(u)) return;
   const r = await supabaseClient.from("admin_notifications").select("id", { count: "exact", head: true }).is("read_at", null);
   if (r.error) return;
-  admNotifUnread = r.count || 0;
+  const prevN = admNotifUnread; admNotifUnread = r.count || 0; lamsaBellCheck(prevN, admNotifUnread);
   const el = document.getElementById("admNotifBadge");
   if (el) { el.textContent = admNotifUnread || ""; el.className = admNotifUnread ? ADM_BADGE_ON : "hidden"; }
 }
@@ -1970,7 +2000,7 @@ async function showMerchantNotifModal() {
 }
 async function showAdminUserDetail(uid) {
   openModal('<div id="admUserDetail" class="text-sm">جاري التحميل...</div>');
-  const r = await supabaseClient.rpc("admin_get_user_detail", { p_user_id: uid });
+  const r = await supabaseClient.rpc(isModUser() ? "mod_get_user_detail" : "admin_get_user_detail", { p_user_id: uid });
   const box = document.getElementById("admUserDetail"); if (!box) return;
   if (r.error || !r.data) { box.textContent = "تعذر التحميل: " + (r.error ? r.error.message : "غير موجود"); return; }
   const x = r.data;
@@ -1980,7 +2010,7 @@ async function showAdminUserDetail(uid) {
   let acts = "";
   if (x.provider_id) acts += '<div class="mt-3"><strong>مقدمة الخدمة: ' + aovSt(x.provider_status) + "</strong> " + aovAct("provider", x.provider_id, x.provider_status) + "</div>";
   if (x.merchant_id) acts += '<div class="mt-3"><strong>التاجرة: ' + aovSt(x.merchant_status) + "</strong> " + aovAct("merchant", x.merchant_id, x.merchant_status) + "</div>";
-  const admDel = (["admin", "moderator"].includes(x.account_type) || ["admin", "moderator"].includes(x.role)) ? "" : '<div class="mt-4"><button type="button" id="admDeleteUserBtn" class="px-3 py-1.5 rounded-xl bg-rose-700 text-white text-xs font-bold">🗑️ حذف هذا الحساب نهائياً</button></div>';
+  const admDel = isModUser() ? "" : (["admin", "moderator"].includes(x.account_type) || ["admin", "moderator"].includes(x.role)) ? "" : '<div class="mt-4"><button type="button" id="admDeleteUserBtn" class="px-3 py-1.5 rounded-xl bg-rose-700 text-white text-xs font-bold">🗑️ حذف هذا الحساب نهائياً</button></div>';
   box.innerHTML = '<h2 class="text-xl font-extrabold text-[#4A332A] mb-3">' + esc(x.full_name || x.email || "-") + "</h2>"
     + row("نوع الحساب", esc(TYPES[x.account_type] || TYPES[x.role] || x.account_type || x.role || "-"))
     + row("البريد", aovLtr(x.email)) + row("الجوال", aovLtr(x.phone))
@@ -2903,7 +2933,7 @@ async function showDisputeDetail(id, box) {
             const cn = d.scope_country ? getCountryObj(d.scope_country).name : "";
             sc.textContent = "نتشرف بدعوتكِ كمشرفة لمنطقة " + [d.scope_region, cn].filter(Boolean).join(" - ");
           }
-          const PL = { manage_ads: "إدارة الإعلانات والبازارات", manage_providers: "مراجعة مقدمات الخدمة", manage_reports: "معالجة البلاغات", manage_categories: "إدارة التصنيفات" };
+          const PL = { manage_ads: "إدارة الإعلانات والبازارات", manage_providers: "مراجعة مقدمات الخدمة", manage_reports: "معالجة البلاغات", manage_categories: "إدارة التصنيفات", manage_merchants: "مراجعة التاجرات والمتاجر" };
           const pl = (d.permissions || []).map(p => PL[p]).filter(Boolean);
           if (pm && pl.length) pm.textContent = "صلاحياتكِ: " + pl.join(" • ");
         } catch (err) { console.warn("invite info not loaded:", err); }
@@ -2988,15 +3018,15 @@ async function showDisputeDetail(id, box) {
           </button>
           <button id="notifBtn" class="relative p-2 rounded-xl bg-[#F3EAE0] hover:bg-[#EFE0C3] transition" title="الإشعارات">
             🔔
-            ${user.role === "admin" ? admNotifBadgeHtml() : user.role === "merchant" ? merchantNotifBadgeHtml() : (unreadNotifs ? `<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center">${unreadNotifs}</span>` : "")}
+            ${admNotifUser(user) ? admNotifBadgeHtml() : user.role === "merchant" ? merchantNotifBadgeHtml() : (unreadNotifs ? `<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center">${unreadNotifs}</span>` : "")}
           </button>
           <button id="goDashBtn" class="px-3 py-2 rounded-xl bg-[#F3EAE0] text-xs sm:text-sm font-bold text-[#4A332A] hover:bg-[#EFE0C3]">
             ${user.full_name.split(" ")[0]} <span class="hidden sm:inline text-[#B3746E]">(${roleLabel})</span>
           </button>
           <button id="logoutBtn" class="px-3 py-2 rounded-xl border border-[#C98E88] text-[#A96B65] text-xs font-bold hover:bg-[#C98E88] hover:text-white transition">خروج</button>
         `;
-        document.getElementById("notifBtn").onclick = user.role === "admin" ? showAdminNotifModal : user.role === "merchant" ? showMerchantNotifModal : showNotificationsModal;
-        document.getElementById("chatInboxBtn").onclick = () => navigate("messages", { msgCid: null, msgTitle: null }); if (user.role === "admin") { void refreshAdminNotifUnread(); if (!admNotifTimer) admNotifTimer = setInterval(() => void refreshAdminNotifUnread(), 30000); } else if (user.role === "merchant") void refreshMerchantNotifUnread();
+        document.getElementById("notifBtn").onclick = admNotifUser(user) ? showAdminNotifModal : user.role === "merchant" ? showMerchantNotifModal : showNotificationsModal;
+        document.getElementById("chatInboxBtn").onclick = () => navigate("messages", { msgCid: null, msgTitle: null }); if (admNotifUser(user)) { void refreshAdminNotifUnread(); if (!admNotifTimer) admNotifTimer = setInterval(() => void refreshAdminNotifUnread(), 30000); } else if (user.role === "merchant") void refreshMerchantNotifUnread();
         refreshChatUnread();
         document.getElementById("goDashBtn").onclick = () => navigate("dashboard");
         document.getElementById("logoutBtn").onclick = async () => {
@@ -4497,6 +4527,7 @@ async function showDisputeDetail(id, box) {
       const PERM_LABELS = {
         manage_ads: "إدارة الإعلانات والبازارات",
         manage_providers: "إدارة ومراجعة مقدمات الخدمة",
+        manage_merchants: "مراجعة التاجرات والمتاجر",
         manage_reports: "معالجة البلاغات والنزاعات",
         manage_categories: "إدارة التصنيفات"
       };
