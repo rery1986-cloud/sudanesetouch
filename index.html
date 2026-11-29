@@ -1016,8 +1016,14 @@
     }
     const SITE_URL = "https://sudanesetouch.vercel.app/";
     function storeLink(mid) { return SITE_URL + "#store=" + mid; }
+    async function openChatWithMerchant(merchantId, name) {
+      const r = await supabaseClient.rpc("admin_start_merchant_conversation", { p_merchant_id: merchantId });
+      if (r.error || !r.data) return showToast("تعذر فتح المحادثة: " + (r.error ? r.error.message : ""), "error");
+      navigate("messages", { msgCid: r.data, msgTitle: name || "التاجرة" });
+    }
     async function showMerchantContact(merchantId, name, prod) {
       const user = currentUser();
+      if (user && user.role === "admin" && supabaseClient && user.auth_user_id) return openChatWithMerchant(merchantId, name);
       if (!user) { showToast("سجّلي الدخول للتواصل مع التاجرة", "warn"); return showLoginModal(); }
       if (!supabaseClient || !user.auth_user_id) { showToast("سجّلي الدخول بحسابك الحقيقي للتواصل", "warn"); return; }
       const r = await supabaseClient.rpc("get_merchant_contact", { p_merchant_id: merchantId });
