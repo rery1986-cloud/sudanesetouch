@@ -2369,6 +2369,7 @@ async function showDisputeDetail(id, box) {
     async function ensureProviderRow(profile, authUserId) {
       if (!supabaseClient || !authUserId || !profile) return null;
       const fields = { display_name: profile.display_name, bio: profile.bio || "", service_categories: Array.isArray(profile.specialties) ? profile.specialties : [], city: profile.city || "", district: profile.district || "" };
+      if (profile.avatar_dirty && profile.avatar_url) fields.avatar_url = profile.avatar_url;
       const { data: existing, error: ee } = await supabaseClient.from("service_providers").select("id").eq("user_id", authUserId).maybeSingle();
       if (ee) { console.warn("Supabase provider lookup failed:", ee.message); showToast("تعذر حفظ الملف على الخادم: " + ee.message, "error"); return null; }
       let res;
@@ -2376,7 +2377,7 @@ async function showDisputeDetail(id, box) {
       else res = await supabaseClient.from("service_providers").insert({ user_id: authUserId, ...fields }).select("id").maybeSingle();
       if (res.error) { console.warn("Supabase provider save failed:", res.error.message); showToast("تعذر حفظ الملف على الخادم: " + res.error.message, "error"); return null; }
       const id = res.data?.id || existing?.id || null;
-      if (id) profile.supabase_id = id;
+      if (id) { profile.supabase_id = id; profile.avatar_dirty = false; }
       return id;
     }
     async function persistProviderProfileToSupabase(profile, authUserId) {
@@ -4240,6 +4241,7 @@ async function showDisputeDetail(id, box) {
               </div>
               <input name="working_hours" value="${p.working_hours}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="أوقات العمل والمواعيد المتاحة" />
               <textarea name="bio" rows="2" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="نبذة عن خبرتك">${p.bio}</textarea>
+              <div class="flex items-center gap-3"><img src="${esc(p.avatar_url || "")}" alt="" class="w-14 h-14 rounded-full object-cover border" /><label class="text-[11px] font-bold">صورة الملف الشخصي (اختاري صورة لتغييرها)<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp" class="block text-xs mt-1" /></label></div>
               <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm font-bold">حفظ التعديلات</button>
             </form>
 
@@ -4260,7 +4262,7 @@ async function showDisputeDetail(id, box) {
             </form>
             <div id="mySvcSyncBox" class="glass-card p-4 rounded-3xl space-y-2 text-xs">
               <h3 class="font-bold text-sm text-[#4A332A]">خدماتي وحالة الحفظ</h3>
-              ${mySvcs.length ? mySvcs.map(s => '<div class="flex items-center justify-between gap-2"><span class="font-semibold">' + esc(s.title) + " • " + esc(String(s.price_sar || 0)) + '</span>' + (s.supabase_id ? '<span class="text-emerald-700 font-bold">✓ محفوظة على الخادم</span>' : '<span class="flex items-center gap-2"><span class="text-rose-700 font-bold">⚠ غير محفوظة على الخادم</span><button type="button" data-svc-retry="' + s.id + '" class="svc-retry-btn px-2 py-1 rounded-lg bg-rose-600 text-white font-bold">إعادة المحاولة</button></span>') + "</div>").join("") : '<p class="text-[#735447]">لا توجد خدمات بعد.</p>'}
+              ${mySvcs.length ? mySvcs.map(s => '<div class="flex items-center justify-between gap-2"><span class="font-semibold">' + esc(s.title) + " • " + esc(String(s.price_sar || 0)) + '</span>' + (s.supabase_id ? '<span class="flex items-center gap-2"><span class="text-emerald-700 font-bold">✓ محفوظة على الخادم</span><button type="button" data-svc-edit="' + s.id + '" class="svc-edit-btn px-2 py-1 rounded-lg bg-[#EFE0C3] font-bold">تعديل</button></span>' : '<span class="flex items-center gap-2"><span class="text-rose-700 font-bold">⚠ غير محفوظة على الخادم</span><button type="button" data-svc-retry="' + s.id + '" class="svc-retry-btn px-2 py-1 rounded-lg bg-rose-600 text-white font-bold">إعادة المحاولة</button></span>') + "</div>").join("") : '<p class="text-[#735447]">لا توجد خدمات بعد.</p>'}
             </div>
           </div>
 
@@ -4279,7 +4281,7 @@ async function showDisputeDetail(id, box) {
                   ${w.media_type === "video" ? `<video src="${w.media_url}" class="w-full h-32 object-cover"></video>` : `<img src="${w.media_url}" class="w-full h-32 object-cover" />`}
                   <div class="p-2 text-xs font-bold flex justify-between items-center">
                     <span class="truncate">${w.title}</span>
-                    <button data-del-work="${w.id}" class="del-work-btn text-rose-600">حذف</button>
+                    <span class="flex items-center gap-2"><button data-chg-work="${w.id}" class="chg-work-btn text-[#6D1A36]">تغيير الصورة</button><button data-del-work="${w.id}" class="del-work-btn text-rose-600">حذف</button></span>
                   </div>
                 </div>
               `).join("")}
@@ -6190,7 +6192,7 @@ async function showDisputeDetail(id, box) {
       });
       const provForm = document.getElementById("provProfileForm");
       if (provForm) {
-        provForm.onsubmit = e => {
+        provForm.onsubmit = async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
           const p = db.providerProfiles.find(x => x.user_id === currentUser().id);
@@ -6198,10 +6200,11 @@ async function showDisputeDetail(id, box) {
             p.city = fd.get("city");
           p.district = fd.get("district"); p.working_hours = fd.get("working_hours");
           p.bio = fd.get("bio");
-          void persistProviderProfileToSupabase(p, currentUser().auth_user_id);
+          const avF = fd.get("avatar_file"); if (avF && avF.size) { const au = await uploadServiceImage(avF); if (au) { p.avatar_url = au; p.avatar_dirty = true; } } await persistProviderProfileToSupabase(p, currentUser().auth_user_id);
           saveDB(); renderMain(); showToast(p.approval_status === "approved" ? "تم حفظ الملف المهني" : "تم حفظ الملف المهني، وسيظهر للجميع بعد اعتماد الإدارة");
         };
       }
+      document.querySelectorAll(".svc-edit-btn").forEach(b => { b.onclick = async () => { const s = db.services.find(x => x.id === Number(b.dataset.svcEdit)); const p0 = s && db.providerProfiles.find(x => x.id === s.provider_id); if (!s || !p0) return; const t = prompt("اسم الخدمة", s.title); if (t === null) return; const pr = prompt("السعر", String(s.price_sar || 0)); if (pr === null) return; const n = Number(pr); if (!t.trim() || !(n >= 0)) { showToast("بيانات غير صحيحة", "error"); return; } const old = [s.title, s.price_sar]; s.title = t.trim(); s.price_sar = n; const ok = await persistServiceToSupabase(s, p0); if (!ok) { s.title = old[0]; s.price_sar = old[1]; return; } saveDB(); renderMain(); showToast("✓ تم حفظ التعديل"); }; });
       document.querySelectorAll(".svc-retry-btn").forEach(b => { b.onclick = async () => { const s = db.services.find(x => x.id === Number(b.dataset.svcRetry)); const p0 = s && db.providerProfiles.find(x => x.id === s.provider_id); if (!s || !p0) return; b.disabled = true; const ok = await persistServiceToSupabase(s, p0); if (ok) { saveDB(); renderMain(); showToast("✓ تم حفظ الخدمة على الخادم"); } else { b.disabled = false; showSvcSaveBanner(s, p0); } }; });
       const addSvcForm = document.getElementById("addServiceForm");
       if (addSvcForm) {
@@ -6234,6 +6237,7 @@ async function showDisputeDetail(id, box) {
           })();
         };
       }
+      document.querySelectorAll(".chg-work-btn").forEach(b => { b.onclick = () => { const w = db.portfolio.find(x => x.id === Number(b.dataset.chgWork)); if (!w) return; const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/jpeg,image/png,image/webp"; inp.onchange = async () => { const fl = inp.files[0]; if (!fl) return; const p = db.providerProfiles.find(x => x.id === w.provider_id); const res = await uploadPortfolioImage(fl, p); if (!res) return; if (w.supabase_id && supabaseClient) { const d = await supabaseClient.from("portfolio_items").delete().eq("id", w.supabase_id); if (d.error) showToast("تعذر حذف الصورة القديمة: " + d.error.message, "error"); } w.supabase_id = res.id; w.media_url = res.url; saveDB(); renderMain(); showToast("✓ تم تغيير الصورة"); }; inp.click(); }; });
       document.querySelectorAll(".del-work-btn").forEach(b => {
         b.onclick = () => { const w0 = db.portfolio.find(w => w.id === Number(b.dataset.delWork)); if (w0?.supabase_id && supabaseClient) void supabaseClient.from("portfolio_items").delete().eq("id", w0.supabase_id).then(r => { if (r.error) showToast("تعذر الحذف من الخادم: " + r.error.message, "error"); }); db.portfolio = db.portfolio.filter(w => w.id !== Number(b.dataset.delWork)); saveDB(); renderMain(); };
       });
