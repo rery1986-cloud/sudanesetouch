@@ -1171,7 +1171,7 @@
         saveDB(); renderMain(); showToast("تم رفع الفيديو");
       };
     }
-    const AD_PLACES = [["ticker", "الشريط المتحرك"], ["offers", "صفحة العروض"], ["home", "الصفحة الرئيسية"]];
+    const AD_PLACES = [["ticker", "شريط متحرك في الرئيسية"], ["offers", "بطاقة في صفحة العروض"]];
     const AD_ST_AR = { pending: "بانتظار الاعتماد", active: "معتمد ومنشور", rejected: "مرفوض", paused: "موقوف", ended: "منتهي", draft: "مسودة" };
     let placedAdsCache = null, placedAdsAt = 0;
     function safeAdUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : ""; }
@@ -1186,10 +1186,10 @@
     function adPlacementBlock(place) { setTimeout(fillPlacedAds, 0); return '<div class="adPlacedBox" data-place="' + place + '"></div>'; }
     async function fillPlacedAds() {
       const boxes = document.querySelectorAll(".adPlacedBox"); if (!boxes.length) return;
-      const ads = await loadPlacedAds();
+      const ads = await loadPlacedAds(); { const oe = document.getElementById("offersEmpty"); if (oe && ads.some(x => x.meta.placements.includes("offers"))) oe.remove(); }
       boxes.forEach(box => {
         const place = box.dataset.place;
-        const list = place === "home" ? ads : ads.filter(x => x.meta.placements.includes(place));
+        const list = ads.filter(x => x.meta.placements.includes(place) || (place === "ticker" && x.meta.placements.includes("home")));
         if (!list.length) { box.innerHTML = ""; return; }
         const card = (x, wide) => {
           const u = safeAdUrl(x.target_url); const tag = u ? "a" : "div"; const mt = x.meta || {}; const ownerRef = !u && mt.owner_ref && (mt.owner_kind === "merchant" || mt.owner_kind === "provider") ? ' data-ad-owner-kind="' + esc(mt.owner_kind) + '" data-ad-owner-ref="' + esc(mt.owner_ref) + '" style="cursor:pointer"' : "";
@@ -1264,6 +1264,74 @@
         els.forEach(e => { const v = m.get(e.getAttribute("data-prov-auth")); e.textContent = v === true ? "نشط" : (v === false ? "معطل" : "غير معروف"); });
       } catch (e) {}
     }
+    const AD_PL_AR = { ticker: "شريط متحرك في الرئيسية", offers: "بطاقة في صفحة العروض" };
+    const AD_ST_CLS = { pending: "bg-amber-100 text-amber-900", active: "bg-emerald-100 text-emerald-800", rejected: "bg-rose-100 text-rose-800", paused: "bg-stone-200 text-stone-700", ended: "bg-stone-200 text-stone-700", draft: "bg-stone-200 text-stone-700" };
+    function admAdDt(v) { return v ? esc(new Date(v).toLocaleString("ar")) : "-"; }
+    async function admAdFromNotif(uid) {
+      const r = await supabaseClient.from("advertisements").select("id, status").eq("advertiser_user_id", uid).order("created_at", { ascending: false }).limit(10);
+      const rows = r.data || []; const pick = rows.find(x => x.status === "pending") || rows[0];
+      if (!pick) { showToast("لم يتم العثور على الإعلان", "error"); return; }
+      void admAdOpen(pick.id);
+    }
+    async function admAdContact(x) {
+      openModal('<div id="admAdCt" class="text-sm">جاري التحميل...</div>');
+      const r = await supabaseClient.rpc("admin_get_user_detail", { p_user_id: x.advertiser_user_id });
+      const box = document.getElementById("admAdCt"); if (!box) return;
+      if (r.error || !r.data) { box.textContent = "تعذر جلب بيانات المعلنة"; return; }
+      const u = r.data; const phone = String(u.phone || "").trim(); const nm = u.full_name || (x.meta && x.meta.owner_name) || "";
+      const msg = "السلام عليكم، بخصوص طلب الإعلان: " + x.title + " عبر لمسة";
+      box.innerHTML = '<h2 class="text-lg font-extrabold text-[#4A332A] mb-2">التواصل مع ' + esc(nm) + '</h2><p class="text-sm font-bold mb-3" dir="ltr">' + esc(phone || "لا يوجد رقم") + '</p><div class="flex flex-wrap gap-2">'
+        + ((u.merchant_id || u.provider_id) ? '<button type="button" id="admAdMsg" class="px-4 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">رسالة داخل لمسة</button>' : "")
+        + (phone ? '<a href="https://wa.me/' + esc(waNumber(phone, u.city)) + "?text=" + encodeURIComponent(msg) + '" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">واتساب</a><a href="tel:' + esc(phone) + '" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">اتصال</a>' : "")
+        + '<button type="button" id="admAdCtBack" class="px-4 py-2 rounded-xl bg-[#EFE0C3] text-xs font-bold">← رجوع للإعلان</button></div>';
+      const mb = document.getElementById("admAdMsg"); if (mb) mb.onclick = () => { closeModal(); if (u.merchant_id) void openChatWithMerchant(u.merchant_id, nm); else void openChatWithProvider(u.provider_id); };
+      document.getElementById("admAdCtBack").onclick = () => void admAdOpen(x.id);
+    }
+    async function admAdOpen(id) {
+      openModal('<div id="admAdBox" class="text-sm">جاري التحميل...</div>');
+      const r = await supabaseClient.from("advertisements").select("id, title, description, image_url, target_url, status, created_at, updated_at, starts_at, ends_at, advertiser_user_id, meta").eq("id", id).maybeSingle();
+      const box = document.getElementById("admAdBox"); if (!box) return;
+      if (r.error || !r.data) { box.textContent = "تعذر التحميل"; return; }
+      const x = r.data, m = x.meta || {};
+      const pls = Array.isArray(m.placements) ? m.placements : [];
+      const log = Array.isArray(m.log) ? m.log : [];
+      const row = (k, v) => '<div class="flex justify-between gap-3 py-1.5 border-t border-[#E8DACA]"><span class="text-[#735447]">' + k + '</span><strong class="text-right">' + v + "</strong></div>";
+      box.innerHTML = '<h2 class="text-xl font-extrabold text-[#4A332A] mb-2">📢 تفاصيل الإعلان</h2>'
+        + (x.image_url ? '<img src="' + esc(x.image_url) + '" class="w-full max-h-56 object-contain rounded-2xl bg-white mb-2" />' : "")
+        + row("الحالة", '<span class="px-2 py-0.5 rounded-full text-[10px] ' + (AD_ST_CLS[x.status] || "") + '">' + esc(AD_ST_AR[x.status] || x.status) + "</span>")
+        + row("المعلنة", esc(m.owner_name || "-")) + row("تاريخ الطلب", admAdDt(x.created_at)) + row("آخر تعديل", admAdDt(x.updated_at))
+        + '<div class="mt-2 space-y-2"><input id="admAdTitle" maxlength="100" value="' + esc(x.title || "") + '" class="w-full px-3 py-2 rounded-xl bg-white border font-bold" />'
+        + '<textarea id="admAdDesc" rows="3" maxlength="500" class="w-full px-3 py-2 rounded-xl bg-white border">' + esc(x.description || "") + "</textarea>"
+        + '<div><div class="font-bold mb-1">أماكن الظهور</div><div class="flex flex-wrap gap-3">' + Object.keys(AD_PL_AR).map(k => '<label class="flex items-center gap-1"><input type="checkbox" class="admAdPl" value="' + k + '"' + (pls.includes(k) ? " checked" : "") + " /> " + AD_PL_AR[k] + "</label>").join("") + "</div></div>"
+        + '<div><div class="font-bold mb-1">سعر الإعلان (اتركيه فارغا أو 0 = مجاني حاليا)</div><input id="admAdPrice" type="number" min="0" step="any" value="' + esc(m.price == null ? "" : m.price) + '" class="w-full px-3 py-2 rounded-xl bg-white border" dir="ltr" /></div></div>'
+        + '<div class="mt-3"><div class="font-bold mb-1">سجل الحالات</div>' + (log.length ? log.map(l => '<div class="text-[11px] text-[#735447]">' + admAdDt(l.at) + " • " + esc(AD_ST_AR[l.st] || l.st) + "</div>").join("") : '<div class="text-[11px] text-[#735447]">طلب جديد: ' + admAdDt(x.created_at) + "</div>") + "</div>"
+        + '<div class="flex flex-wrap gap-2 mt-4"><button type="button" id="admAdSave" class="px-3 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">حفظ التعديل</button>'
+        + '<button type="button" id="admAdOk" class="px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">' + (x.status === "active" ? "حفظ وإبقاء منشور" : "اعتماد ونشر") + "</button>"
+        + (x.status === "active" ? '<button type="button" id="admAdPause" class="px-3 py-2 rounded-xl bg-stone-200 text-stone-700 text-xs font-bold">إيقاف مؤقت</button>' : "")
+        + '<button type="button" id="admAdNo" class="px-3 py-2 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold">رفض</button>'
+        + '<button type="button" id="admAdCall" class="px-3 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">تواصل مع المعلنة</button>'
+        + '<button type="button" id="admAdClose" class="px-3 py-2 rounded-xl bg-[#EFE0C3] text-xs font-bold">إغلاق</button></div>';
+      const save = async st => {
+        const title = document.getElementById("admAdTitle").value.trim(); if (!title) { showToast("العنوان مطلوب", "error"); return false; }
+        const pv = document.getElementById("admAdPrice").value.trim();
+        const nm = Object.assign({}, m, { placements: Array.from(box.querySelectorAll(".admAdPl:checked")).map(c => c.value), price: pv === "" ? null : Number(pv) });
+        if (st) nm.log = log.concat([{ st: st, at: new Date().toISOString() }]);
+        const u = await supabaseClient.from("advertisements").update({ title: title, description: document.getElementById("admAdDesc").value.trim(), meta: nm }).eq("id", x.id);
+        if (u.error) { showToast("تعذر الحفظ: " + u.error.message, "error"); return false; }
+        if (st) { const s = await supabaseClient.rpc("set_ad_status", { p_ad_id: x.id, p_status: st }); if (s.error) { showToast("تعذر تغيير الحالة: " + s.error.message, "error"); return false; } }
+        placedAdsCache = null; try { await syncServerAds(); } catch (e) {}
+        if (document.getElementById("admOvSearch")) { try { void renderAdmOv(); } catch (e) {} }
+        return true;
+      };
+      const act = (id, st, q, msg) => { const b = document.getElementById(id); if (b) b.onclick = async () => { if (q && !confirm(q)) return; b.disabled = true; if (await save(st)) { showToast(msg); void admAdOpen(x.id); } else b.disabled = false; }; };
+      act("admAdSave", null, null, "تم حفظ التعديل");
+      act("admAdOk", "active", "تأكيد اعتماد ونشر الإعلان؟", "تم نشر الإعلان");
+      act("admAdPause", "paused", "إيقاف الإعلان مؤقتا؟", "تم إيقاف الإعلان");
+      act("admAdNo", "rejected", "تأكيد رفض الإعلان؟", "تم رفض الإعلان");
+      document.getElementById("admAdCall").onclick = () => void admAdContact(x);
+      document.getElementById("admAdClose").onclick = () => closeModal();
+    }
+    document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-adopen2]"); if (b) void admAdOpen(b.dataset.adopen2); });
     async function loadAdminPendingAds() {
       void fillProvAccountStatus();
       const box = document.getElementById("adminPendingAdsBox"); if (!box || !supabaseClient) return;
@@ -1295,7 +1363,7 @@
       merchants: [["المتجر", x => esc(x.merchant_name || x.full_name || "-")], ["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الجوال", x => aovLtr(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحالة", x => aovSt(x.merchant_status || x.approval_status)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("merchant", x.merchant_id, x.merchant_status)]],
       bookings: [["رقم", x => "#" + esc(x.booking_number)], ["العميلة", x => esc(x.client_name || "-")], ["مقدمة الخدمة", x => esc(x.provider_name || "-")], ["الخدمة", x => esc(x.service || "-")], ["الموعد", x => aovD(x.scheduled_at)], ["المبلغ", x => aovN(x.total_amount) + " " + esc(x.currency || "")], ["الحالة", x => aovSt(x.status)]],
       revenue: [["الحجز", x => "#" + esc(x.booking_number || "-")], ["مقدمة الخدمة", x => esc(x.provider_name || "-")], ["الإجمالي", x => aovN(x.gross_amount) + " " + esc(x.currency || "")], ["عمولة المنصة", x => aovN(x.platform_commission)], ["الصافي", x => aovN(x.provider_net_amount)], ["الدفع", x => aovSt(x.payment_status)], ["الطريقة", x => esc(x.payment_method || "-")], ["التاريخ", x => aovD(x.paid_at || x.created_at)]],
-      ads: [["العنوان", x => esc(x.title || "-")], ["المعلن", x => esc(x.advertiser_name || "-")], ["الموضع", x => esc(x.placement || "-")], ["الميزانية", x => aovN(x.budget)], ["المشاهدات", x => aovN(x.impressions)], ["النقرات", x => aovN(x.clicks)], ["الحالة", x => aovSt(x.status)], ["التاريخ", x => aovD(x.created_at)], ["إجراء", x => aovAct("ad", x.id, x.status)]],
+      ads: [["العنوان", x => esc(x.title || "-")], ["المعلن", x => esc(x.advertiser_name || "-")], ["الموضع", x => esc(x.placement || "-")], ["الميزانية", x => aovN(x.budget)], ["المشاهدات", x => aovN(x.impressions)], ["النقرات", x => aovN(x.clicks)], ["الحالة", x => aovSt(x.status)], ["التاريخ", x => aovD(x.created_at)], ["إجراء", x => '<button type="button" data-adopen2="' + esc(x.id) + '" class="px-2 py-1 rounded font-bold bg-[#6D1A36] text-white">تفاصيل</button> ' + aovAct("ad", x.id, x.status)]],
       reviews: [["التاريخ", x => aovD(x.created_at)], ["مقدمة الخدمة", x => esc(x.provider_name || "-")], ["العميلة", x => esc(x.client_name || "-")], ["التقييم", x => aovN(x.rating) + " ★"], ["التعليق", x => esc(x.comment || "")], ["الحالة", x => x.status === "hidden" ? "مخفي" : "منشور"], ["إجراء", x => '<button type="button" class="adm-rev-toggle px-2 py-1 rounded bg-[#EFE0C3] font-bold" data-id="' + esc(x.id) + '" data-s="' + (x.status === "hidden" ? "published" : "hidden") + '">' + (x.status === "hidden" ? "إظهار" : "إخفاء") + '</button>']],
       discounts: [["الكود", x => aovLtr(x.code)], ["النسبة", x => aovN(x.percent) + "%"], ["العميلة", x => esc(x.client_name || x.client_email || "-")], ["ينتهي", x => aovD(x.valid_to)], ["استُخدم", x => x.used_at ? aovD(x.used_at) : "لا"], ["الحالة", x => x.is_active ? "فعّال" : "معطّل"], ["إجراء", x => '<button type="button" class="adm-disc-toggle px-2 py-1 rounded bg-[#EFE0C3] font-bold" data-id="' + esc(x.id) + '" data-a="' + (x.is_active ? "0" : "1") + '">' + (x.is_active ? "تعطيل" : "تفعيل") + '</button>']],
       bazaars: [["الاسم", x => esc(x.name || "-")], ["المنظِّمة", x => esc(x.organizer_name || "-")], ["المكان", x => esc((x.venue || "-") + " / " + (x.city || "-"))], ["من", x => aovD(x.starts_at)], ["إلى", x => aovD(x.ends_at)], ["الحالة", x => aovSt(x.status)]]
@@ -1488,12 +1556,12 @@ async function refreshAdminNotifUnread() {
 }
 async function showAdminNotifModal() {
   openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-3">🔔 إشعارات التسجيل الجديد</h2><div id="admNotifList" class="space-y-2 text-sm">جاري التحميل...</div>');
-  const r = await supabaseClient.from("admin_notifications").select("id, title, body, created_at, read_at, ref_user_id").order("created_at", { ascending: false }).limit(50);
+  const r = await supabaseClient.from("admin_notifications").select("id, kind, title, body, created_at, read_at, ref_user_id").order("created_at", { ascending: false }).limit(50);
   const box = document.getElementById("admNotifList"); if (!box) return;
   if (r.error) { box.textContent = "تعذر التحميل: " + r.error.message; return; }
   const rows = r.data || [];
   box.innerHTML = '<button type="button" id="admNotifAll" class="px-3 py-1 rounded-xl bg-[#4A332A] text-white text-[11px] font-bold">تعليم الكل كمقروء</button>'
-    + (rows.map(n => '<button type="button" class="adm-notif-item w-full text-right p-3 rounded-xl bg-white border ' + (n.read_at ? "opacity-60" : "border-[#C89D54] font-bold") + '" data-nid="' + esc(n.id) + '" data-uid="' + esc(n.ref_user_id || "") + '">' + esc(n.title) + '<div class="font-normal text-[11px] text-[#735447]">' + esc(n.body || "") + " • " + esc(new Date(n.created_at).toLocaleString("ar")) + "</div></button>").join("") || "<p>لا توجد إشعارات بعد.</p>");
+    + (rows.map(n => '<button type="button" class="adm-notif-item w-full text-right p-3 rounded-xl bg-white border ' + (n.read_at ? "opacity-60" : "border-[#C89D54] font-bold") + '" data-nid="' + esc(n.id) + '" data-uid="' + esc(n.ref_user_id || "") + '" data-kind="' + esc(n.kind || "") + '">' + esc(n.title) + '<div class="font-normal text-[11px] text-[#735447]">' + esc(n.body || "") + " • " + esc(new Date(n.created_at).toLocaleString("ar")) + "</div></button>").join("") || "<p>لا توجد إشعارات بعد.</p>");
   document.getElementById("admNotifAll").onclick = async () => {
     const ue = await supabaseClient.from("admin_notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);
     if (ue.error) return showToast("تعذر التحديث: " + ue.error.message, "error");
@@ -1501,7 +1569,7 @@ async function showAdminNotifModal() {
   };
   box.querySelectorAll(".adm-notif-item").forEach(b => { b.onclick = async () => {
     if (!b.classList.contains("opacity-60")) { await supabaseClient.from("admin_notifications").update({ read_at: new Date().toISOString() }).eq("id", b.dataset.nid); void refreshAdminNotifUnread(); }
-    if (b.dataset.uid) void showAdminUserDetail(b.dataset.uid); else showToast("لا يوجد حساب مرتبط بهذا الإشعار", "error");
+    if (b.dataset.kind === "ad" && b.dataset.uid) { void admAdFromNotif(b.dataset.uid); return; } if (b.dataset.uid) void showAdminUserDetail(b.dataset.uid); else showToast("لا يوجد حساب مرتبط بهذا الإشعار", "error");
   }; });
 }
 let merchantNotifUnread = 0, merchantNotifChannel = null, merchantNotifUserId = null;
@@ -2836,7 +2904,7 @@ async function showDisputeDetail(id, box) {
     function renderOffersPage() {
       const list = activeOfferServices();
       let h = '<section class="max-w-7xl mx-auto px-4 py-8 space-y-6"><div class="glass-card p-5 rounded-3xl"><h1 class="text-2xl font-extrabold text-[#4A332A]">العروض والتخفيضات</h1><p class="text-xs text-[#735447] mt-1">عروض حقيقية من الخبيرات المعتمدات، وكل عرض له تاريخ انتهاء.</p></div>';
-      if (!list.length) h += '<div class="text-center py-12 glass-card rounded-3xl text-[#735447]">لا توجد عروض حالياً. تابعينا قريباً ✨</div>';
+      h += adPlacementBlock("offers"); if (!list.length) h += '<div id="offersEmpty" class="text-center py-12 glass-card rounded-3xl text-[#735447]">لا توجد عروض حالياً. تابعينا قريباً ✨</div>';
       else {
         h += '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">';
         list.forEach(function (sv) {
@@ -5458,7 +5526,7 @@ async function showDisputeDetail(id, box) {
         wrap.innerHTML = "";
         return;
       }
-      const allActive = getVisualAds().filter(a => a.is_active !== false && !a.request_ad);
+      const allActive = getVisualAds().filter(a => a.is_active !== false && (!a.request_ad || (appState.route === "home" && (a.placements || []).some(p => p === "ticker" || p === "home"))));
       if (!allActive.length) {
         wrap.innerHTML = "";
         return;
@@ -5485,7 +5553,7 @@ async function showDisputeDetail(id, box) {
                 <span class="inline-block px-1.5 py-0.2 rounded-full text-[9px] font-extrabold border ${meta.badgeCls}">${meta.label}</span>
                 <h3 class="font-extrabold text-xs text-[#4A332A] truncate">${esc(ad.title)}</h3>
               </div>
-              <p class="text-[11px] text-[#735447] truncate">${esc(ad.subtitle)}</p>
+              <p class="text-[11px] text-[#735447] truncate">${esc(ad.subtitle || ad.details || "")}</p>
             </div>
             <span class="px-2.5 py-1 rounded-xl bg-[#6D1A36] text-white text-[10px] font-bold shrink-0">${esc(ad.cta_text || "عرض")} ←</span>
           </div>
@@ -5558,9 +5626,9 @@ async function showDisputeDetail(id, box) {
       renderTrialBanner();
       renderVisualAdStrip();
       const main = document.getElementById("appMain");
-      if (appState.route === "home") main.innerHTML = adPlacementBlock("ticker") + adPlacementBlock("home") + renderHome();
-      else if (appState.route === "explore") main.innerHTML = adPlacementBlock("ticker") + renderExplore();
-      else if (appState.route === "offers") main.innerHTML = adPlacementBlock("ticker") + adPlacementBlock("offers") + renderOffersPage();
+      if (appState.route === "home") main.innerHTML = renderHome();
+      else if (appState.route === "explore") main.innerHTML = renderExplore();
+      else if (appState.route === "offers") main.innerHTML = renderOffersPage();
       else if (appState.route === "provider") main.innerHTML = renderProviderDetail();
       else if (appState.route === "ad_detail") main.innerHTML = renderAdDetail();
       else if (appState.route === "dashboard") main.innerHTML = renderDashboard();
