@@ -2990,7 +2990,7 @@ async function showDisputeDetail(id, box) {
         const u = db.users.find(x => x.id === p.user_id);
         return p.approval_status === "approved" && (p.is_demo || (u ? u.is_active : !!p.supabase_id)) && !p.subscription_paused;
       });
-      const topProviders = [...approvedProviders].sort((a, b) => (b.is_promoted - a.is_promoted) || (b.avg_rating - a.avg_rating)).slice(0, 4);
+      const HIDE_DEMO = [2, 4, 7, 8, 10]; const topProviders = [...approvedProviders].filter(p => !(p.is_demo && HIDE_DEMO.includes(p.id))).sort((a, b) => ((b.supabase_id ? 1 : 0) - (a.supabase_id ? 1 : 0)) || (b.is_promoted - a.is_promoted) || (b.avg_rating - a.avg_rating)).slice(0, 8);
       const nearbyProviders = approvedProviders.filter(p => p.city === db.selectedCity);
       const latestWorks = [...db.portfolio].filter(w => { const pv = db.providerProfiles.find(p => p.id === w.provider_id); return !!pv && pv.approval_status === "approved"; }).reverse().slice(0, 4);
       const activeCats = db.categories.filter(c => c.is_active);
