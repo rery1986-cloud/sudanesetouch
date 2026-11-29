@@ -2628,6 +2628,15 @@ async function showDisputeDetail(id, box) {
           </div>
         </section>
 
+        <!-- Brands -->
+        <section id="homeBrandsSec" class="max-w-7xl mx-auto px-4 py-8">
+          ${(setTimeout(drawHomeBrands, 0), "")}
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="text-2xl font-extrabold text-[#4A332A]">🏷️ براندات</h2>
+          </div>
+          <div id="homeBrandsGrid" class="flex gap-4 overflow-x-auto pb-2"></div>
+        </section>
+
         <!-- Shop products -->
         <section id="homeShopSec" class="max-w-7xl mx-auto px-4 py-8">
           ${(setTimeout(drawHomeShop, 0), "")}
@@ -2636,15 +2645,6 @@ async function showDisputeDetail(id, box) {
             <button data-nav="shop" class="nav-btn text-sm font-bold text-[#B3746E] hover:underline">عرض كل المنتجات ←</button>
           </div>
           <div id="homeShopGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
-        </section>
-
-        <!-- Brands -->
-        <section id="homeBrandsSec" class="max-w-7xl mx-auto px-4 py-8">
-          ${(setTimeout(drawHomeBrands, 0), "")}
-          <div class="flex items-center justify-between mb-5">
-            <h2 class="text-2xl font-extrabold text-[#4A332A]">🏷️ براندات</h2>
-          </div>
-          <div id="homeBrandsGrid" class="flex gap-4 overflow-x-auto pb-2"></div>
         </section>
 
         <!-- Offers & Ads -->
