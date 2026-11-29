@@ -1025,7 +1025,7 @@
       const mcity = (shopData.find(x => x.merchant_id === merchantId) || {}).merchantCity || "";
       const digits = waNumber(phone, mcity);
       const msg = prod ? "السلام عليكم، أريد هذا المنتج: " + prod.name + " (" + prod.price + " " + prod.currency + ") من متجر " + name + " عبر لمسة" + "\n" + storeLink(merchantId) : "السلام عليكم، أريد الاستفسار عن متجر " + name + " عبر لمسة" + "\n" + storeLink(merchantId);
-      logStoreEvent(merchantId, prod ? prod.id : null, "contact");
+      logStoreEvent(merchantId, prod ? prod.id : null, "contact"); setTimeout(() => { const wl = document.querySelector("#modalRoot a[href*='wa.me']"); if (wl) wl.addEventListener("click", () => { logStoreEvent(merchantId, prod ? prod.id : null, "whatsapp"); }); }, 50);
       openModal(`
         <h2 class="text-lg font-extrabold text-[#4A332A] mb-2">التواصل مع ${esc(name)}</h2>
         <p class="text-sm font-bold text-[#4A332A] mb-3" dir="ltr">${esc(phone)}</p>
@@ -4899,7 +4899,7 @@ async function showDisputeDetail(id, box) {
     function admActLine(a, hasUser) {
       if (!a) return "";
       const d = v => (v ? String(v).slice(0, 10) : "-");
-      return '<div class="text-[11px] text-[#735447] mt-0.5">👁 مشاهدات: ' + (a.views || 0) + " · 📞 تواصل: " + (a.contacts || 0) + " (آخر 7 أيام: " + (a.contacts_7d || 0) + ") · آخر تواصل: " + d(a.last_contact_at) + " · آخر دخول للتاجرة: " + (hasUser ? (a.last_login_at ? d(a.last_login_at) : "لم تدخل بعد") : "بدون حساب") + "</div>";
+      return '<div class="text-[11px] text-[#735447] mt-0.5">👁 مشاهدات: ' + (a.views || 0) + " · 📞 تواصل: " + (a.contacts || 0) + " (اليوم: " + (a.contacts_today || 0) + " · 7 أيام: " + (a.contacts_7d || 0) + " · 30 يوم: " + (a.contacts_30d || 0) + ") · 💬 واتساب: " + (a.whatsapp || 0) + " (7 أيام: " + (a.whatsapp_7d || 0) + ") · آخر تواصل: " + d(a.last_contact_at) + " · آخر دخول للتاجرة: " + (hasUser ? (a.last_login_at ? d(a.last_login_at) : "لم تدخل بعد") : "بدون حساب") + "</div>";
     }
     async function renderAdmStores(body) {
       if (!body || !supabaseClient) return;
