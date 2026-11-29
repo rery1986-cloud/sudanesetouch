@@ -1172,10 +1172,10 @@
         const list = place === "home" ? ads : ads.filter(x => x.meta.placements.includes(place));
         if (!list.length) { box.innerHTML = ""; return; }
         const card = (x, wide) => {
-          const u = safeAdUrl(x.target_url); const tag = u ? "a" : "div";
-          return '<' + tag + (u ? ' href="' + esc(u) + '" target="_blank" rel="noopener"' : "") + ' class="ad-marquee-card ' + (wide ? "" : "shrink-0 w-[300px] ") + 'flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-[#E8DACA]">'
+          const u = safeAdUrl(x.target_url); const tag = u ? "a" : "div"; const mt = x.meta || {}; const ownerRef = !u && mt.owner_ref && (mt.owner_kind === "merchant" || mt.owner_kind === "provider") ? ' data-ad-owner-kind="' + esc(mt.owner_kind) + '" data-ad-owner-ref="' + esc(mt.owner_ref) + '" style="cursor:pointer"' : "";
+          return '<' + tag + (u ? ' href="' + esc(u) + '" target="_blank" rel="noopener"' : "") + ownerRef + ' class="ad-marquee-card ' + (wide ? "" : "shrink-0 w-[300px] ") + 'flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-[#E8DACA]">'
             + (x.image_url ? '<img src="' + esc(x.image_url) + '" alt="" class="w-14 h-14 rounded-xl object-cover shrink-0" />' : "")
-            + '<div class="min-w-0"><div class="font-extrabold text-xs text-[#4A332A] truncate">' + esc(x.title) + '</div><div class="text-[11px] text-[#735447]">' + esc(x.description || "") + '</div></div></' + tag + '>';
+            + '<div class="min-w-0"><div class="text-[10px] font-bold text-[#6D1A36]">📢 إعلان' + (mt.owner_name ? " · " + esc(mt.owner_name) : "") + (ownerRef ? " · اضغطي لعرض الصفحة" : "") + '</div><div class="font-extrabold text-xs text-[#4A332A] truncate">' + esc(x.title) + '</div><div class="text-[11px] text-[#735447]">' + esc(x.description || "") + '</div></div></' + tag + '>';
         };
         if (place === "ticker") {
           const loop = [...list, ...list, ...(list.length < 3 ? list : [])];
@@ -1190,7 +1190,7 @@
       if (!me || !["provider", "merchant"].includes(me.role)) { showToast("طلب الإعلان متاح لمقدمات الخدمة والتاجرات بعد تسجيل الدخول", "warn"); return; }
       openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-3">📢 طلب إعلان</h2><div id="adReqBody" class="text-sm">جاري التحميل...</div>');
       const tbl = me.role === "merchant" ? "merchants" : "service_providers";
-      const st = await supabaseClient.from(tbl).select("verification_status").eq("user_id", me.auth_user_id).limit(1);
+      const st = await supabaseClient.from(tbl).select("id, verification_status").eq("user_id", me.auth_user_id).limit(1);
       const approved = !!(st.data && st.data[0] && st.data[0].verification_status === "approved");
       const mine = await supabaseClient.from("advertisements").select("id, title, status, meta, created_at").eq("advertiser_user_id", me.auth_user_id).order("created_at", { ascending: false }).limit(20);
       const body = document.getElementById("adReqBody"); if (!body) return;
@@ -1225,7 +1225,7 @@
         const imageUrl = supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl;
         const ins = await supabaseClient.from("advertisements").insert({
           title: String(fd.get("title") || "").trim(), description: String(fd.get("details") || "").trim(), image_url: imageUrl, target_url: link || null, placement: "general", status: "pending",
-          meta: { ad_type: "general", placements: places, source: "request", owner_name: me.store_name || me.full_name || "", cta_text: "التفاصيل", target_type: link ? "url" : "ad_detail", target_value: link }
+          meta: { ad_type: "general", placements: places, source: "request", owner_name: me.store_name || me.full_name || "", owner_kind: me.role, owner_ref: (st.data && st.data[0] && st.data[0].id) || "", cta_text: "التفاصيل", target_type: link ? "url" : "ad_detail", target_value: link }
         });
         btn.disabled = false;
         if (ins.error) return showToast("تعذر إرسال الطلب: " + ins.error.message, "error");
@@ -1234,6 +1234,7 @@
       };
     }
     document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-adreq]"); if (b) void openAdRequestModal(); });
+    document.addEventListener("click", ev => { const o = ev.target.closest && ev.target.closest("[data-ad-owner-ref]"); if (!o) return; const k = o.dataset.adOwnerKind, ref = o.dataset.adOwnerRef; if (k === "merchant") { navigate("shop", { shopMerchant: ref }); window.scrollTo(0, 0); } else { const pv = db.providerProfiles.find(p => p.supabase_id === ref); if (pv) { navigate("provider", { selectedProviderId: pv.id }); window.scrollTo(0, 0); } } });
     async function fillProvAccountStatus() {
       try {
         const els = Array.from(document.querySelectorAll("[data-prov-auth]")); if (!els.length || !supabaseClient) return;
