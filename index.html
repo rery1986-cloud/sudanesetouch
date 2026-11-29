@@ -1129,11 +1129,21 @@
       const mine = db.selectedCountry || "SA";
       return list.map((p, i) => [p, i]).sort((a, b) => ((shopCountryCode(a[0]) === mine ? 0 : 1) - (shopCountryCode(b[0]) === mine ? 0 : 1)) || (a[1] - b[1])).map(x => x[0]);
     }
+    async function drawShopBrands(grid) {
+      const h = document.getElementById("shopStoreHead"); if (h) h.innerHTML = "";
+      grid.innerHTML = '<p class="text-sm text-[#735447]">جاري التحميل...</p>';
+      const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, avatar_url").eq("verification_status", "approved").not("avatar_url", "is", null).limit(100);
+      if (shopCat !== "براندات" || appState.shopMerchant) return;
+      const list = (mr.data || []).filter(m => m.avatar_url && (m.business_name || m.display_name));
+      grid.innerHTML = list.length ? list.map(m => '<button type="button" data-brand-id="' + esc(m.id) + '" class="flex flex-col items-center gap-2 p-3 glass-card rounded-2xl hover:-translate-y-0.5 transition"><img src="' + esc(m.avatar_url) + '" alt="" loading="lazy" class="w-24 h-24 rounded-full object-cover border-2 border-[#D9B87C] bg-white" /><span class="text-xs font-extrabold text-[#4A332A] text-center leading-tight">' + esc(m.business_name || m.display_name) + "</span></button>").join("") : '<p class="text-sm text-[#735447]">لا توجد براندات بعد</p>';
+      grid.querySelectorAll("[data-brand-id]").forEach(b => { b.onclick = () => { shopCat = ""; navigate("shop", { shopMerchant: b.dataset.brandId }); window.scrollTo(0, 0); }; });
+    }
     function drawShop() {
       const grid = document.getElementById("shopGrid"); if (!grid) return;
       const chips = document.getElementById("shopCatChips");
       if (chips) { chips.innerHTML = ["", ...SHOP_CATS].map(c => '<button type="button" data-shop-cat="' + esc(c) + '" class="px-3 py-1.5 rounded-full text-xs font-bold border ' + (c === shopCat ? "bg-[#4A332A] text-white border-[#4A332A]" : "bg-white text-[#4A332A] border-[#E8DACA]") + '">' + (c ? catLbl(c) : "🛍️ الكل") + "</button>").join("");
         chips.querySelectorAll("[data-shop-cat]").forEach(b => { b.onclick = () => { shopCat = b.dataset.shopCat; drawShop(); }; }); }
+      if (shopCat === "براندات" && !appState.shopMerchant && supabaseClient) { drawShopBrands(grid); return; }
       const q = (document.getElementById("shopSearch")?.value || "").trim().toLowerCase();
       const qt = normAr(q).split(/\s+/).filter(Boolean); const cSel = document.getElementById("shopCountry")?.value || "";
       const list = shopData.filter(p => (!appState.shopMerchant || p.merchant_id === appState.shopMerchant) && (!shopCat || shopCatOf(p) === shopCat) && (!cSel || shopCountryCode(p) === cSel) && (!qt.length || (hay => qt.every(t => hay.includes(t)))(normAr([p.name, p.category, p.description, p.merchantName, p.merchantCity, p.merchantDistrict, (COUNTRIES_DATA[shopCountryCode(p)] || {}).name].join(" ")))));
