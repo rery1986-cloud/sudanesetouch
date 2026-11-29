@@ -1077,7 +1077,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h1 class="text-2xl font-extrabold text-[#4A332A]">🛍️ المتجر</h1>
             <select id="shopCountry" class="px-3 py-2 rounded-xl bg-white border text-sm"><option value="">🌍 الكل</option>${COUNTRY_LIST.map(c => `<option value="${c.code}">${c.flag} ${c.name}</option>`).join("")}</select>
-            <input id="shopSearch" placeholder="ابحثي: منتج، متجر، دولة، مدينة..." class="px-3 py-2 rounded-xl bg-white border text-sm w-full sm:w-64" />
+            <input id="shopSearch" placeholder="ابحثي: منتج، متجر، دولة، مدينة..." enterkeyhint="search" class="px-3 py-2 rounded-xl bg-white border text-sm w-full sm:w-64" /><button id="shopSearchBtn" type="button" class="btn-rose px-4 py-2 rounded-xl font-bold text-sm">ابحثي</button>
           </div>
           <div id="shopStoreHead"></div><div id="shopCatChips" class="flex flex-wrap items-center gap-2"></div><div id="shopGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"><p class="text-sm text-[#735447]">جاري التحميل...</p></div>
         </section>`;
@@ -1199,7 +1199,7 @@
       box.querySelectorAll("[data-home-brand]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.homeBrand }); window.scrollTo(0, 0); }; });
     }
     async function loadShop() {
-      const search = document.getElementById("shopSearch"); if (search) search.oninput = drawShop; const shopSel = document.getElementById("shopCountry"); if (shopSel) shopSel.onchange = drawShop;
+      const search = document.getElementById("shopSearch"); if (search) { search.oninput = drawShop; search.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); drawShop(); search.blur(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); } }; } const shopBtn = document.getElementById("shopSearchBtn"); if (shopBtn) shopBtn.onclick = () => { drawShop(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); }; const shopSel = document.getElementById("shopCountry"); if (shopSel) shopSel.onchange = drawShop;
       if (!supabaseClient) return;
       const pr = await supabaseClient.from("products").select("id, merchant_id, name, description, category, price, currency, image_url, status").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(200);
       const grid = document.getElementById("shopGrid");
