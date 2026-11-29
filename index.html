@@ -1504,6 +1504,48 @@ async function showAdminNotifModal() {
     if (b.dataset.uid) void showAdminUserDetail(b.dataset.uid); else showToast("لا يوجد حساب مرتبط بهذا الإشعار", "error");
   }; });
 }
+let merchantNotifUnread = 0, merchantNotifChannel = null, merchantNotifUserId = null;
+function merchantNotifBadgeHtml() { return '<span id="merchantNotifBadge" class="' + (merchantNotifUnread ? ADM_BADGE_ON : "hidden") + '">' + (merchantNotifUnread || "") + "</span>"; }
+function updateMerchantNotifBadge() {
+  const el = document.getElementById("merchantNotifBadge");
+  if (el) { el.textContent = merchantNotifUnread || ""; el.className = merchantNotifUnread ? ADM_BADGE_ON : "hidden"; }
+}
+async function refreshMerchantNotifUnread() {
+  const u = currentUser();
+  if (!supabaseClient || !u || u.role !== "merchant" || !u.auth_user_id) return;
+  const r = await supabaseClient.from("merchant_notifications").select("id", { count: "exact", head: true }).eq("merchant_user_id", u.auth_user_id).is("read_at", null);
+  if (!r.error) { merchantNotifUnread = r.count || 0; updateMerchantNotifBadge(); }
+  if (merchantNotifUserId !== u.auth_user_id) {
+    if (merchantNotifChannel) { void supabaseClient.removeChannel(merchantNotifChannel); merchantNotifChannel = null; }
+    merchantNotifUserId = u.auth_user_id;
+  }
+  if (!merchantNotifChannel) {
+    merchantNotifChannel = supabaseClient.channel("merchant-notifs-" + u.auth_user_id).on("postgres_changes", { event: "INSERT", schema: "public", table: "merchant_notifications", filter: "merchant_user_id=eq." + u.auth_user_id }, payload => {
+      const n = payload.new || {}; merchantNotifUnread += 1; updateMerchantNotifBadge();
+      showToast(n.kind === "product_sold" ? "🛍️ تم بيع أحد منتجاتك" : "💬 رسالة جديدة داخل لمسة");
+    }).subscribe();
+  }
+}
+async function showMerchantNotifModal() {
+  const u = currentUser();
+  if (!u || !supabaseClient || !u.auth_user_id) return;
+  openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-3">🔔 إشعارات التاجرة</h2><div id="merchantNotifList" class="space-y-2 text-sm">جاري التحميل...</div>');
+  const r = await supabaseClient.from("merchant_notifications").select("id, kind, title, body, created_at, read_at, ref_conversation_id, ref_product_id").eq("merchant_user_id", u.auth_user_id).order("created_at", { ascending: false }).limit(50);
+  const box = document.getElementById("merchantNotifList"); if (!box) return;
+  if (r.error) { box.textContent = "تعذر تحميل الإشعارات: " + r.error.message; return; }
+  const rows = r.data || [];
+  box.innerHTML = '<button type="button" id="merchantNotifAll" class="px-3 py-1 rounded-xl bg-[#4A332A] text-white text-[11px] font-bold">تعليم الكل كمقروء</button>' + (rows.map(n => '<button type="button" class="merchant-notif-item w-full text-right p-3 rounded-xl bg-white border ' + (n.read_at ? "opacity-60" : "border-[#C89D54] font-bold") + '" data-nid="' + esc(n.id) + '" data-cid="' + esc(n.ref_conversation_id || "") + '">' + esc(n.title) + '<div class="font-normal text-[11px] text-[#735447]">' + esc(n.body || "") + " • " + esc(new Date(n.created_at).toLocaleString("ar")) + "</div></button>").join("") || "<p>لا توجد إشعارات بعد.</p>");
+  const markAll = document.getElementById("merchantNotifAll");
+  if (markAll) markAll.onclick = async () => {
+    const ue = await supabaseClient.from("merchant_notifications").update({ read_at: new Date().toISOString() }).eq("merchant_user_id", u.auth_user_id).is("read_at", null);
+    if (ue.error) return showToast("تعذر التحديث: " + ue.error.message, "error");
+    merchantNotifUnread = 0; updateMerchantNotifBadge(); void showMerchantNotifModal();
+  };
+  box.querySelectorAll(".merchant-notif-item").forEach(b => { b.onclick = async () => {
+    if (!b.classList.contains("opacity-60")) { await supabaseClient.from("merchant_notifications").update({ read_at: new Date().toISOString() }).eq("id", b.dataset.nid); merchantNotifUnread = Math.max(0, merchantNotifUnread - 1); updateMerchantNotifBadge(); }
+    if (b.dataset.cid) { closeModal(); navigate("messages", { msgCid: b.dataset.cid, msgTitle: "محادثة" }); }
+  }; });
+}
 async function showAdminUserDetail(uid) {
   openModal('<div id="admUserDetail" class="text-sm">جاري التحميل...</div>');
   const r = await supabaseClient.rpc("admin_get_user_detail", { p_user_id: uid });
@@ -2499,15 +2541,15 @@ async function showDisputeDetail(id, box) {
           </button>
           <button id="notifBtn" class="relative p-2 rounded-xl bg-[#F3EAE0] hover:bg-[#EFE0C3] transition" title="الإشعارات">
             🔔
-            ${user.role === "admin" ? admNotifBadgeHtml() : (unreadNotifs ? `<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center">${unreadNotifs}</span>` : "")}
+            ${user.role === "admin" ? admNotifBadgeHtml() : user.role === "merchant" ? merchantNotifBadgeHtml() : (unreadNotifs ? `<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center">${unreadNotifs}</span>` : "")}
           </button>
           <button id="goDashBtn" class="px-3 py-2 rounded-xl bg-[#F3EAE0] text-xs sm:text-sm font-bold text-[#4A332A] hover:bg-[#EFE0C3]">
             ${user.full_name.split(" ")[0]} <span class="hidden sm:inline text-[#B3746E]">(${roleLabel})</span>
           </button>
           <button id="logoutBtn" class="px-3 py-2 rounded-xl border border-[#C98E88] text-[#A96B65] text-xs font-bold hover:bg-[#C98E88] hover:text-white transition">خروج</button>
         `;
-        document.getElementById("notifBtn").onclick = user.role === "admin" ? showAdminNotifModal : showNotificationsModal;
-        document.getElementById("chatInboxBtn").onclick = () => navigate("messages", { msgCid: null, msgTitle: null }); if (user.role === "admin") { void refreshAdminNotifUnread(); if (!admNotifTimer) admNotifTimer = setInterval(() => void refreshAdminNotifUnread(), 30000); }
+        document.getElementById("notifBtn").onclick = user.role === "admin" ? showAdminNotifModal : user.role === "merchant" ? showMerchantNotifModal : showNotificationsModal;
+        document.getElementById("chatInboxBtn").onclick = () => navigate("messages", { msgCid: null, msgTitle: null }); if (user.role === "admin") { void refreshAdminNotifUnread(); if (!admNotifTimer) admNotifTimer = setInterval(() => void refreshAdminNotifUnread(), 30000); } else if (user.role === "merchant") void refreshMerchantNotifUnread();
         refreshChatUnread();
         document.getElementById("goDashBtn").onclick = () => navigate("dashboard");
         document.getElementById("logoutBtn").onclick = async () => {
