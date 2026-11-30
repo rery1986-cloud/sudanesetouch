@@ -1295,6 +1295,38 @@ async function rtModModal() {
     showToast("✓ تم"); ov.remove(); rtModModal(); drawShop();
   }; });
 }
+const adcDigits = v => { let d = String(v || "").replace(/\D/g, ""); if (!d) return ""; if (String(v).trim().charAt(0) !== "+") { if (d.indexOf("00") === 0) d = d.slice(2); else if (d.charAt(0) === "0") d = "966" + d.slice(1); } return d; };
+const adcBtn = "px-4 py-3 rounded-xl text-sm font-extrabold text-center flex-1 whitespace-nowrap ";
+const adcRenderAdDetail0 = renderAdDetail;
+renderAdDetail = function () {
+  const html = adcRenderAdDetail0.apply(this, arguments);
+  const ad = getVisualAds().find(x => String(x.id) === String(appState.selectedAdId));
+  if (!ad) return html;
+  const m = ad.server_meta || {}; const btns = [];
+  const wa = adcDigits(m.contact_wa || m.contact_phone), ph = adcDigits(m.contact_phone || m.contact_wa);
+  const msg = encodeURIComponent("السلام عليكم، شفت إعلانكم في لمسة: " + (ad.title || ""));
+  if (wa) btns.push('<a href="https://wa.me/' + wa + "?text=" + msg + '" target="_blank" rel="noopener" class="' + adcBtn + 'bg-emerald-600 text-white">💬 واتساب</a>');
+  if (ph) btns.push('<a href="tel:+' + ph + '" class="' + adcBtn + 'bg-white border border-[#4A332A] text-[#4A332A]">📞 اتصال</a>');
+  const lk = String(m.contact_link || (ad.target_type === "url" ? ad.target_value : "") || "").trim();
+  if (/^https:\/\//i.test(lk)) btns.push('<a href="' + esc(lk) + '" target="_blank" rel="noopener noreferrer" class="' + adcBtn + 'bg-[#EFE0C3] text-[#4A332A]">🔗 فتح الرابط</a>');
+  if (!wa && m.owner_kind === "merchant" && m.owner_ref) {
+    btns.push('<button type="button" data-adc="merchant" data-mid="' + esc(m.owner_ref) + '" data-name="' + esc(ad.owner_name || "المعلنة") + '" class="' + adcBtn + 'btn-primary">💬 تواصلي مع المعلنة</button>');
+    btns.push('<button type="button" data-adc="store" data-mid="' + esc(m.owner_ref) + '" class="' + adcBtn + 'bg-[#EFE0C3] text-[#4A332A]">🛍️ المتجر</button>');
+  }
+  if (!wa && m.owner_kind === "provider") {
+    const pv = (db.providerProfiles || []).find(p => String(p.display_name || "").trim() && String(p.display_name).trim() === String(ad.owner_name || "").trim());
+    if (pv) btns.push('<button type="button" data-adc="prov" data-pid="' + esc(pv.id) + '" class="' + adcBtn + 'btn-primary">👩🏽‍💼 ملف المعلنة وحجز موعد</button>');
+  }
+  if (!btns.length) return html;
+  return html + '<div style="height:84px"></div><div id="adContactBar" style="position:fixed;left:0;right:0;bottom:0;z-index:50;background:#FBF7F2;border-top:1px solid #E8DACA;padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;box-shadow:0 -6px 24px rgba(0,0,0,.15)">' + btns.join("") + "</div>";
+};
+document.addEventListener("click", function (ev) {
+  const b = ev.target.closest && ev.target.closest("[data-adc]"); if (!b) return;
+  const k = b.dataset.adc;
+  if (k === "merchant") void showMerchantContact(b.dataset.mid, b.dataset.name);
+  else if (k === "store") { navigate("shop", { shopMerchant: b.dataset.mid }); window.scrollTo(0, 0); }
+  else if (k === "prov") { appState.selectedProviderId = Number(b.dataset.pid); navigate("provider"); window.scrollTo(0, 0); }
+});
     const shopFeat = {};
     function isFeat(m) { return !!(m && m.is_featured && (!m.featured_until || String(m.featured_until) >= new Date().toISOString().slice(0, 10))); }
     function soldLast(list) { return list.map((p, i) => [p, i]).sort((a, b) => ((a[0].status === "sold" ? 1 : 0) - (b[0].status === "sold" ? 1 : 0)) || (a[1] - b[1])).map(x => x[0]); }
