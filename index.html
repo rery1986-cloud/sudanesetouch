@@ -1327,6 +1327,38 @@ document.addEventListener("click", function (ev) {
   else if (k === "store") { navigate("shop", { shopMerchant: b.dataset.mid }); window.scrollTo(0, 0); }
   else if (k === "prov") { appState.selectedProviderId = Number(b.dataset.pid); navigate("provider"); window.scrollTo(0, 0); }
 });
+let welcomeUnread = 0;
+async function welcomeFetch() {
+  const u = currentUser();
+  if (!supabaseClient || !u || !u.auth_user_id || u.role === "merchant" || admNotifUser(u)) return [];
+  const r = await supabaseClient.from("merchant_notifications").select("id,title,body,read_at,created_at").eq("merchant_user_id", u.auth_user_id).eq("kind", "welcome").order("created_at", { ascending: false });
+  return r.error ? [] : (r.data || []);
+}
+async function welcomeRefreshBadge() {
+  const rows = await welcomeFetch();
+  welcomeUnread = rows.filter(x => !x.read_at).length;
+  const b = document.getElementById("notifBtn");
+  if (!b) return;
+  let el = document.getElementById("welcomeBadge");
+  if (!welcomeUnread) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement("span"); el.id = "welcomeBadge"; b.appendChild(el); }
+  el.className = "absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center";
+  el.textContent = welcomeUnread;
+}
+const welcomeOldHeader = renderHeader;
+renderHeader = function () { welcomeOldHeader.apply(this, arguments); void welcomeRefreshBadge(); };
+const welcomeOldModal = showNotificationsModal;
+showNotificationsModal = async function () {
+  const rows = await welcomeFetch();
+  welcomeOldModal.apply(this, arguments);
+  if (!rows.length) return;
+  const html = rows.map(x => '<div class="p-3 rounded-xl bg-[#FBF3E4] border border-[#C89D54] text-sm"><strong>' + esc(x.body) + '</strong></div>').join("");
+  const holder = Array.from(document.querySelectorAll("h2")).filter(h => h.textContent.trim() === "الإشعارات").pop();
+  const list = holder && holder.nextElementSibling;
+  if (list) { list.querySelectorAll("p").forEach(x => x.remove()); list.insertAdjacentHTML("afterbegin", html); }
+  const ids = rows.filter(x => !x.read_at).map(x => x.id);
+  if (ids.length) { await supabaseClient.from("merchant_notifications").update({ read_at: new Date().toISOString() }).in("id", ids); void welcomeRefreshBadge(); }
+};
     const shopFeat = {};
     function isFeat(m) { return !!(m && m.is_featured && (!m.featured_until || String(m.featured_until) >= new Date().toISOString().slice(0, 10))); }
     function soldLast(list) { return list.map((p, i) => [p, i]).sort((a, b) => ((a[0].status === "sold" ? 1 : 0) - (b[0].status === "sold" ? 1 : 0)) || (a[1] - b[1])).map(x => x[0]); }
