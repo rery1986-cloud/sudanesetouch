@@ -1328,10 +1328,69 @@ document.addEventListener("click", function (ev) {
   else if (k === "prov") { appState.selectedProviderId = Number(b.dataset.pid); navigate("provider"); window.scrollTo(0, 0); }
 });
 let welcomeUnread = 0;
+function adminNoticeCard(x) {
+  return '<div class="p-3 rounded-xl bg-white border-2 border-[#6D1A36] text-sm"><div class="flex items-center gap-2 mb-2"><img src="assets/icon-192.png" alt="" class="w-9 h-9 rounded-full" /><div><div class="font-extrabold text-[#4A332A]">إدارة سودانيز تاتش</div><span class="inline-block px-2 py-0.5 rounded-full bg-[#6D1A36] text-white text-[10px] font-bold">رسالة رسمية من الإدارة</span></div></div><div class="text-[#4A332A] leading-relaxed">' + esc(x.body || "") + '</div><div class="text-[10px] text-[#735447] mt-1">' + esc(new Date(x.created_at).toLocaleString("ar")) + "</div></div>";
+}
+async function adminNoticeInject() {
+  const u = currentUser();
+  if (!u || !supabaseClient || !u.auth_user_id) return;
+  const r = await supabaseClient.from("merchant_notifications").select("id,kind,title,body,read_at,created_at").eq("merchant_user_id", u.auth_user_id).eq("kind", "admin_notice").order("created_at", { ascending: false }).limit(20);
+  const rows = r.error ? [] : (r.data || []);
+  const box = document.getElementById("merchantNotifList");
+  if (!rows.length || !box) return;
+  const ids = new Set(rows.map(x => x.id));
+  box.querySelectorAll(".merchant-notif-item").forEach(b => { if (ids.has(b.dataset.nid)) b.remove(); });
+  box.querySelectorAll("p").forEach(p => p.remove());
+  box.insertAdjacentHTML("afterbegin", rows.map(adminNoticeCard).join(""));
+  const un = rows.filter(x => !x.read_at).map(x => x.id);
+  if (un.length) {
+    await supabaseClient.from("merchant_notifications").update({ read_at: new Date().toISOString() }).in("id", un);
+    merchantNotifUnread = Math.max(0, merchantNotifUnread - un.length); updateMerchantNotifBadge();
+  }
+}
+function admOfficialWire(uid, mid, anchor) {
+  if (!anchor || !anchor.parentNode || !supabaseClient) return;
+  const row = anchor.parentNode;
+  const info = document.createElement("div");
+  info.className = "w-full text-[11px] text-[#735447]";
+  info.textContent = "جاري فحص اكتمال الحساب...";
+  row.appendChild(info);
+  const args = { p_user_id: uid || null, p_merchant_id: mid || null };
+  supabaseClient.rpc("admin_official_text", args).then(r => {
+    if (!info.isConnected) return;
+    if (r.error || !r.data) { info.textContent = "تعذر فحص الحساب: " + (r.error ? r.error.message : ""); return; }
+    const d = r.data;
+    if (!d.text) { info.textContent = "الحساب مكتمل، لا توجد بيانات ناقصة"; return; }
+    info.textContent = "الناقص: " + (d.gaps || []).join("، ");
+    const b1 = document.createElement("button");
+    b1.type = "button";
+    b1.className = "px-4 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold";
+    b1.textContent = "📨 رسالة رسمية من الإدارة";
+    b1.onclick = async () => {
+      if (!confirm("إرسال رسالة رسمية من الإدارة داخل التطبيق إلى " + (d.name || "") + "؟")) return;
+      b1.disabled = true;
+      const s = await supabaseClient.rpc("admin_send_official_notice", args);
+      if (s.error) { b1.disabled = false; showToast("تعذر الإرسال: " + s.error.message, "error"); return; }
+      b1.textContent = "✅ أُرسلت الرسالة الرسمية";
+      showToast("أُرسلت الرسالة الرسمية داخل التطبيق");
+    };
+    row.appendChild(b1);
+    if (d.phone) {
+      const a = document.createElement("a");
+      a.href = "https://wa.me/" + waNumber(d.phone, d.city) + "?text=" + encodeURIComponent(d.text + "\nhttps://sudanesetouch.vercel.app/");
+      a.target = "_blank"; a.rel = "noopener";
+      a.className = "px-4 py-2 rounded-xl bg-[#0F7B5F] text-white text-xs font-bold";
+      a.textContent = "💬 واتساب رسمي";
+      row.appendChild(a);
+    } else {
+      const n = document.createElement("div"); n.className = "w-full text-[11px] text-[#735447]"; n.textContent = "لا يوجد رقم لواتساب"; row.appendChild(n);
+    }
+  });
+}
 async function welcomeFetch() {
   const u = currentUser();
   if (!supabaseClient || !u || !u.auth_user_id || u.role === "merchant" || admNotifUser(u)) return [];
-  const r = await supabaseClient.from("merchant_notifications").select("id,title,body,read_at,created_at").eq("merchant_user_id", u.auth_user_id).eq("kind", "welcome").order("created_at", { ascending: false });
+  const r = await supabaseClient.from("merchant_notifications").select("id,kind,title,body,read_at,created_at").eq("merchant_user_id", u.auth_user_id).in("kind", ["welcome", "admin_notice"]).order("created_at", { ascending: false });
   return r.error ? [] : (r.data || []);
 }
 async function welcomeRefreshBadge() {
@@ -1352,7 +1411,7 @@ showNotificationsModal = async function () {
   const rows = await welcomeFetch();
   welcomeOldModal.apply(this, arguments);
   if (!rows.length) return;
-  const html = rows.map(x => '<div class="p-3 rounded-xl bg-[#FBF3E4] border border-[#C89D54] text-sm"><strong>' + esc(x.body) + '</strong></div>').join("");
+  const html = rows.map(x => x.kind === "admin_notice" ? adminNoticeCard(x) : '<div class="p-3 rounded-xl bg-[#FBF3E4] border border-[#C89D54] text-sm"><strong>' + esc(x.body) + '</strong></div>').join("");
   const holder = Array.from(document.querySelectorAll("h2")).filter(h => h.textContent.trim() === "الإشعارات").pop();
   const list = holder && holder.nextElementSibling;
   if (list) { list.querySelectorAll("p").forEach(x => x.remove()); list.insertAdjacentHTML("afterbegin", html); }
@@ -1478,6 +1537,7 @@ function purgeDemoProv() {
           ${phone ? `<a href="https://wa.me/${esc(digits)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">واتساب</a>
           <a href="tel:${esc(phone)}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">اتصال</a>` : ""}
         </div>`);
+      if (isAdm) setTimeout(() => admOfficialWire(null, merchantId, document.getElementById("admMsgBtn")), 60);
       if (isAdm) setTimeout(() => { const ab = document.getElementById("admMsgBtn"); if (ab) ab.onclick = () => { closeModal(); void openChatWithMerchant(merchantId, name); }; }, 50);
     }
     async function loadAdminMerchants() {
@@ -1808,6 +1868,7 @@ function purgeDemoProv() {
         + (phone ? '<a href="https://wa.me/' + esc(waNumber(phone, u.city)) + "?text=" + encodeURIComponent(msg) + '" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">واتساب</a><a href="tel:' + esc(phone) + '" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">اتصال</a>' : "")
         + '<button type="button" id="admAdCtBack" class="px-4 py-2 rounded-xl bg-[#EFE0C3] text-xs font-bold">← رجوع للإعلان</button></div>';
       const mb = document.getElementById("admAdMsg"); if (mb) mb.onclick = () => { closeModal(); if (u.merchant_id) void openChatWithMerchant(u.merchant_id, nm); else void openChatWithProvider(u.provider_id); };
+      if (mb && u.id) admOfficialWire(u.id, null, mb);
       document.getElementById("admAdCtBack").onclick = () => void admAdOpen(x.id);
     }
     async function admAdOpen(id) {
@@ -2162,11 +2223,15 @@ async function refreshMerchantNotifUnread() {
   if (!merchantNotifChannel) {
     merchantNotifChannel = supabaseClient.channel("merchant-notifs-" + u.auth_user_id).on("postgres_changes", { event: "INSERT", schema: "public", table: "merchant_notifications", filter: "merchant_user_id=eq." + u.auth_user_id }, payload => {
       const n = payload.new || {}; merchantNotifUnread += 1; updateMerchantNotifBadge();
-      showToast(n.kind === "product_sold" ? "🛍️ تم بيع أحد منتجاتك" : (n.kind === "ad_status" || n.kind === "store_status") ? "🔔 " + (n.title || "") : "💬 رسالة جديدة داخل لمسة");
+      showToast(n.kind === "product_sold" ? "🛍️ تم بيع أحد منتجاتك" : (n.kind === "ad_status" || n.kind === "store_status" || n.kind === "admin_notice") ? "🔔 " + (n.title || "") : "💬 رسالة جديدة داخل لمسة");
     }).subscribe();
   }
 }
 async function showMerchantNotifModal() {
+  try { await showMerchantNotifModal0(); } catch (e) {}
+  await adminNoticeInject();
+}
+async function showMerchantNotifModal0() {
   const u = currentUser();
   if (!u || !supabaseClient || !u.auth_user_id) return;
   openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-3">🔔 إشعارات التاجرة</h2><div id="merchantNotifList" class="space-y-2 text-sm">جاري التحميل...</div>');
