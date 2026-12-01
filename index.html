@@ -2699,7 +2699,7 @@ async function showDisputeDetail(id, box) {
       return id;
     }
     async function persistProviderProfileToSupabase(profile, authUserId) {
-      await ensureProviderRow(profile, authUserId);
+      return !!(await ensureProviderRow(profile, authUserId));
     }
     function showSvcSaveBanner(service, prov) {
       try {
@@ -4600,8 +4600,8 @@ async function showDisputeDetail(id, box) {
               </select>
               <input name="title" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="اسم الخدمة" required />
               <div class="grid grid-cols-2 gap-2">
-                <input name="price_sar" type="number" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="السعر (${currencyForProvider(p)})" required />
-                <input name="duration_min" type="number" value="60" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="المدة (دقيقة)" required />
+                <input name="price_sar" type="number" min="0" step="0.01" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="السعر (${currencyForProvider(p)})" required />
+                <input name="duration_min" type="number" min="5" step="1" value="60" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="المدة (دقيقة)" required />
               </div>
               <input name="description" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="وصف مختصر للخدمة" />
               <label class="block text-xs font-bold text-[#735447]">صورة الخدمة (اختياري، مثل صورة الرموش أو الحنة)</label>
@@ -6545,12 +6545,26 @@ async function showDisputeDetail(id, box) {
           e.preventDefault();
           const fd = new FormData(e.target);
           const p = db.providerProfiles.find(x => x.user_id === currentUser().id);
+          const backup = { ...p };
+          const btn = e.target.querySelector("button[type=submit]");
+          if (btn && btn.disabled) return;
+          if (btn) btn.disabled = true;
+          try {
           p.display_name = fd.get("display_name"); p.country = fd.get("country") || getCountryByCity(fd.get("city"));
             p.city = fd.get("city");
           p.district = fd.get("district"); p.working_hours = fd.get("working_hours");
           p.bio = fd.get("bio");
-          const avF = fd.get("avatar_file"); if (avF && avF.size) { const au = await uploadServiceImage(avF); if (au) { p.avatar_url = au; p.avatar_dirty = true; } } await persistProviderProfileToSupabase(p, currentUser().auth_user_id);
+          const avF = fd.get("avatar_file");
+          if (avF && avF.size) {
+            const au = await uploadServiceImage(avF);
+            if (!au) { Object.assign(p, backup); return; }
+            p.avatar_url = au; p.avatar_dirty = true;
+          }
+          const ok = await persistProviderProfileToSupabase(p, currentUser().auth_user_id);
+          if (!ok) { Object.assign(p, backup); showToast("لم يتم حفظ الملف على الخادم. حاولي مرة أخرى.", "error"); return; }
           saveDB(); renderMain(); showToast(p.approval_status === "approved" ? "تم حفظ الملف المهني" : "تم حفظ الملف المهني، وسيظهر للجميع بعد اعتماد الإدارة");
+          } catch (error) { Object.assign(p, backup); showToast("تعذر حفظ الملف على الخادم. حاولي مرة أخرى.", "error"); }
+          finally { if (btn) btn.disabled = false; }
         };
       }
       document.querySelectorAll(".svc-edit-btn").forEach(b => { b.onclick = () => { const s = db.services.find(x => x.id === Number(b.dataset.svcEdit)); const p0 = s && db.providerProfiles.find(x => x.id === s.provider_id); if (!s || !p0) return; openSvcEditor(s, p0); }; });
@@ -6561,6 +6575,12 @@ async function showDisputeDetail(id, box) {
         addSvcForm.onsubmit = async e => {
           e.preventDefault(); const sbtn = e.target.querySelector("button[type=submit]"); if (sbtn) { if (sbtn.disabled) return; sbtn.disabled = true; }
           const fd = new FormData(e.target);
+          const title = String(fd.get("title") || "").trim();
+          const price = Number(fd.get("price_sar")), duration = Number(fd.get("duration_min"));
+          if (!title || !Number.isFinite(price) || price < 0 || !Number.isInteger(duration) || duration < 5) {
+            if (sbtn) sbtn.disabled = false;
+            showToast("بيانات غير صحيحة: السعر صفر أو أكثر والمدة 5 دقائق أو أكثر.", "error"); return;
+          }
           const p = db.providerProfiles.find(x => x.user_id === currentUser().id);
           db.services.push({
             id: Math.max(0, ...db.services.map(s => s.id)) + 1, provider_id: p.id,
@@ -6568,8 +6588,22 @@ async function showDisputeDetail(id, box) {
             description: fd.get("description"), price_sar: Number(fd.get("price_sar")),
             duration_min: Number(fd.get("duration_min")), home_service: true, salon_service: true
           });
-          const newSvc = db.services[db.services.length - 1]; const sImg = fd.get("service_image"); if (sImg && sImg.size) { const u = await uploadServiceImage(sImg); if (u) newSvc.image_url = u; } persistServiceToSupabase(newSvc, p).then(ok => { try { if (ok) { saveDB(); renderMain(); showToast("✓ تم حفظ الخدمة على الخادم"); } else showSvcSaveBanner(newSvc, p); } catch (e) {} });
-          saveDB(); renderMain(); showToast(p.approval_status === "approved" ? "تمت إضافة الخدمة" : "تم حفظ الخدمة، وستظهر للجميع بعد اعتماد الإدارة لحسابك");
+          const newSvc = db.services[db.services.length - 1];
+          newSvc.title = title;
+          let ok = false;
+          try {
+            const sImg = fd.get("service_image");
+            if (sImg && sImg.size) {
+              const u = await uploadServiceImage(sImg);
+              if (!u) { db.services = db.services.filter(x => x !== newSvc); return; }
+              newSvc.image_url = u;
+            }
+            ok = await persistServiceToSupabase(newSvc, p);
+          } catch (error) { newSvc.sync_error = "تعذر الاتصال بالخادم. حاولي مرة أخرى."; }
+          finally { if (sbtn) sbtn.disabled = false; }
+          saveDB(); renderMain();
+          if (!ok) { showSvcSaveBanner(newSvc, p); return; }
+          showToast(p.approval_status === "approved" ? "✓ تم حفظ الخدمة على الخادم" : "تم حفظ الخدمة على الخادم، وستظهر بعد اعتماد الحساب");
         };
       }
       const addPortForm = document.getElementById("addPortfolioForm");
