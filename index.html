@@ -1115,7 +1115,7 @@
             <select id="shopCountry" class="px-3 py-2 rounded-xl bg-white border text-sm"><option value="">🌍 الكل</option>${COUNTRY_LIST.map(c => `<option value="${c.code}">${c.flag} ${c.name}</option>`).join("")}</select>
             <input id="shopSearch" placeholder="ابحثي: منتج، متجر، دولة، مدينة..." enterkeyhint="search" class="px-3 py-2 rounded-xl bg-white border text-sm w-full sm:w-64" /><button id="shopSearchBtn" type="button" class="btn-rose px-4 py-2 rounded-xl font-bold text-sm">ابحثي</button>
           </div>
-          <div id="shopStoreHead"></div><div id="shopCatChips" class="flex flex-wrap items-center gap-2"></div><div id="shopGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"><p class="text-sm text-[#735447]">جاري التحميل...</p></div>
+          <div id="shopCatChips" class="flex flex-wrap items-center gap-2"></div><div id="shopStoreHead"></div><div id="shopGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"><p class="text-sm text-[#735447]">جاري التحميل...</p></div>
         </section>`;
     }
     function storeQrHtml(m) { return m.merchantQr ? '<div class="mt-2 inline-block text-center"><img src="' + esc(m.merchantQr) + '" alt="QR" class="w-24 h-24 rounded-xl border border-[#E8DACA] bg-white object-contain" /><div class="text-[10px] text-[#735447] mt-1">امسحي الرمز لزيارة حسابنا</div></div>' : ""; }
