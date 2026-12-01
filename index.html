@@ -3283,9 +3283,15 @@ async function showDisputeDetail(id, box) {
         refreshChatUnread();
         document.getElementById("goDashBtn").onclick = () => navigate("dashboard");
         document.getElementById("logoutBtn").onclick = async () => {
-          if (verifiedAdminUserId && supabaseClient) {
-            const { error } = await supabaseClient.auth.signOut();
-            if (error) console.warn("Supabase sign-out failed:", error.message);
+          if (supabaseClient) {
+            try {
+              const { error } = await supabaseClient.auth.signOut();
+              if (error) throw error;
+            } catch (error) {
+              console.warn("Supabase sign-out failed:", error.message);
+              showToast("تعذر تسجيل الخروج. حاولي مرة أخرى.", "error");
+              return;
+            }
           }
           db.currentUserId = null;
           saveDB();
