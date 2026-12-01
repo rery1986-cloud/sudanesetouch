@@ -196,6 +196,7 @@
           <li>• إخفاء تام لأرقام الهواتف في الصفحات العامة</li>
           <li>• التقييم متاح فقط بعد إتمام الحجز الفعلي</li>
           <li>• نظام إبلاغ فوري عن أي محتوى أو حساب مخالف</li>
+          <li>• نسجّل عدد زيارات ونقرات الصفحات للمسجلات دخولهن فقط لتحسين الخدمة، وتطّلع عليها الإدارة فقط</li>
         </ul>
       </div>
       <div id="demoAdminBox" class="hidden">
@@ -1959,7 +1960,7 @@ function purgeDemoProv() {
       pop.querySelectorAll("a").forEach(a => a.addEventListener("click", () => setTimeout(() => pop.remove(), 300)));
       document.body.appendChild(pop);
     });
-    const AOV_TABS = [["summary", "📊 ملخص"], ["clients", "العميلات"], ["providers", "مقدمات الخدمة"], ["merchants", "التاجرات"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["staff", "💬 المشرفات"]];
+    const AOV_TABS = [["summary", "📊 ملخص"], ["clients", "العميلات"], ["providers", "مقدمات الخدمة"], ["merchants", "التاجرات"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفات"]];
     const AOV_COLS = {
       clients: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الجوال", x => aovLtr(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحجوزات", x => aovN(x.bookings_as_client)], ["التسجيل", x => aovD(x.created_at)], ["آخر دخول", x => aovD(x.last_sign_in_at || x.last_login_at)], ["الحالة", x => aovSt(x.account_status)]],
       providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovMail(x.email)], ["الجوال", x => aovTel(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التقييم", x => aovN(x.rating)], ["الحجوزات", x => aovN(x.bookings_as_provider)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("provider", x.provider_id, x.provider_status)]],
@@ -2063,6 +2064,25 @@ function purgeDemoProv() {
         if (aovPending) { aovPending = false; void renderAdmOv(); }
       }
     }
+    async function renderAdmActivity(body) {
+      const when = x => { if (!x) return "-"; const d = new Date(x); return isNaN(d) ? "-" : esc(d.toLocaleString("en-CA", { hour12: false })); };
+      const [ro, ru] = await Promise.all([
+        supabaseClient.rpc("admin_online_now"),
+        supabaseClient.rpc("admin_usage_summary", { p_days: 7 })
+      ]);
+      if (ro.error) { body.textContent = "تعذر التحميل: " + ro.error.message; return; }
+      if (ru.error) { body.textContent = "تعذر التحميل: " + ru.error.message; return; }
+      const online = Array.isArray(ro.data) ? ro.data : [];
+      const usage = Array.isArray(ru.data) ? ru.data : [];
+      const roleName = r => ({ client: "عميلة", service_provider: "مقدمة خدمة", merchant: "تاجرة" }[r] || esc(r || "-"));
+      let h = '<h3 class="font-bold text-[#4A332A] mb-2">🟢 المتصلون الآن (آخر 5 دقائق): ' + online.length + '</h3>';
+      h += '<p class="text-[10px] text-[#735447] mb-2">يعتمد على نبض النشاط للمسجلات دخولهن فقط، ولا يشمل الزوار غير المسجلين.</p>';
+      h += online.length ? '<div class="space-y-1 mb-4">' + online.map(o => '<div class="p-2 rounded-xl bg-[#FBF7F2] border border-[#E8DACA] text-xs flex flex-wrap justify-between gap-2"><span><strong>' + esc(o.full_name) + '</strong> · ' + roleName(o.role) + '</span><span class="text-[#735447]">' + esc(o.email) + ' · ' + when(o.last_seen_at) + '</span></div>').join("") + '</div>' : '<p class="text-xs text-[#735447] mb-4">لا أحد متصل الآن.</p>';
+      h += '<h3 class="font-bold text-[#4A332A] mb-2">📈 استخدام الصفحات آخر 7 أيام (المسجلات دخولهن فقط)</h3>';
+      h += '<p class="text-[10px] text-[#735447] mb-2">عدد الزيارات والنقرات لكل صفحة فقط، بدون تسجيل محتوى أو فيديو.</p>';
+      h += usage.length ? '<div class="overflow-x-auto"><table class="w-full text-[11px] text-right"><thead><tr class="bg-[#EFE0C3]"><th class="p-2">المستخدمة</th><th class="p-2">البريد</th><th class="p-2">الصفحة</th><th class="p-2">زيارات</th><th class="p-2">نقرات</th><th class="p-2">آخر نشاط</th></tr></thead><tbody>' + usage.map(x => '<tr class="border-b border-[#E8DACA]"><td class="p-2">' + esc(x.full_name) + '</td><td class="p-2">' + esc(x.email) + '</td><td class="p-2">' + esc(x.page) + '</td><td class="p-2">' + (x.views || 0) + '</td><td class="p-2">' + (x.clicks || 0) + '</td><td class="p-2">' + when(x.last_active) + '</td></tr>').join("") + '</tbody></table></div>' : '<p class="text-xs text-[#735447]">لا يوجد نشاط مسجل بعد.</p>';
+      body.innerHTML = h;
+    }
     async function renderAdmOvInner() {
       const body = document.getElementById("admOvBody"); if (!body) return;
       document.querySelectorAll(".adm-ov-tab").forEach(b => { b.className = "adm-ov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold " + (b.dataset.t === aovTab ? "bg-[#4A332A] text-white" : "bg-[#EFE0C3] text-[#4A332A]"); });
@@ -2076,6 +2096,7 @@ function purgeDemoProv() {
       if (aovTab === "disputes") { await renderDisputesStaff(body); return; }
       if (aovTab === "staff") { await renderStaffChat(body); return; }
       if (aovTab === "stores") { await renderAdmStores(body); return; }
+      if (aovTab === "activity") { await renderAdmActivity(body); return; }
       const spec = (isModUser() ? MOD_RPC : AOV_RPC)[aovTab];
       if (!spec) { body.textContent = "هذا القسم غير متاح لصلاحياتكِ."; return; }
       const r = await supabaseClient.rpc(spec[0], spec[1]);
@@ -3033,6 +3054,7 @@ async function showDisputeDetail(id, box) {
         const isAdminSession = await activateVerifiedAdmin(session.user);
         if (!isAdminSession && session.user.email?.toLowerCase() !== ADMIN_EMAIL && await activateSupabaseUser(session.user)) { renderHeader(); renderMain(); }
       }
+      usageStart();
       if (!verifiedAdminUserId && currentUser()?.role === "admin") {
         db.currentUserId = null;
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
@@ -3314,9 +3336,45 @@ async function showDisputeDetail(id, box) {
     function navPush() { if (navRestoring) return; try { const st = JSON.stringify(appState); const cur = history.state; if (cur && cur.st === st) return; navDepth += 1; history.pushState({ st, d: navDepth }, ""); } catch (e) {} }
     window.addEventListener("popstate", ev => { const s = ev.state; if (!s || !s.st) return; try { navDepth = s.d || 0; const o = JSON.parse(s.st); try { closeModal(); } catch (e) {} navRestoring = true; navigate(o.route, o); navRestoring = false; } catch (e) { navRestoring = false; } });
     try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, ""); } catch (e) {}
+    // G46: usage tracking (page names and click counts only, no content) + presence heartbeat. Logged-in users only.
+    const usageAgg = {};
+    let usageCur = null;
+    function usageLogView(page) {
+      if (!page) return;
+      usageCur = page;
+      const a = usageAgg[page] = usageAgg[page] || { v: 0, c: 0 };
+      a.v++;
+    }
+    function usageFlush() {
+      try {
+        const u = currentUser();
+        if (supabaseClient && u && u.auth_user_id) {
+          Object.keys(usageAgg).forEach(k => {
+            const a = usageAgg[k];
+            if (a.v || a.c) void supabaseClient.rpc("log_usage", { p_page: k, p_views: a.v, p_clicks: a.c }).then(() => {}, () => {});
+          });
+        }
+      } catch (e) {}
+      Object.keys(usageAgg).forEach(k => delete usageAgg[k]);
+    }
+    function usagePing() {
+      try {
+        const u = currentUser();
+        if (supabaseClient && u && u.auth_user_id) void supabaseClient.rpc("log_usage", {}).then(() => {}, () => {});
+      } catch (e) {}
+    }
+    function usageStart() {
+      if (usageStart.done) return;
+      usageStart.done = true;
+      document.addEventListener("click", () => { if (usageCur) { const a = usageAgg[usageCur] = usageAgg[usageCur] || { v: 0, c: 0 }; a.c++; } }, true);
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") usageFlush(); });
+      setInterval(() => { usageFlush(); usagePing(); }, 120000);
+      usagePing();
+    }
     function navigate(route, extra = {}) {
       appState.route = route;
       Object.assign(appState, extra);
+      usageLogView(route);
       renderAnnouncementBar();
     if (window.location.hash && window.location.hash.startsWith("#open_invite=")) {
       setTimeout(() => showOpenInviteModal(decodeURIComponent(window.location.hash.slice(13))), 120);
