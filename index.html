@@ -1203,6 +1203,7 @@ const rtMsgs = [["only customer accounts", "التقييم لحسابات الع
 const rtErr = e => { const m = String((e && e.message) || e || "").toLowerCase(); const h = rtMsgs.find(x => m.indexOf(x[0]) >= 0); return h ? h[1] : "تعذر الحفظ، حاولي لاحقاً"; };
 const rtStars = v => { const r = Math.round(Number(v) || 0); return '<span style="color:#C8962E;letter-spacing:1px">' + "★".repeat(r) + '<span style="color:#D9CFC4">' + "★".repeat(5 - r) + "</span></span>"; };
 const rtLine = s => (s && Number(s.count)) ? rtStars(s.avg) + ' <span class="text-[11px] font-bold text-[#4A332A]">' + Number(s.avg).toFixed(1) + '</span> <span class="text-[11px] text-[#735447]">(' + s.count + ")</span>" : rtStars(0) + ' <span class="text-[11px] text-[#735447]">(0)</span>';
+const rtChip = s => (s && Number(s.count)) ? '<span style="color:#C8962E">★</span> <span class="text-[11px] font-bold text-[#4A332A]">' + Number(s.avg).toFixed(1) + '</span> <span class="text-[11px] text-[#735447]">(' + s.count + ' تقييم)</span>' : '<span class="text-[11px] font-bold text-[#735447]">جديد</span>';
 const rtUser = () => { const u = currentUser(); return (u && supabaseClient && u.auth_user_id) ? u : null; };
 const rtIsClient = () => { const u = rtUser(); return !!(u && u.role === "client"); };
 const rtIsMod = () => { const u = rtUser(); return !!(u && (u.role === "admin" || u.role === "moderator")); };
@@ -1219,8 +1220,8 @@ async function rtDecorate() {
     if (r.data) rtSt.sum = r.data;
   } catch (e) {}
   if (document.getElementById("shopGrid") !== grid) return;
-  grid.querySelectorAll("button[data-shop-store]").forEach(b => { const sp = document.createElement("span"); sp.className = "block mt-0.5"; sp.innerHTML = rtLine(rtSt.sum[b.dataset.shopStore]); b.after(sp); });
-  if (!sel) { const hd = document.getElementById("shopStoreHead"); if (hd) hd.querySelectorAll("button[data-shop-store]").forEach(b => { b.insertAdjacentHTML("beforeend", " " + rtLine(rtSt.sum[b.dataset.shopStore])); }); return; }
+  grid.querySelectorAll("button[data-shop-store]").forEach(b => { const sp = document.createElement("span"); sp.className = "block mt-0.5"; sp.innerHTML = rtChip(rtSt.sum[b.dataset.shopStore]); b.after(sp); });
+  if (!sel) { const hd = document.getElementById("shopStoreHead"); if (hd) hd.querySelectorAll("button[data-shop-store]").forEach(b => { b.insertAdjacentHTML("beforeend", " " + rtChip(rtSt.sum[b.dataset.shopStore])); }); return; }
   let psum = {}, my = { store: null, products: {} };
   try { const r = await supabaseClient.rpc("products_rating_summary", { p_merchant_id: sel }); if (r.data) psum = r.data; } catch (e) {}
   if (rtIsClient()) { try { const r = await supabaseClient.rpc("get_my_store_ratings", { p_merchant_id: sel }); if (r.data) my = r.data; } catch (e) {} }
@@ -1228,7 +1229,7 @@ async function rtDecorate() {
   grid.querySelectorAll(".shop-contact-btn").forEach(b => {
     const pid = b.dataset.shopPid; const row = document.createElement("div"); row.className = "rt-prow";
     const mine = (my.products || {})[pid] || 0;
-    let h = '<div>' + rtLine(psum[pid]) + "</div>";
+    let h = '<div>' + rtChip(psum[pid]) + "</div>";
     if (rtIsClient() || !rtUser()) { h += '<div class="flex items-center gap-1 mt-1"><span class="text-[11px] text-[#735447]">قيّمي:</span>' + [1, 2, 3, 4, 5].map(n => '<button type="button" data-rtp="' + esc(pid) + '" data-v="' + n + '" aria-label="' + n + ' من 5" style="min-width:34px;min-height:34px;font-size:20px;line-height:1;color:' + (n <= mine ? "#C8962E" : "#C9BDB0") + '">' + (n <= mine ? "★" : "☆") + "</button>").join("") + "</div>"; }
     row.innerHTML = h; b.parentNode.insertBefore(row, b);
   });
@@ -1462,7 +1463,7 @@ function purgeDemoProv() {
       for (const p of sorted) { per[p.merchant_id] = (per[p.merchant_id] || 0) + 1; if (per[p.merchant_id] <= 1) pick.push(p); if (pick.length >= 8) break; }
       box.innerHTML = pick.map(p => { const m = ms[p.merchant_id] || {}; return '<button type="button" data-home-store="' + esc(p.merchant_id) + '" class="glass-card rounded-2xl overflow-hidden text-right flex flex-col hover:-translate-y-0.5 transition' + (p.status === "sold" ? " opacity-60" : "") + '">' +
         ((m.cover_url || p.image_url || m.avatar_url) ? '<img src="' + esc(m.cover_url || p.image_url || m.avatar_url) + '" alt="' + esc(m.business_name || m.display_name || "") + '" loading="lazy" class="w-full h-36 object-cover" />' : '<div class="w-full h-36 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-4xl">🛍️</div>') +
-        '<div class="p-3 space-y-1"><div class="font-extrabold text-sm text-[#4A332A] truncate">' + (isFeat(m) ? "⭐ " : "") + esc(m.business_name || m.display_name || "") + '</div><div class="text-[11px] text-[#735447] truncate">' + esc(m.city || "") + '</div><div>' + rtLine(rs[p.merchant_id]) + "</div></div></button>"; }).join("");
+        '<div class="p-3 space-y-1"><div class="font-extrabold text-sm text-[#4A332A] truncate">' + (isFeat(m) ? "⭐ " : "") + esc(m.business_name || m.display_name || "") + '</div><div class="text-[11px] text-[#735447] truncate">' + esc(m.city || "") + '</div><div>' + rtChip(rs[p.merchant_id]) + "</div></div></button>"; }).join("");
       box.querySelectorAll("[data-home-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.homeStore }); window.scrollTo(0, 0); }; });
     }
     async function drawHomeBrands() {
@@ -1475,7 +1476,7 @@ function purgeDemoProv() {
       const rk = m => { const s = rs[m.id]; return s && Number(s.count) ? Number(s.avg) : 0; }, rc = m => { const s = rs[m.id]; return s ? Number(s.count) || 0 : 0; };
       list.sort((a, b) => ((isFeat(b) ? 1 : 0) - (isFeat(a) ? 1 : 0)) || (rk(b) - rk(a)) || (rc(b) - rc(a)));
       box.innerHTML = list.slice(0, 12).map(m => '<button type="button" data-home-brand="' + esc(m.id) + '" class="flex flex-col items-center gap-2 w-24 shrink-0 hover:-translate-y-0.5 transition"><img src="' + esc(m.avatar_url) + '" alt="" loading="lazy" class="w-20 h-20 rounded-full object-cover border-2 border-[#D9B87C] bg-white" /><span class="text-xs font-extrabold text-[#4A332A] text-center leading-tight">' + esc(m.business_name || m.display_name) + "</span></button>").join("");
-      box.querySelectorAll("[data-home-brand]").forEach(b => b.insertAdjacentHTML("beforeend", rtLine(rs[b.dataset.homeBrand])));
+      box.querySelectorAll("[data-home-brand]").forEach(b => b.insertAdjacentHTML("beforeend", rtChip(rs[b.dataset.homeBrand])));
       box.querySelectorAll("[data-home-brand]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.homeBrand }); window.scrollTo(0, 0); }; });
     }
     async function loadShop() {
