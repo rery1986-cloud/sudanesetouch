@@ -2268,7 +2268,8 @@ async function showMerchantNotifModal() {
 async function showMerchantNotifModal0() {
   const u = currentUser();
   if (!u || !supabaseClient || !u.auth_user_id) return;
-  openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-3">🔔 إشعارات التاجرة</h2><div id="merchantNotifList" class="space-y-2 text-sm">جاري التحميل...</div>');
+  openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-3">🔔 إشعارات التاجرة</h2><div id="pushEnableBox"></div><div id="merchantNotifList" class="space-y-2 text-sm">جاري التحميل...</div>');
+  void pushRenderState(document.getElementById("pushEnableBox"));
   const r = await supabaseClient.from("merchant_notifications").select("id, kind, title, body, created_at, read_at, ref_conversation_id, ref_product_id").eq("merchant_user_id", u.auth_user_id).order("created_at", { ascending: false }).limit(50);
   const box = document.getElementById("merchantNotifList"); if (!box) return;
   if (r.error) { box.textContent = "تعذر تحميل الإشعارات: " + r.error.message; return; }
@@ -3402,6 +3403,62 @@ async function showDisputeDetail(id, box) {
       window.addEventListener("pagehide", () => usageFlush());
       setInterval(() => { usageFlush(); usagePing(); }, 120000);
       usagePing();
+    }
+    // G52: Web Push. Service worker registration + phone-notification opt-in on user gesture.
+    const pushVapidPublicKey = "BCxDC-p4jg5C9FBAWT4wcDCp_pgW7XUJckHmCjpKvKjihgLumC1hGvci7OSoioncdmPf4_DIiiugq8LFIyiYODo";
+    if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); }
+    function pushUrlB64ToU8(base64String) {
+      const padding = "=".repeat((4 - base64String.length % 4) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = atob(base64);
+      return Uint8Array.from(rawData, c => c.charCodeAt(0));
+    }
+    function pushSupport() {
+      if (!("serviceWorker" in navigator)) return "unsupported";
+      if (!("Notification" in window) || !("PushManager" in window)) {
+        // iPhone/iPad in a plain browser tab: these APIs appear only after Add to Home Screen.
+        if ("standalone" in navigator && navigator.standalone === false) return "install-first";
+        return "unsupported";
+      }
+      return "ready";
+    }
+    function pushButtonHtml(state) {
+      if (state === "enabled") return '<p class="text-[11px] text-green-700 font-bold mb-2">🔔 إشعارات الهاتف مفعّلة على هذا الجهاز</p>';
+      return '<button type="button" id="pushEnableBtn" class="w-full mb-2 px-3 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">🔔 فعّلي إشعارات الهاتف</button>';
+    }
+    async function pushRenderState(box) {
+      if (!box) return;
+      try {
+        const u = currentUser();
+        if (!u || !u.auth_user_id) { box.innerHTML = ""; return; }
+        const sup = pushSupport();
+        if (sup === "unsupported") { box.innerHTML = ""; return; }
+        if (sup === "install-first") {
+          box.innerHTML = '<div class="p-2 mb-2 rounded-xl bg-[#FFF8E7] border border-[#C89D54]/40 text-[11px] text-[#735447]">لاستقبال إشعارات الهاتف على آيفون: افتحي لمسة في سفاري، اضغطي زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»، وبعدها افتحي التطبيق من الشاشة الرئيسية وفعّلي الإشعارات.</div>';
+          return;
+        }
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        box.innerHTML = pushButtonHtml(sub ? "enabled" : "off");
+        const b = box.querySelector("#pushEnableBtn");
+        if (b) b.onclick = () => void pushEnable(b, box);
+      } catch (e) { box.innerHTML = ""; }
+    }
+    async function pushEnable(btn, box) {
+      const msg = t => { const d = document.createElement("div"); d.className = "p-2 mb-2 rounded-xl bg-[#FFF8E7] border border-[#C89D54]/40 text-[11px] text-[#735447]"; d.textContent = t; btn.replaceWith(d); };
+      try {
+        const u = currentUser();
+        if (!u || !u.auth_user_id) return;
+        btn.disabled = true; btn.textContent = "جاري التفعيل...";
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") { msg("لم يُسمح بالإشعارات. يمكنك تفعيلها لاحقا من إعدادات الجهاز."); return; }
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushUrlB64ToU8(pushVapidPublicKey) });
+        const j = sub.toJSON();
+        const r = await supabaseClient.from("push_subscriptions").upsert({ user_id: u.auth_user_id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: (navigator.userAgent || "").slice(0, 200), last_seen_at: new Date().toISOString() }, { onConflict: "endpoint" });
+        if (r.error) { msg("تعذر حفظ الاشتراك: " + r.error.message); return; }
+        void pushRenderState(box);
+      } catch (e) { msg("تعذر تفعيل الإشعارات على هذا الجهاز."); }
     }
     function navigate(route, extra = {}) {
       appState.route = route;
