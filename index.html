@@ -2700,7 +2700,7 @@ async function showDisputeDetail(id, box) {
               let local = db.bookings.find(x => x.supabase_id === row.id);
               if (!local) { local = { id: db.bookings.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1 }; db.bookings.push(local); }
               const when = new Date(row.scheduled_at);
-              Object.assign(local, { supabase_id: row.id, client_id: clientLocalId, provider_id: provider.id, service_id: svc.id, booking_date: when.toLocaleDateString("en-CA"), booking_time: when.toTimeString().slice(0, 5), location_type: row.location_type || "home", address: row.address || "", notes: row.customer_notes || "", total_price_sar: Number(row.total_amount || 0), currency: row.currency || "SAR", commission_sar: 0, status: row.status, is_demo: false });
+              Object.assign(local, { supabase_id: row.id, booking_number: row.booking_number, client_id: clientLocalId, provider_id: provider.id, service_id: svc.id, booking_date: when.toLocaleDateString("en-CA"), booking_time: when.toTimeString().slice(0, 5), location_type: row.location_type || "home", address: row.address || "", notes: row.customer_notes || "", total_price_sar: Number(row.total_amount || 0), currency: row.currency || "SAR", commission_sar: 0, status: row.status, is_demo: false });
             });
           }
           try { await syncServerAds(); } catch (e) { console.warn("ads sync failed", e); }
@@ -5795,7 +5795,7 @@ async function showDisputeDetail(id, box) {
           id: bid, client_id: user.id, provider_id: prov.id, service_id: svc.id,
           booking_date: fd.get("booking_date"), booking_time: fd.get("booking_time"),
           location_type: fd.get("location_type"), address: fd.get("address"),
-          notes: fd.get("notes"), supabase_id: serverRes ? serverRes.id : undefined, total_price_sar: serverRes ? Number(serverRes.total_amount) : svc.price_sar,
+          notes: fd.get("notes"), supabase_id: serverRes ? serverRes.id : undefined, booking_number: serverRes ? serverRes.booking_number : undefined, total_price_sar: serverRes ? Number(serverRes.total_amount) : svc.price_sar,
           commission_sar: Number((svc.price_sar * db.monetization.commission_rate / 100).toFixed(2)),
           status: "pending", is_demo: false
         });
@@ -6776,7 +6776,7 @@ async function showDisputeDetail(id, box) {
         const r = await supabaseClient.rpc("get_provider_contact", { p_provider_id: pr.supabase_id });
         const ph = r && r.data ? String(r.data).trim() : "";
         if (!ph) { el.textContent = "🔒 الرقم غير متاح الآن، راسليها داخل المنصة"; return; }
-        el.innerHTML = '📞 رقم الخبيرة: <span dir="ltr">' + esc(ph) + '</span> · <a class="underline" target="_blank" rel="noopener" href="https://wa.me/' + esc(waNumber(ph, pr.city)) + '">واتساب</a>';
+        el.innerHTML = '📞 رقم الخبيرة: <span dir="ltr">' + esc(ph) + '</span> · <a class="underline" target="_blank" rel="noopener" href="https://wa.me/' + esc(waNumber(ph, pr.city)) + '?text=' + esc(encodeURIComponent(window.g66CardWa ? window.g66CardWa(bk, pr) : '')) + '">واتساب</a>';
       });
 
       // Provider Dashboard actions
@@ -7708,6 +7708,15 @@ async function showDisputeDetail(id, box) {
     } catch (e) {} finally { busy = false; }
   }
   window.__bkClientCheck = check;
+  window.g66WaText = g66WaText;
+  window.g66CardWa = function (b, pr) {
+    var svc = null;
+    try { svc = db.services.find(function (x) { return x.id === b.service_id; }); } catch (e) {}
+    try {
+      return g66WaText({ id: b.supabase_id, provider_id: pr.supabase_id, provider_name: pr.display_name, booking_number: b.booking_number,
+        service: svc ? svc.title : "", scheduled_at: b.booking_date + "T" + b.booking_time, location_type: b.location_type, address: b.address });
+    } catch (e) { return ""; }
+  };
   setTimeout(check, 5000);
   setInterval(check, 60000);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(check, 1500); });
