@@ -112,7 +112,11 @@
       direction: rtl;
     }
 
-  </style>
+      /* modalRoot-g58: نافذة الدخول تظهر دائماً فوق الصفحة في مكانها حتى لو تأخر Tailwind */
+    #modalRoot{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;display:none;align-items:flex-start;justify-content:center;padding:1rem;overflow-y:auto;-webkit-overflow-scrolling:touch;background:rgba(0,0,0,.5)}
+    #modalRoot.flex{display:flex}
+    #modalContent{margin:auto}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Top Privacy & Women-Only Bar -->
@@ -3188,6 +3192,8 @@ async function showDisputeDetail(id, box) {
       `;
       root.classList.remove("hidden");
       root.classList.add("flex");
+      root.scrollTop = 0;
+      document.body.style.overflow = "hidden";
       document.getElementById("closeModalBtn").onclick = closeModal;
     }
 
@@ -3298,6 +3304,7 @@ async function showDisputeDetail(id, box) {
       const root = document.getElementById("modalRoot");
       root.classList.add("hidden");
       root.classList.remove("flex");
+      document.body.style.overflow = "";
     }
 
     function recalcProviderRating(providerId) {
