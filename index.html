@@ -3032,6 +3032,51 @@ async function showDisputeDetail(id, box) {
       }
       return { data: appUser };
     }
+    // G54: public password recovery — a reset link for any non-admin account lands here.
+    function showPublicPasswordRecoveryPage() {
+      openModal(`
+        <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">تعيين كلمة مرور جديدة</h2>
+        <p class="text-xs text-[#735447] mb-4">اكتبي كلمة المرور الجديدة لحسابك (6 أحرف فأكثر).</p>
+        <form id="publicRecoveryForm" class="space-y-3">
+          <input name="password" type="password" autocomplete="new-password" minlength="6" required placeholder="كلمة المرور الجديدة" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
+          <input name="confirm_password" type="password" autocomplete="new-password" minlength="6" required placeholder="تأكيد كلمة المرور الجديدة" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
+          <button type="submit" class="btn-primary w-full py-2.5 rounded-xl font-bold text-sm">حفظ كلمة المرور</button>
+        </form>
+      `);
+      document.getElementById("publicRecoveryForm").onsubmit = async e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const pwd = String(fd.get("password") || "");
+        if (pwd !== String(fd.get("confirm_password") || "")) return showToast("كلمة المرور وتأكيدها غير متطابقين", "error");
+        if (!supabaseClient) return showToast("الخدمة غير متاحة حالياً", "error");
+        const submitButton = e.target.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        try {
+          const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+          if (userError || !user) {
+            console.error("Recovery session check failed:", userError ? userError.message : "no user");
+            return showToast("انتهت صلاحية رابط الاستعادة. اطلبي رابطاً جديداً.", "error");
+          }
+          const { error } = await supabaseClient.auth.updateUser({ password: pwd });
+          if (error) {
+            console.error("Public password update failed:", error.message);
+            return showToast(`تعذر تحديث كلمة المرور: ${error.message}`, "error");
+          }
+          const appUser = await activateSupabaseUser(user);
+          adminPasswordRecoveryPending = false;
+          if (!appUser) return showToast("تم تحديث كلمة المرور. سجّلي الدخول بكلمة المرور الجديدة.", "warn");
+          closeModal();
+          navigate("dashboard");
+          showToast("تم تحديث كلمة المرور بنجاح");
+        } catch (error) {
+          console.error("Public password recovery failed:", error);
+          showToast(error.message || "تعذر تحديث كلمة المرور. حاولي مجدداً.", "error");
+        } finally {
+          submitButton.disabled = false;
+        }
+      };
+    }
+
     async function initializeAdminAuth() {
       if (!supabaseClient) return;
       supabaseClient.auth.onAuthStateChange((event, nextSession) => {
@@ -3040,8 +3085,7 @@ async function showDisputeDetail(id, box) {
           setTimeout(showAdminPasswordRecoveryPage, 0);
         } else if (event === "PASSWORD_RECOVERY") {
           adminPasswordRecoveryPending = true;
-          setTimeout(() => supabaseClient.auth.signOut(), 0);
-          showToast("رابط الاستعادة غير صالح لهذا الحساب.", "error");
+          setTimeout(() => showPublicPasswordRecoveryPage(), 0);
         } else if (event === "SIGNED_IN" && nextSession?.user) {
           setTimeout(async () => {
             if (nextSession.user.email?.toLowerCase() === ADMIN_EMAIL && await activateVerifiedAdmin(nextSession.user)) return;
@@ -5460,6 +5504,7 @@ async function showDisputeDetail(id, box) {
           <input name="password" type="password" autocomplete="current-password" required placeholder="كلمة المرور" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <button type="submit" class="btn-primary w-full py-2.5 rounded-xl font-bold text-sm">دخول</button>
           <button type="button" id="adminForgotPasswordBtn" class="hidden w-full text-xs font-bold text-[#A96B65] hover:underline">نسيت كلمة المرور؟ إرسال رابط إعادة التعيين</button>
+          <button type="button" id="publicForgotPasswordBtn" class="hidden w-full text-xs font-bold text-[#A96B65] hover:underline">نسيت كلمة المرور؟</button>
           <button type="button" id="adminResendConfirmationBtn" class="hidden w-full text-xs font-bold text-[#735447] hover:underline">إعادة إرسال رسالة تأكيد البريد الإلكتروني</button>
           <a id="adminCredentialsLink" href="admin-credentials.html" target="_blank" rel="noopener noreferrer" class="hidden block w-full rounded-xl border border-[#C89D54]/60 bg-[#EFE0C3]/60 px-3 py-2.5 text-center text-xs font-extrabold text-[#4A332A] hover:bg-[#EFE0C3]">تهيئة حساب الإدارة بالبريد</a>
         </form>
@@ -5477,6 +5522,7 @@ async function showDisputeDetail(id, box) {
         regBtn.classList.toggle("hidden", selectedRole === "admin" || selectedRole === "moderator");
         regBtn.textContent = `ليس لديكِ حساب؟ أنشئي حساب ${cur.label}`;
         document.getElementById("adminForgotPasswordBtn").classList.toggle("hidden", selectedRole !== "admin");
+        document.getElementById("publicForgotPasswordBtn").classList.toggle("hidden", selectedRole === "admin" || selectedRole === "moderator");
         document.getElementById("adminResendConfirmationBtn").classList.toggle("hidden", selectedRole !== "admin");
         document.getElementById("adminCredentialsLink").classList.add("hidden");
         document.querySelectorAll(".login-role-tab").forEach(btn => {
@@ -5486,6 +5532,27 @@ async function showDisputeDetail(id, box) {
       paintLoginRoles();
 
       document.getElementById("loginToRegisterBtn").onclick = () => { closeModal(); showRegisterModal(selectedRole); };
+      document.getElementById("publicForgotPasswordBtn").onclick = async () => {
+        if (!supabaseClient) return showToast("خدمة إعادة تعيين كلمة المرور غير متاحة حالياً", "error");
+        const emailInput = document.querySelector('#loginForm input[name="email"]');
+        const email = String(emailInput ? emailInput.value : "").trim().toLowerCase();
+        if (!email || !email.includes("@")) return showToast("اكتبي بريدك الإلكتروني في الخانة أولاً ثم اضغطي نسيت كلمة المرور", "warn");
+        const button = document.getElementById("publicForgotPasswordBtn");
+        button.disabled = true;
+        try {
+          const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: getAuthRedirectURL() });
+          if (error) {
+            console.error("Password reset request failed:", error.message);
+            return showToast(`تعذر إرسال رابط الاستعادة: ${error.message}`, "error");
+          }
+          showToast("إذا كان البريد مسجلاً لدينا فستصلك رسالة إعادة التعيين. تحققي من البريد وغير المرغوب فيه.");
+        } catch (error) {
+          console.error("Password reset request failed:", error);
+          showToast(error.message || "تعذر الاتصال بخدمة إرسال رابط الاستعادة.", "error");
+        } finally {
+          button.disabled = false;
+        }
+      };
       document.getElementById("adminForgotPasswordBtn").onclick = async () => {
         if (!supabaseClient) return showToast("خدمة إعادة تعيين كلمة المرور غير متاحة حالياً", "error");
         const button = document.getElementById("adminForgotPasswordBtn");
