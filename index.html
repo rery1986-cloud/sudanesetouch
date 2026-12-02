@@ -7609,5 +7609,66 @@ async function showDisputeDetail(id, box) {
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(check, 1500); });
 })();
 </script>
+<script>
+/* g63-client-booking: للعميلة، شريط تنبيه أعلى الصفحة عند تأكيد/رفض الخبيرة لحجزها مع نافذة فيها وسائل التواصل */
+(function () {
+  var SEEN_KEY = "lamsa_bk_client_seen";
+  var busy = false, shown = {};
+  function seen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch (e) { return []; } }
+  function mark(k) { var a = seen(); if (a.indexOf(k) < 0) { a.push(k); try { localStorage.setItem(SEEN_KEY, JSON.stringify(a.slice(-200))); } catch (e) {} } }
+  function modalOpen() { var m = document.getElementById("modalRoot"); return !!(m && !m.classList.contains("hidden")); }
+  function fmt(v) { try { return new Date(v).toLocaleString("ar", { dateStyle: "full", timeStyle: "short" }); } catch (e) { return String(v || ""); } }
+  function removeBanner() { var b = document.getElementById("g63Banner"); if (b) b.remove(); }
+  function digits(p) { var raw = String(p || "").trim(), d = raw.replace(/[^0-9]/g, ""); if (!d) return ""; if (raw.charAt(0) === "+") return d; if (d.indexOf("00") === 0) return d.slice(2); if (/^05\d{8}$/.test(d)) return "966" + d.slice(1); return d; }
+  function popup(bk) {
+    var key = bk.id + ":" + bk.status, ok = bk.status === "confirmed", ph = ok ? String(bk.provider_phone || "").trim() : "", wd = digits(ph);
+    openModal(
+      '<div class="space-y-3">' +
+      '<div class="text-center text-3xl">' + (ok ? "✅" : "⚠️") + '</div>' +
+      '<h2 class="text-lg font-extrabold text-[#4A332A] text-center">' + (ok ? "تم تأكيد حجزك" : "تعذّر تأكيد حجزك") + (bk.booking_number ? " #" + esc(String(bk.booking_number)) : "") + '</h2>' +
+      '<div class="p-3 rounded-2xl bg-white border text-sm space-y-1">' +
+      '<div>💄 الخدمة: <strong>' + esc(bk.service || "") + '</strong></div>' +
+      '<div>👩 الخبيرة: <strong>' + esc(bk.provider_name || "") + '</strong></div>' +
+      '<div>📅 الموعد: <strong>' + esc(fmt(bk.scheduled_at)) + '</strong></div>' +
+      (ok ? "" : '<div class="text-rose-700">اعتذرت الخبيرة عن هذا الحجز، يمكنك اختيار موعد أو خبيرة أخرى.</div>') +
+      '</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      '<button type="button" id="g63Msg" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">💬 مراسلة الخبيرة</button>' +
+      (ph ? '<a id="g63Tel" href="tel:' + esc(ph.replace(/[^0-9+]/g, "")) + '" class="py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold text-center">📞 ' + esc(ph) + '</a>' : "") +
+      (wd ? '<a id="g63Wa" href="https://wa.me/' + esc(wd) + '" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-green-100 text-green-900 text-sm font-bold text-center">واتساب</a>' : "") +
+      '</div>' + (ok && !ph ? '<p class="text-[11px] text-[#735447] text-center">لم تضف الخبيرة رقم تواصل، يمكنك مراسلتها هنا.</p>' : "") + '</div>'
+    );
+    mark(key);
+    var m = document.getElementById("g63Msg");
+    if (m) m.onclick = function () { closeModal(); if (typeof openChatWithProvider === "function") void openChatWithProvider(bk.provider_id); };
+  }
+  function banner(bk) {
+    var key = bk.id + ":" + bk.status; if (document.getElementById("g63Banner") || shown[key]) return; shown[key] = 1;
+    var ok = bk.status === "confirmed", d = document.createElement("div"); d.id = "g63Banner";
+    d.setAttribute("style", "position:fixed;top:0;left:0;right:0;z-index:70;padding:10px 14px;text-align:center;font-weight:700;font-size:13px;cursor:pointer;color:#fff;background:" + (ok ? "#059669" : "#be123c"));
+    d.textContent = (ok ? "✅ أكدت " : "⚠️ اعتذرت ") + (bk.provider_name || "الخبيرة") + (ok ? " حجزك: " : " عن حجزك: ") + fmt(bk.scheduled_at) + " (اضغطي للتفاصيل)";
+    d.onclick = function () { removeBanner(); mark(key); popup(bk); };
+    document.body.appendChild(d);
+  }
+  async function check() {
+    if (busy) return;
+    var u; try { u = currentUser(); } catch (e) { return; }
+    if (!u || u.role !== "client" || !u.auth_user_id || !supabaseClient) return;
+    busy = true;
+    try {
+      var r = await supabaseClient.rpc("client_booking_updates");
+      if (r.error || !Array.isArray(r.data)) return;
+      var s = seen(), bk = r.data.find(function (x) { return s.indexOf(x.id + ":" + x.status) < 0; });
+      if (!bk) return;
+      banner(bk);
+      if (!modalOpen()) popup(bk);
+    } catch (e) {} finally { busy = false; }
+  }
+  window.__bkClientCheck = check;
+  setTimeout(check, 5000);
+  setInterval(check, 60000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(check, 1500); });
+})();
+</script>
 </body>
 </html>
