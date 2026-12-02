@@ -1,0 +1,1 @@
+{ "buildCommand": "sh build-public.sh", "outputDirectory": "_site" }
