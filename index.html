@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#4A332A" />
@@ -3643,7 +3644,7 @@ async function showDisputeDetail(id, box) {
 
                 </div>
                 <div>
-                  <h3 class="text-xl font-bold text-[#E6C98A]">${pr.title}</h3>
+                  <h3 class="text-xl font-bold text-[#E6C98A]">${esc(pr.title)}</h3>
                   <p class="text-sm text-[#F3EAE0] mt-1">${pr.subtitle}</p>
                 </div>
                 <div class="flex items-center justify-between text-xs text-[#E8DACA]">
@@ -3699,14 +3700,14 @@ async function showDisputeDetail(id, box) {
                 <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
                   ${w.media_type === "video"
                     ? `<video src="${w.media_url}" controls class="w-full h-48 object-cover bg-black"></video>`
-                    : `<img src="${w.media_url}" alt="${w.title}" class="w-full h-48 object-cover" />`}
+                    : `<img src="${w.media_url}" alt="${esc(w.title)}" class="w-full h-48 object-cover" />`}
                   <div class="p-4 flex-1 flex flex-col justify-between gap-2">
                     <div>
-                      <h3 class="font-bold text-sm text-[#4A332A]">${w.title}</h3>
+                      <h3 class="font-bold text-sm text-[#4A332A]">${esc(w.title)}</h3>
                       <p class="text-xs text-[#735447] mt-1">${w.caption}</p>
                     </div>
                     <button data-provider="${w.provider_id}" class="view-provider-btn text-xs font-bold text-[#B3746E] text-right hover:underline">
-                      بواسطة: ${prov ? prov.display_name : "خبيرة لمسة"} ←
+                      بواسطة: ${esc(prov ? prov.display_name : "خبيرة لمسة")} ←
                     </button>
                   </div>
                 </div>
@@ -3734,18 +3735,18 @@ async function showDisputeDetail(id, box) {
         <div class="glass-card rounded-3xl overflow-hidden flex flex-col justify-between hover:shadow-xl transition">
           <div>
             <div class="relative h-44">
-              <img src="${providerPhoto(p)}" alt="${p.display_name}" class="${providerPhotoCls(p, 'w-full h-full object-cover')}" />
+              <img src="${providerPhoto(p)}" alt="${esc(p.display_name)}" class="${providerPhotoCls(p, 'w-full h-full object-cover')}" />
               ${p.is_promoted ? `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-full badge-gold text-[11px] font-bold shadow">✨ إعلان مميز</span>` : ""}
               <button data-fav="${p.id}" class="fav-btn absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 flex items-center justify-center shadow text-sm">${isFav ? "❤️" : "🤍"}</button>
             </div>
             <div class="p-4 space-y-2">
               <div class="flex items-start justify-between gap-2">
-                <h3 class="font-extrabold text-base text-[#4A332A] leading-snug">${p.display_name} ${p.is_demo ? '<span class="mr-1 px-2 py-0.5 rounded-full bg-[#EFE0C3] text-[#4A332A] text-[10px] font-bold">نموذج</span>' : ""}</h3>
+                <h3 class="font-extrabold text-base text-[#4A332A] leading-snug">${esc(p.display_name)} ${p.is_demo ? '<span class="mr-1 px-2 py-0.5 rounded-full bg-[#EFE0C3] text-[#4A332A] text-[10px] font-bold">نموذج</span>' : ""}</h3>
                 <span class="shrink-0 text-xs font-bold bg-[#EFE0C3] px-2 py-0.5 rounded-lg">★ ${p.avg_rating || "جديد"}</span>
               </div>
-              <p class="text-xs text-[#735447]">${getCountryObj(p.country || getCountryByCity(p.city)).flag} ${p.city} · ${p.reviews_count || 0} تقييمًا · ${p.completed_bookings_count || 0} حجزاً</p>
+              <p class="text-xs text-[#735447]">${getCountryObj(p.country || getCountryByCity(p.city)).flag} ${esc(p.city)} · ${p.reviews_count || 0} تقييمًا · ${p.completed_bookings_count || 0} حجزاً</p>
               <div class="flex flex-wrap gap-1">
-                ${p.specialties.slice(0, 2).map(sp => `<span class="px-2 py-0.5 rounded-md bg-[#F3EAE0] text-[11px] text-[#4A332A]">${sp}</span>`).join("")}
+                ${p.specialties.slice(0, 2).map(sp => `<span class="px-2 py-0.5 rounded-md bg-[#F3EAE0] text-[11px] text-[#4A332A]">${esc(sp)}</span>`).join("")}
               </div>
             </div>
           </div>
@@ -3850,7 +3851,7 @@ async function showDisputeDetail(id, box) {
           <div class="glass-card p-5 rounded-3xl space-y-4">
             <h1 class="text-2xl font-extrabold text-[#4A332A]">البحث وتصفية مقدمات الخدمات</h1>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
-              <input id="fltQ" type="text" value="${f.q}" placeholder="اسم الخبيرة أو الخدمة..." class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm" />
+              <input id="fltQ" type="text" value="${esc(f.q)}" placeholder="اسم الخبيرة أو الخدمة..." class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm" />
               <select id="fltCountry" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm font-semibold">
                 ${renderCountryOptions(f.country, true)}
               </select>
@@ -4164,17 +4165,17 @@ async function showDisputeDetail(id, box) {
             <img src="${providerPhoto(p)}" class="${providerPhotoCls(p, 'md:col-span-4 w-full h-64 object-cover rounded-2xl shadow')}" />
             <div class="md:col-span-8 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h1 class="text-2xl sm:text-3xl font-extrabold text-[#4A332A]">${p.display_name} ${p.is_demo ? '<span class="mr-1 px-2 py-0.5 rounded-full bg-[#EFE0C3] text-[#4A332A] text-[10px] font-bold">نموذج</span>' : ""}</h1>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-[#4A332A]">${esc(p.display_name)} ${p.is_demo ? '<span class="mr-1 px-2 py-0.5 rounded-full bg-[#EFE0C3] text-[#4A332A] text-[10px] font-bold">نموذج</span>' : ""}</h1>
                 <div class="flex items-center gap-2">
                   <span class="px-3 py-1 rounded-full badge-gold text-xs font-bold">${p.avg_rating || "جديد"} ★★★★★</span>
                   <button data-report-type="provider" data-report-id="${p.id}" class="report-btn px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100">🚩 إبلاغ</button>
                 </div>
               </div>
-              <p class="text-sm font-semibold text-[#735447]">📍 ${p.city} · ${p.reviews_count || 0} تقييمًا · ${p.completed_bookings_count || 0} حجزاً • 🕒 ${p.working_hours || "حسب الاتفاق"}</p>
+              <p class="text-sm font-semibold text-[#735447]">📍 ${esc(p.city)} · ${p.reviews_count || 0} تقييمًا · ${p.completed_bookings_count || 0} حجزاً • 🕒 ${esc(p.working_hours || "حسب الاتفاق")}</p>
               ${svcs.length ? `<p class="text-sm font-extrabold text-[#6D1A36]">تبدأ الخدمات من ${Math.min(...svcs.map(x => Number(x.price_sar) || 0))} ${currencyForProvider(p)}</p>` : ""}
-              <p class="text-sm leading-relaxed text-[#4A332A]">${p.bio}</p>
+              <p class="text-sm leading-relaxed text-[#4A332A]">${esc(p.bio)}</p>
               <div class="flex flex-wrap gap-2">
-                ${p.specialties.map(sp => `<span class="px-3 py-1 rounded-xl bg-[#F3EAE0] text-xs font-bold text-[#4A332A]">${sp}</span>`).join("")}
+                ${p.specialties.map(sp => `<span class="px-3 py-1 rounded-xl bg-[#F3EAE0] text-xs font-bold text-[#4A332A]">${esc(sp)}</span>`).join("")}
               </div>
               <div class="pt-2 flex flex-wrap gap-3">
                 <button type="button" id="provBookScroll" class="btn-rose px-4 py-2 rounded-xl text-sm font-bold">🗓️ احجزي الآن</button>
@@ -4216,7 +4217,7 @@ async function showDisputeDetail(id, box) {
                     ? `<video src="${w.media_url}" controls class="w-full h-52 object-cover bg-black"></video>`
                     : `<img src="${w.media_url}" class="w-full h-52 object-cover" />`}
                   <div class="p-3">
-                    <div class="font-bold text-sm">${w.title}</div>
+                    <div class="font-bold text-sm">${esc(w.title)}</div>
                     <div class="text-xs text-[#735447]">${w.caption}</div>
                   </div>
                 </div>
@@ -4244,10 +4245,10 @@ async function showDisputeDetail(id, box) {
                 return `
                   <div class="glass-card p-4 rounded-2xl space-y-2">
                     <div class="flex items-center justify-between">
-                      <span class="font-bold text-sm">${cl ? cl.full_name : (r.reviewer_name || "عميلة لمسة")}</span>
+                      <span class="font-bold text-sm">${esc(cl ? cl.full_name : (r.reviewer_name || "عميلة لمسة"))}</span>
                       <span class="text-amber-500 text-sm font-bold">${r.rating} ${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span>
                     </div>
-                    <p class="text-sm text-[#4A332A] font-medium">«${r.comment}»</p>
+                    <p class="text-sm text-[#4A332A] font-medium">«${esc(r.comment)}»</p>
                     <div class="flex items-center justify-between text-[11px] text-[#735447]">
                       <span>${r.created_at}</span>
                       <button data-report-type="review" data-report-id="${r.id}" class="report-btn text-rose-700 hover:underline">إبلاغ عن التقييم</button>
@@ -4512,8 +4513,8 @@ async function showDisputeDetail(id, box) {
           ${renderOperationsPanel(user)}
           <div class="glass-card p-6 rounded-3xl flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 class="text-2xl font-extrabold text-[#4A332A]">مرحباً ${user.full_name} 🌷</h1>
-              <p class="text-sm text-[#735447]">حساب عميلة • ${user.city} • ${myBookings.length} حجوزات</p>
+              <h1 class="text-2xl font-extrabold text-[#4A332A]">مرحباً ${esc(user.full_name)} 🌷</h1>
+              <p class="text-sm text-[#735447]">حساب عميلة • ${esc(user.city)} • ${myBookings.length} حجوزات</p>
             </div>
             <button data-nav="explore" class="nav-btn btn-rose px-4 py-2 rounded-xl text-sm font-bold">+ حجز خدمة جديدة</button>
           </div>
@@ -4533,11 +4534,11 @@ async function showDisputeDetail(id, box) {
                   <div class="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] flex flex-wrap items-center justify-between gap-4">
                     <div class="space-y-1">
                       <div class="flex items-center gap-2">
-                        <span class="font-bold text-[#4A332A]">${svc ? svc.title : "خدمة"}</span>
+                        <span class="font-bold text-[#4A332A]">${esc(svc ? svc.title : "خدمة")}</span>
                         <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${st.cls}">${st.label}</span>
                       </div>
-                      <p class="text-xs text-[#735447]">الخبيرة: ${prov ? prov.display_name : ""} • 📅 ${b.booking_date} الساعة ${b.booking_time}</p>
-                      <p class="text-xs text-[#735447]">المكان: ${b.location_type === "home" ? "منزل العميلة" : "مكان الخبيرة"} (${b.address}) • السعر: <strong>${b.total_price_sar} ${curOfProv(b.provider_id)}</strong></p>
+                      <p class="text-xs text-[#735447]">الخبيرة: ${esc(prov ? prov.display_name : "")} • 📅 ${b.booking_date} الساعة ${b.booking_time}</p>
+                      <p class="text-xs text-[#735447]">المكان: ${b.location_type === "home" ? "منزل العميلة" : "مكان الخبيرة"} (${esc(b.address)}) • السعر: <strong>${b.total_price_sar} ${curOfProv(b.provider_id)}</strong></p>
                       ${(b.status === "confirmed" || b.status === "completed") ? `<p class="text-xs font-bold text-emerald-800" data-bk-phone="${b.id}">📞 جاري جلب رقم الخبيرة...</p>` : (b.status === "pending" ? `<p class="text-[11px] text-[#735447]">🔒 يظهر رقم الخبيرة بعد قبولها للحجز</p>` : "")}
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -4569,7 +4570,7 @@ async function showDisputeDetail(id, box) {
                   return `
                     <div class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div>
-                        <div class="font-bold text-[#4A332A]">${prov ? prov.display_name : ""} — ${svc ? svc.title : "خدمة"}</div>
+                        <div class="font-bold text-[#4A332A]">${esc(prov ? prov.display_name : "")} — ${esc(svc ? svc.title : "خدمة")}</div>
                         <div class="text-[#735447]">📅 ${w.preferred_date} • ${w.time_window}</div>
                       </div>
                       <span class="px-2.5 py-1 rounded-full font-bold ${w.status === "notified" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">
@@ -4590,7 +4591,7 @@ async function showDisputeDetail(id, box) {
                   return `
                     <div class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] text-xs space-y-1">
                       <div class="flex items-center justify-between">
-                        <span class="font-bold text-[#4A332A]">#${d.booking_id} • ${prov ? prov.display_name : ""} (${d.category})</span>
+                        <span class="font-bold text-[#4A332A]">#${d.booking_id} • ${esc(prov ? prov.display_name : "")} (${d.category})</span>
                         <span class="px-2 py-0.5 rounded-full font-bold ${d.status === "resolved" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">${d.status === "resolved" ? "تمت التسوية" : "قيد المراجعة"}</span>
                       </div>
                       <p class="text-[#735447]">${d.details}</p>
@@ -4608,7 +4609,7 @@ async function showDisputeDetail(id, box) {
               <h2 class="text-lg font-bold">المفضلة (${myFavs.length})</h2>
               ${myFavs.map(p => `
                 <div class="flex items-center justify-between p-3 rounded-xl bg-[#FBF7F2]">
-                  <span class="font-bold text-sm">${p.display_name} (${p.city})</span>
+                  <span class="font-bold text-sm">${esc(p.display_name)} (${esc(p.city)})</span>
                   <button data-provider="${p.id}" class="view-provider-btn text-xs font-bold text-[#B3746E]">عرض</button>
                 </div>
               `).join("") || `<p class="text-xs text-[#735447]">لم تضيفي خبيرات للمفضلة بعد.</p>`}
@@ -4618,7 +4619,7 @@ async function showDisputeDetail(id, box) {
               <div class="space-y-2 max-h-56 overflow-y-auto">
                 ${myMsgs.slice(-6).map(m => {
                   const sender = db.users.find(u => u.id === m.sender_id);
-                  return `<div class="p-2.5 rounded-xl bg-[#FBF7F2] text-xs"><strong>${sender ? sender.full_name : ""}:</strong> ${m.content} <span class="text-[#735447]">(${m.created_at})</span></div>`;
+                  return `<div class="p-2.5 rounded-xl bg-[#FBF7F2] text-xs"><strong>${esc(sender ? sender.full_name : "")}:</strong> ${esc(m.content)} <span class="text-[#735447]">(${m.created_at})</span></div>`;
                 }).join("") || `<p class="text-xs text-[#735447]">لا توجد رسائل بعد.</p>`}
               </div>
             </div>
@@ -4647,10 +4648,10 @@ async function showDisputeDetail(id, box) {
           <div class="glass-card p-6 rounded-3xl flex flex-wrap items-center justify-between gap-4">
             <div class="space-y-1">
               <div class="flex items-center gap-2">
-                <h1 class="text-2xl font-extrabold text-[#4A332A]">${p.display_name}</h1>
+                <h1 class="text-2xl font-extrabold text-[#4A332A]">${esc(p.display_name)}</h1>
                 ${approvalBadge}
               </div>
-              <p class="text-xs text-[#735447]">📍 ${p.city} — ${p.district} • الباقة: ${String(p.subscription_tier || "free").toUpperCase()}</p>
+              <p class="text-xs text-[#735447]">📍 ${esc(p.city)} — ${esc(p.district)} • الباقة: ${String(p.subscription_tier || "free").toUpperCase()}</p>
             </div>
             <div class="grid grid-cols-3 gap-3 text-center">
               <div class="px-4 py-2 rounded-2xl bg-[#F3EAE0]"><div class="text-lg font-extrabold">${p.views_count}</div><div class="text-[11px]">مشاهدة</div></div>
@@ -4730,7 +4731,7 @@ async function showDisputeDetail(id, box) {
                       const svc = db.services.find(s => s.id === w.service_id);
                       return `
                         <div class="p-2.5 rounded-xl bg-[#FBF7F2] border border-[#E8DACA] flex items-center justify-between gap-2 text-xs">
-                          <div><strong>${cl ? cl.full_name : "عميلة"}</strong> • ${svc ? svc.title : ""} (${w.preferred_date})</div>
+                          <div><strong>${esc(cl ? cl.full_name : "عميلة")}</strong> • ${esc(svc ? svc.title : "")} (${w.preferred_date})</div>
                           <button data-notify-wait="${w.id}" class="notify-wait-btn px-2.5 py-1 rounded-lg font-bold ${w.status === "notified" ? "bg-emerald-100 text-emerald-800" : "bg-[#6D1A36] text-white"}">
                             ${w.status === "notified" ? "تم الإخطار ✓" : "إخطار بتوفر موعد"}
                           </button>
@@ -4755,10 +4756,10 @@ async function showDisputeDetail(id, box) {
                   <div class="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div class="flex items-center gap-2">
-                        <span class="font-bold text-sm">${cl ? cl.full_name : "عميلة"} — ${svc ? svc.title : ""}</span>
+                        <span class="font-bold text-sm">${esc(cl ? cl.full_name : "عميلة")} — ${esc(svc ? svc.title : "")}</span>
                         <span class="px-2 py-0.5 rounded-full text-xs font-bold ${st.cls}">${st.label}</span>
                       </div>
-                      <p class="text-xs text-[#735447]">📅 ${b.booking_date} (${b.booking_time}) • ${b.address} • ${b.total_price_sar} ${curOfProv(b.provider_id)}</p>
+                      <p class="text-xs text-[#735447]">📅 ${b.booking_date} (${b.booking_time}) • ${esc(b.address)} • ${b.total_price_sar} ${curOfProv(b.provider_id)}</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                       ${b.status === "pending" ? `
@@ -4780,7 +4781,7 @@ async function showDisputeDetail(id, box) {
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form id="provProfileForm" class="glass-card p-6 rounded-3xl space-y-3">
               <h2 class="text-lg font-bold">تحديث الملف المهني وأوقات العمل</h2>
-              <input name="display_name" value="${p.display_name}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الاسم المهني" required />
+              <input name="display_name" value="${esc(p.display_name)}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الاسم المهني" required />
               <div class="grid grid-cols-3 gap-2">
                 <select id="provProfileCountry" name="country" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm font-semibold">
                   ${renderCountryOptions(p.country || getCountryByCity(p.city), false)}
@@ -4788,10 +4789,10 @@ async function showDisputeDetail(id, box) {
                 <select id="provProfileCity" name="city" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm">
                   ${renderCityOptions(p.country || getCountryByCity(p.city), p.city, false)}
                 </select>
-                <input name="district" value="${p.district}" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الحي" />
+                <input name="district" value="${esc(p.district)}" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الحي" />
               </div>
-              <input name="working_hours" value="${p.working_hours}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="أوقات العمل والمواعيد المتاحة" />
-              <textarea name="bio" rows="2" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="نبذة عن خبرتك">${p.bio}</textarea>
+              <input name="working_hours" value="${esc(p.working_hours)}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="أوقات العمل والمواعيد المتاحة" />
+              <textarea name="bio" rows="2" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="نبذة عن خبرتك">${esc(p.bio)}</textarea>
               <div class="flex items-center gap-3"><img src="${esc(p.avatar_url || "")}" alt="" class="w-14 h-14 rounded-full object-cover border" /><label class="text-[11px] font-bold">صورة الملف الشخصي (اختاري صورة لتغييرها)<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp" class="block text-xs mt-1" /></label></div>
               <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm font-bold">حفظ التعديلات</button>
             </form>
@@ -4831,7 +4832,7 @@ async function showDisputeDetail(id, box) {
                 <div class="rounded-2xl overflow-hidden border bg-white">
                   ${w.media_type === "video" ? `<video src="${w.media_url}" class="w-full h-32 object-cover"></video>` : `<img src="${w.media_url}" class="w-full h-32 object-cover" />`}
                   <div class="p-2 text-xs font-bold flex justify-between items-center">
-                    <span class="truncate">${w.title}</span>
+                    <span class="truncate">${esc(w.title)}</span>
                     <span class="flex items-center gap-2"><button data-chg-work="${w.id}" class="chg-work-btn text-[#6D1A36]">تغيير الصورة</button><button data-del-work="${w.id}" class="del-work-btn text-rose-600">حذف</button></span>
                   </div>
                 </div>
@@ -4844,7 +4845,7 @@ async function showDisputeDetail(id, box) {
             ${renderOfferBox(mySvcs)}
             <div class="glass-card p-6 rounded-3xl space-y-3">
               <h2 class="text-lg font-bold">تقييمات العميلات (${myRevs.length})</h2>
-              ${myRevs.map(r => `<div class="p-3 rounded-xl bg-[#FBF7F2] text-xs"><strong>${"★".repeat(r.rating)}</strong> — ${r.comment}</div>`).join("") || `<p class="text-xs text-[#735447]">لا توجد تقييمات بعد.</p>`}
+              ${myRevs.map(r => `<div class="p-3 rounded-xl bg-[#FBF7F2] text-xs"><strong>${"★".repeat(r.rating)}</strong> — ${esc(r.comment)}</div>`).join("") || `<p class="text-xs text-[#735447]">لا توجد تقييمات بعد.</p>`}
             </div>
             <div class="glass-card p-6 rounded-3xl space-y-4">
               <div class="flex items-center justify-between">
@@ -5746,8 +5747,8 @@ async function showDisputeDetail(id, box) {
       if (prov && prov.is_demo) return showToast("هذا حساب نموذجي للعرض فقط ولا يقبل حجوزات", "warn");
       if (!svc.supabase_id) return showToast("هذه الخدمة لم تُحفظ على المنصة بعد، لا يمكن حجزها الآن. راسلي الخبيرة وستكمل حفظها.", "warn");
       openModal(`
-        <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">حجز خدمة: ${svc.title}</h2>
-        <p class="text-xs text-[#735447] mb-4">مع ${prov.display_name} • السعر: <strong>${svc.price_sar} ${currencyForProvider(prov)}</strong></p>
+        <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">حجز خدمة: ${esc(svc.title)}</h2>
+        <p class="text-xs text-[#735447] mb-4">مع ${esc(prov.display_name)} • السعر: <strong>${svc.price_sar} ${currencyForProvider(prov)}</strong></p>
         <div id="bkSummary" class="hidden space-y-3"></div>
         <form id="bookingForm" class="space-y-3">
           <div class="grid grid-cols-2 gap-2">
@@ -5758,7 +5759,7 @@ async function showDisputeDetail(id, box) {
             <option value="home">في منزلي (خدمة منزلية)</option>
             <option value="provider_place">في مكان مقدمة الخدمة</option>
           </select>
-          <input name="address" required placeholder="المدينة والحي / العنوان" value="${user.city} - " class="w-full px-3 py-2 rounded-xl bg-white border text-sm" />
+          <input name="address" required placeholder="المدينة والحي / العنوان" value="${esc(user.city)} - " class="w-full px-3 py-2 rounded-xl bg-white border text-sm" />
           <input name="discount_code" dir="ltr" placeholder="كود الخصم (إن وُجد)" class="w-full px-3 py-2 rounded-xl bg-white border text-sm" />
           <textarea name="notes" rows="2" placeholder="ملاحظات إضافية (اختياري)" class="w-full px-3 py-2 rounded-xl bg-white border text-sm"></textarea>
           <button type="submit" class="btn-rose w-full py-2.5 rounded-xl font-bold text-sm">مراجعة الحجز</button>
@@ -5884,7 +5885,7 @@ async function showDisputeDetail(id, box) {
       openModal(`
         <h2 class="text-xl font-extrabold text-[#4A332A] mb-4">الإشعارات</h2>
         <div class="space-y-2">
-          ${items.map(n => `<div class="p-3 rounded-xl bg-white border text-sm"><strong>${n.title}:</strong> ${n.body}</div>`).join("") || `<p class="text-sm text-[#735447]">لا توجد إشعارات.</p>`}
+          ${items.map(n => `<div class="p-3 rounded-xl bg-white border text-sm"><strong>${esc(n.title)}:</strong> ${esc(n.body)}</div>`).join("") || `<p class="text-sm text-[#735447]">لا توجد إشعارات.</p>`}
         </div>
       `);
     }
@@ -6291,7 +6292,7 @@ async function showDisputeDetail(id, box) {
       const svcs = db.services.filter(s => s.provider_id === p.id);
       openModal(`
         <h2 class="text-lg font-extrabold text-[#4A332A] mb-2">🔔 الانضمام لقائمة الانتظار الذكية</h2>
-        <p class="text-xs text-[#735447] mb-3">سيتم إخطارك فور توفر موعد مناسب لدى <strong>${p.display_name}</strong>.</p>
+        <p class="text-xs text-[#735447] mb-3">سيتم إخطارك فور توفر موعد مناسب لدى <strong>${esc(p.display_name)}</strong>.</p>
         <form id="waitlistForm" class="space-y-3">
           <div>
             <label class="text-xs font-bold">الخدمة المطلوبة</label>
