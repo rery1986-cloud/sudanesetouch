@@ -4672,7 +4672,7 @@ async function showDisputeDetail(id, box) {
               <p class="text-xs text-[#735447]">📍 ${esc(p.city)} — ${esc(p.district)} • الباقة: ${String(p.subscription_tier || "free").toUpperCase()}</p>
             </div>
             <div class="grid grid-cols-3 gap-3 text-center">
-              <div class="px-4 py-2 rounded-2xl bg-[#F3EAE0]"><div class="text-lg font-extrabold">${p.views_count}</div><div class="text-[11px]">مشاهدة</div></div>
+              <div class="px-4 py-2 rounded-2xl bg-[#F3EAE0]"><div class="text-lg font-extrabold">${p.views_count || 0}</div><div class="text-[11px]">مشاهدة</div></div>
               <div class="px-4 py-2 rounded-2xl bg-[#F3EAE0]"><div class="text-lg font-extrabold">${myBookings.length}</div><div class="text-[11px]">حجز</div></div>
               <div class="px-4 py-2 rounded-2xl bg-[#EFE0C3]"><div class="text-lg font-extrabold">★ ${p.avg_rating || 0}</div><div class="text-[11px]">(${p.reviews_count || 0} تقييم)</div></div>
             </div>
