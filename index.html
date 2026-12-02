@@ -4122,7 +4122,7 @@ async function showDisputeDetail(id, box) {
               </div>
               <div class="pt-2 flex flex-wrap gap-3">
                 <button type="button" id="provBookScroll" class="btn-rose px-4 py-2 rounded-xl text-sm font-bold">🗓️ احجزي الآن</button>
-                <button id="msgProviderBtn" data-sbid="${p.supabase_id || ""}" data-uid="${p.user_id}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-sm font-bold hover:bg-[#F3EAE0]">💬 مراسلة الخبيرة</button>
+                <button id="msgProviderBtn" data-sbid="${p.supabase_id || ""}" data-uid="${p.auth_user_id || ""}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-sm font-bold hover:bg-[#F3EAE0]">💬 مراسلة الخبيرة</button>
                 <button data-waitlist-prov="${p.id}" class="waitlist-prov-btn px-4 py-2 rounded-xl bg-[#EFE0C3] text-sm font-bold text-[#4A332A] hover:bg-[#E6C98A]">🔔 قائمة الانتظار الذكية</button>
                 <span class="text-xs text-[#735447] self-center">🔒 رقم الهاتف محمي ولا يُعرض للعامة</span>
               </div>
@@ -6643,6 +6643,8 @@ async function showDisputeDetail(id, box) {
       document.querySelectorAll(".book-svc-btn").forEach(b => { b.onclick = () => showBookingModal(Number(b.dataset.bookSvc)); });
       const msgBtn = document.getElementById("msgProviderBtn");
       if (msgBtn) msgBtn.onclick = () => openChatWithProvider(msgBtn.dataset.sbid);
+      // G53: admin-only official contact on provider pages (gaps line + official in-app message + official WhatsApp), same as stores.
+      if (msgBtn && msgBtn.dataset.uid) { const __admU = currentUser(); if (__admU && __admU.role === "admin" && __admU.auth_user_id) setTimeout(() => admOfficialWire(msgBtn.dataset.uid, null, msgBtn), 60); }
       const bookScroll = document.getElementById("provBookScroll"); if (bookScroll) bookScroll.onclick = () => { const t = document.getElementById("provServices"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); };
       document.querySelectorAll(".report-btn").forEach(b => { b.onclick = () => showReportModal(b.dataset.reportType, b.dataset.reportId); });
 
