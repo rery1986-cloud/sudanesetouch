@@ -1397,7 +1397,7 @@ function admOfficialWire(uid, mid, anchor) {
 async function welcomeFetch() {
   const u = currentUser();
   if (!supabaseClient || !u || !u.auth_user_id || u.role === "merchant" || admNotifUser(u)) return [];
-  const r = await supabaseClient.from("merchant_notifications").select("id,kind,title,body,read_at,created_at").eq("merchant_user_id", u.auth_user_id).in("kind", ["welcome", "admin_notice"]).order("created_at", { ascending: false });
+  const r = await supabaseClient.from("merchant_notifications").select("id,kind,title,body,read_at,created_at").eq("merchant_user_id", u.auth_user_id).in("kind", ["welcome", "admin_notice", "new_booking", "booking_update"]).order("created_at", { ascending: false });
   return r.error ? [] : (r.data || []);
 }
 async function welcomeRefreshBadge() {
@@ -7540,6 +7540,74 @@ async function showDisputeDetail(id, box) {
   }, true);
 })();
 
+</script>
+<script>
+/* g62-booking-popup: عند وصول طلب حجز جديد تظهر للمقدمة نافذة بتفاصيله وأزرار (مراسلة، تأكيد، رفض، إبقاء قيد الانتظار) */
+(function () {
+  var SEEN_KEY = "lamsa_bk_popup_seen";
+  var busy = false;
+  function seen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"); } catch (e) { return []; } }
+  function mark(id) { var a = seen(); if (a.indexOf(id) < 0) { a.push(id); try { localStorage.setItem(SEEN_KEY, JSON.stringify(a.slice(-200))); } catch (e) {} } }
+  function modalOpen() { var m = document.getElementById("modalRoot"); return !!(m && !m.classList.contains("hidden")); }
+  async function refreshAfter() { try { if (typeof syncCoreDataFromSupabase === "function") await syncCoreDataFromSupabase(); renderMain(); } catch (e) {} try { welcomeRefreshBadge(); } catch (e) {} }
+  function show(bk) {
+    var when = ""; try { when = new Date(bk.scheduled_at).toLocaleString("ar", { dateStyle: "full", timeStyle: "short" }); } catch (e) { when = String(bk.scheduled_at || ""); }
+    var place = bk.location_type === "home" ? "منزل العميلة" : "مكان الخبيرة";
+    openModal(
+      '<div class="space-y-3">' +
+      '<div class="text-center text-3xl">🔔</div>' +
+      '<h2 class="text-lg font-extrabold text-[#4A332A] text-center">طلب حجز جديد' + (bk.booking_number ? " #" + esc(String(bk.booking_number)) : "") + '</h2>' +
+      '<div class="p-3 rounded-2xl bg-white border text-sm space-y-1">' +
+      '<div>👩 العميلة: <strong>' + esc(bk.client_name || "عميلة") + '</strong></div>' +
+      '<div>💄 الخدمة: <strong>' + esc(bk.service || "") + '</strong></div>' +
+      '<div>📅 الموعد: <strong>' + esc(when) + '</strong></div>' +
+      '<div>📍 المكان: <strong>' + esc(place) + '</strong>' + (bk.address ? " (" + esc(bk.address) + ")" : "") + '</div>' +
+      '<div>💰 السعر: <strong>' + esc(String(bk.total == null ? "" : bk.total)) + " " + esc(bk.currency || "") + '</strong></div>' +
+      (bk.notes ? '<div>📝 ملاحظات: ' + esc(bk.notes) + '</div>' : "") +
+      '</div>' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      '<button type="button" id="bkpMsg" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">💬 مراسلة العميلة</button>' +
+      '<button type="button" id="bkpOk" class="py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold">✅ تأكيد الحجز</button>' +
+      '<button type="button" id="bkpNo" class="py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold">❌ رفض / إلغاء</button>' +
+      '<button type="button" id="bkpWait" class="py-2.5 rounded-xl bg-amber-100 text-amber-900 text-sm font-bold">⏳ إبقاؤه قيد الانتظار</button>' +
+      '</div></div>'
+    );
+    var x = document.getElementById("closeModalBtn");
+    if (x) x.onclick = function () { mark(bk.id); closeModal(); };
+    document.getElementById("bkpWait").onclick = function () { mark(bk.id); closeModal(); showToast("بقي الحجز قيد الانتظار، تجدينه في الحجوزات"); };
+    document.getElementById("bkpMsg").onclick = async function () {
+      var r = await supabaseClient.rpc("provider_start_conversation_for_booking", { p_booking_id: bk.id });
+      if (r.error || !r.data) { showToast("تعذر فتح المحادثة: " + (r.error ? r.error.message : ""), "error"); return; }
+      mark(bk.id); closeModal(); navigate("messages", { msgCid: r.data, msgTitle: bk.client_name || "العميلة" });
+    };
+    function setStatus(st, okMsg) {
+      return async function () {
+        if (st === "rejected" && !confirm("رفض هذا الحجز؟")) return;
+        var r = await supabaseClient.from("bookings").update({ status: st }).eq("id", bk.id);
+        if (r.error) { showToast("تعذر تحديث الحجز: " + r.error.message, "error"); return; }
+        mark(bk.id); closeModal(); showToast(okMsg); void refreshAfter();
+      };
+    }
+    document.getElementById("bkpOk").onclick = setStatus("confirmed", "تم تأكيد الحجز");
+    document.getElementById("bkpNo").onclick = setStatus("rejected", "تم رفض الحجز");
+  }
+  async function check() {
+    if (busy) return;
+    var u; try { u = currentUser(); } catch (e) { return; }
+    if (!u || u.role !== "provider" || !u.auth_user_id || !supabaseClient || modalOpen()) return;
+    busy = true;
+    try {
+      var r = await supabaseClient.rpc("provider_open_booking_requests");
+      if (r.error || !Array.isArray(r.data)) return;
+      var s = seen(); var bk = r.data.find(function (x) { return s.indexOf(x.id) < 0; });
+      if (bk && !modalOpen()) show(bk);
+    } catch (e) {} finally { busy = false; }
+  }
+  window.__bkPopupCheck = check;
+  setTimeout(check, 5000);
+  setInterval(check, 60000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(check, 1500); });
+})();
 </script>
 </body>
 </html>
