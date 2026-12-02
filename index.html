@@ -3010,7 +3010,7 @@ async function showDisputeDetail(id, box) {
         city: profile.city || "",
         region: profile.region || getRegionByCity(profile.city || ""),
         signup_date: authUser.created_at || (existing && existing.signup_date) || null,
-        district: profile.district || "",
+        district: profile.district || (existing && existing.district) || "",
         specialty: profile.specialty || "",
         store_name: profile.store_name || "",
         password: null,
@@ -4426,7 +4426,7 @@ async function showDisputeDetail(id, box) {
       const __pp = user.role === "provider" ? db.providerProfiles.find(x => x.user_id === user.id) : null;
       const shownName = (__pp && __pp.display_name) || user.full_name;
       const countryName = user.country ? getCountryObj(user.country).name : "غير محددة";
-      const location = [countryName, user.city].filter(Boolean).join(" • ") || "غير محدد";
+      const __dist = String(user.district || (__pp && __pp.district) || "").trim(); const __cd = [user.city, __dist ? (/^حي\s/.test(__dist) ? __dist : "حي " + __dist) : ""].filter(Boolean).join("، "); const location = [user.country ? countryName : "", __cd].filter(Boolean).join(" • ") || "غير محدد";
       const extraLabel = user.role === "provider" ? "التخصص" : user.role === "merchant" ? "المتجر / البازار" : "نوع الحساب";
       const extraValue = user.role === "provider" ? (user.specialty || "لم يُحدد بعد") : user.role === "merchant" ? (user.store_name || "لم يُحدد بعد") : "حساب عميلة";
       const status = user.is_active === false
@@ -4556,7 +4556,7 @@ async function showDisputeDetail(id, box) {
                         <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${st.cls}">${st.label}</span>
                       </div>
                       <p class="text-xs text-[#735447]">الخبيرة: ${esc(prov ? prov.display_name : "")} • 📅 ${b.booking_date} الساعة ${b.booking_time}</p>
-                      <p class="text-xs text-[#735447]">المكان: ${b.location_type === "home" ? "منزل العميلة" : "مكان الخبيرة"} (${esc(b.address)}) • السعر: <strong>${b.total_price_sar} ${curOfProv(b.provider_id)}</strong></p>
+                      <p class="text-xs text-[#735447]">المكان: ${lamsaBookingPlace(b, prov)} • السعر: <strong>${b.total_price_sar} ${curOfProv(b.provider_id)}</strong></p>
                       ${(b.status === "confirmed" || b.status === "completed") ? `<p class="text-xs font-bold text-emerald-800" data-bk-phone="${b.id}">📞 جاري جلب رقم الخبيرة...</p>` : (b.status === "pending" ? `<p class="text-[11px] text-[#735447]">🔒 يظهر رقم الخبيرة بعد قبولها للحجز</p>` : "")}
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -4777,7 +4777,7 @@ async function showDisputeDetail(id, box) {
                         <span class="font-bold text-sm">${esc(cl ? cl.full_name : "عميلة")} — ${esc(svc ? svc.title : "")}</span>
                         <span class="px-2 py-0.5 rounded-full text-xs font-bold ${st.cls}">${st.label}</span>
                       </div>
-                      <p class="text-xs text-[#735447]">📅 ${b.booking_date} (${b.booking_time}) • ${esc(b.address)} • ${b.total_price_sar} ${curOfProv(b.provider_id)}</p>
+                      <p class="text-xs text-[#735447]">📅 ${b.booking_date} (${b.booking_time}) • ${b.location_type === "home" ? "🏠 منزل العميلة" : "📍 مكان الخبيرة"}: ${esc(b.address)} • ${b.total_price_sar} ${curOfProv(b.provider_id)}</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                       ${b.status === "pending" ? `
@@ -5072,6 +5072,10 @@ async function showDisputeDetail(id, box) {
                 <select id="myProfCity" class="w-full px-3 py-2 rounded-xl bg-white border text-xs">
                   ${renderCityOptions(me.country || getCountryByCity(me.city || "الرياض"), me.city || "الرياض", false)}
                 </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-bold text-[#4A332A] mb-1">الحي</label>
+                <input id="myProfDistrict" value="${esc(me.district || "")}" maxlength="60" class="w-full px-3 py-2 rounded-xl bg-white border text-xs" placeholder="مثال: حي البوادي" />
               </div>
               <div class="sm:col-span-2">
                 <label class="block text-[11px] font-bold text-[#6D1A36] mb-1">تأكيد كلمة المرور الحالية (إلزامي) *</label>
@@ -5777,6 +5781,7 @@ async function showDisputeDetail(id, box) {
             <option value="home">في منزلي (خدمة منزلية)</option>
             <option value="provider_place">في مكان مقدمة الخدمة</option>
           </select>
+          <input name="district" maxlength="60" placeholder="الحي (مثال: حي البوادي)" value="${esc(user.district || "")}" class="w-full px-3 py-2 rounded-xl bg-white border text-sm" />
           <input name="address" required placeholder="المدينة والحي / العنوان" value="${esc(user.city)} - " class="w-full px-3 py-2 rounded-xl bg-white border text-sm" />
           <input name="discount_code" dir="ltr" placeholder="كود الخصم (إن وُجد)" class="w-full px-3 py-2 rounded-xl bg-white border text-sm" />
           <textarea name="notes" rows="2" placeholder="ملاحظات إضافية (اختياري)" class="w-full px-3 py-2 rounded-xl bg-white border text-sm"></textarea>
@@ -5817,6 +5822,7 @@ async function showDisputeDetail(id, box) {
       document.getElementById("bookingForm").onsubmit = e => {
         e.preventDefault();
         const fd = new FormData(e.target);
+        { const __d = String(fd.get("district") || "").trim(), __a = String(fd.get("address") || "").trim(); if (__d && __a.indexOf(__d) < 0) fd.set("address", __a.replace(/[\s\-–،]+$/, "") + "، " + (/^حي\s/.test(__d) ? __d : "حي " + __d)); }
         const form = e.target; const sm = document.getElementById("bkSummary");
         const loc = fd.get("location_type") === "home" ? "في منزلي" : "عند مقدمة الخدمة";
         const code = String(fd.get("discount_code") || "").trim().toUpperCase();
@@ -6539,6 +6545,12 @@ async function showDisputeDetail(id, box) {
       `;
     }
 
+    function lamsaBookingPlace(b, prov) {
+      const hay = d => { d = String(d || "").trim(); return d ? (/^حي\s/.test(d) ? d : "حي " + d) : ""; };
+      if (b.location_type === "home") return "منزل العميلة" + (b.address ? " (" + esc(b.address) + ")" : "");
+      const loc = [prov && prov.city, hay(prov && prov.district)].filter(Boolean).join("، ");
+      return "مكان الخبيرة" + (loc ? " (" + esc(loc) + ")" : "");
+    }
     function renderMain() {
       renderTrialBanner();
       renderVisualAdStrip();
@@ -7256,7 +7268,7 @@ async function showDisputeDetail(id, box) {
           me.email = newEmail;
           me.phone_private = newPhone;
           me.country = document.getElementById("myProfCountry").value;
-          me.city = document.getElementById("myProfCity").value;
+          me.city = document.getElementById("myProfCity").value; me.district = String((document.getElementById("myProfDistrict") || {}).value || "").trim();
           const __saveOk = await saveDB();
           window.__myProfOpen = false; window.__myProfOk = __saveOk;
           if (__saveOk) { try { localStorage.setItem("lamsa_prof_saved_" + me.id, new Date().toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })); } catch (e) {} }
