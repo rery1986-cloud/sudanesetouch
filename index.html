@@ -944,7 +944,7 @@
     let appState = {
       route: "home",
       selectedProviderId: null,
-      filters: { country: "", city: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
+      filters: { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
       dashboardTab: "overview",
       chatWithUserId: null
     };
@@ -3831,6 +3831,7 @@ async function showDisputeDetail(id, box) {
         const pCountry = p.country || getCountryByCity(p.city);
         if (f.country && pCountry !== f.country) return false;
         if (f.city && p.city !== f.city) return false;
+        if (f.district && String(p.district || "").trim() !== f.district) return false;
         if (f.minRating && p.avg_rating < Number(f.minRating)) return false;
         const svcs = db.services.filter(s => s.provider_id === p.id);
         if (f.categoryId && !svcs.some(s => s.category_id === Number(f.categoryId))) return false;
@@ -3848,7 +3849,7 @@ async function showDisputeDetail(id, box) {
         <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
           <div class="glass-card p-5 rounded-3xl space-y-4">
             <h1 class="text-2xl font-extrabold text-[#4A332A]">البحث وتصفية مقدمات الخدمات</h1>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
               <input id="fltQ" type="text" value="${f.q}" placeholder="اسم الخبيرة أو الخدمة..." class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm" />
               <select id="fltCountry" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm font-semibold">
                 ${renderCountryOptions(f.country, true)}
@@ -3856,7 +3857,11 @@ async function showDisputeDetail(id, box) {
               <select id="fltCity" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm">
                 ${renderCityOptions(f.country || "", f.city, true)}
               </select>
-              <select id="fltCat" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm">
+              <select id="fltDistrict" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm">
+            <option value="">كل الأحياء</option>
+            ${Array.from(new Set(db.providerProfiles.filter(x => x.approval_status === "approved" && x.district && (!f.city || x.city === f.city)).map(x => String(x.district).trim()))).sort().map(d => `<option value="${esc(d)}" ${f.district === d ? "selected" : ""}>${esc(d)}</option>`).join("")}
+          </select>
+          <select id="fltCat" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm">
                 <option value="">كل التخصصات</option>
                 ${db.categories.filter(c => c.is_active).map(c => `<option value="${c.id}" ${Number(f.categoryId) === c.id ? "selected" : ""}>${c.name_ar}</option>`).join("")}
               </select>
@@ -6691,18 +6696,18 @@ async function showDisputeDetail(id, box) {
       const fltCountryEl = document.getElementById("fltCountry");
       if (fltCountryEl) {
         fltCountryEl.onchange = () => {
-          appState.filters.country = fltCountryEl.value;
+          appState.filters.country = fltCountryEl.value; appState.filters.district = "";
           appState.filters.city = "";
           renderMain();
         };
       }
-      ["fltQ", "fltCity", "fltCat", "fltPrice", "fltRating"].forEach(id => {
+      ["fltQ", "fltCity", "fltDistrict", "fltCat", "fltPrice", "fltRating"].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
           el.oninput = el.onchange = () => {
             appState.filters.q = document.getElementById("fltQ").value;
             appState.filters.country = document.getElementById("fltCountry").value;
-            appState.filters.city = document.getElementById("fltCity").value;
+            if (document.getElementById("fltCity").value !== appState.filters.city) { appState.filters.city = document.getElementById("fltCity").value; appState.filters.district = ""; } else { appState.filters.district = document.getElementById("fltDistrict").value; }
             appState.filters.categoryId = document.getElementById("fltCat").value;
             appState.filters.maxPrice = document.getElementById("fltPrice").value;
             appState.filters.minRating = document.getElementById("fltRating").value;
@@ -6711,7 +6716,7 @@ async function showDisputeDetail(id, box) {
         }
       });
       const clearF = document.getElementById("clearFiltersBtn");
-      if (clearF) clearF.onclick = () => { appState.filters = { country: "", city: "", categoryId: "", maxPrice: "", minRating: "", q: "" }; renderMain(); };
+      if (clearF) clearF.onclick = () => { appState.filters = { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" }; renderMain(); };
 
       // Provider Detail actions
       document.querySelectorAll(".book-svc-btn").forEach(b => { b.onclick = () => showBookingModal(Number(b.dataset.bookSvc)); });
