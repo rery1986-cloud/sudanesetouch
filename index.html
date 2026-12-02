@@ -12,19 +12,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
   <link rel="icon" href="assets/logo.jpg" type="image/jpeg" />
-  <meta name="description" content="لَمْسَة | LAMSA: منصة نسائية للنساء السودانيات. احجزي خدمات الحنة والمكياج والشعر، وتسوّقي من الأسر المنتجة والتاجرات والبازارات." />
+  <meta name="description" content="لَمْسَة سودانية | Sudanese Touch (LAMSA): منصة نسائية للنساء السودانيات. احجزي خدمات الحنة والمكياج والشعر، وتسوّقي من الأسر المنتجة والتاجرات والبازارات." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="لَمْسَة | LAMSA" />
-  <meta property="og:title" content="لَمْسَة | LAMSA — سوقك وجمالك في مكان واحد" />
+  <meta property="og:title" content="لَمْسَة سودانية | Sudanese Touch (LAMSA) — سوقك وجمالك في مكان واحد" />
   <meta property="og:description" content="منصة نسائية 100% للنساء السودانيات والمقيمات في كل الدول. احجزي خدمات الجمال وتسوّقي من الأسر المنتجة." />
-  <meta property="og:url" content="https://sudanesetouch.vercel.app/" />
-  <meta property="og:image" content="https://sudanesetouch.vercel.app/assets/logo.jpg" />
+  <meta property="og:url" content="https://www.sudanesetouch.com/" />
+  <link rel="canonical" href="https://www.sudanesetouch.com/" />
+  <meta property="og:image" content="https://www.sudanesetouch.com/assets/logo.jpg" />
   <meta property="og:image:alt" content="شعار لَمْسَة" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="لَمْسَة | LAMSA — سوقك وجمالك في مكان واحد" />
+  <meta name="twitter:title" content="لَمْسَة سودانية | Sudanese Touch (LAMSA) — سوقك وجمالك في مكان واحد" />
   <meta name="twitter:description" content="منصة نسائية للنساء السودانيات: خدمات الجمال والمتجر والبازارات." />
-  <meta name="twitter:image" content="https://sudanesetouch.vercel.app/assets/logo.jpg" />
-  <title>لَمْسَة | LAMSA — سوقك وجمالك في مكان واحد</title>
+  <meta name="twitter:image" content="https://www.sudanesetouch.com/assets/logo.jpg" />
+  <title>لَمْسَة سودانية | Sudanese Touch (LAMSA) — سوقك وجمالك في مكان واحد</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1401,7 +1402,7 @@ function admOfficialWire(uid, mid, anchor) {
     row.appendChild(b1);
     if (d.phone) {
       const a = document.createElement("a");
-      a.href = "https://wa.me/" + waNumber(d.phone, d.city) + "?text=" + encodeURIComponent(d.text + "\nhttps://sudanesetouch.vercel.app/");
+      a.href = "https://wa.me/" + waNumber(d.phone, d.city) + "?text=" + encodeURIComponent(d.text + "\nhttps://www.sudanesetouch.com/");
       a.target = "_blank"; a.rel = "noopener";
       a.className = "px-4 py-2 rounded-xl bg-[#0F7B5F] text-white text-xs font-bold";
       a.textContent = "💬 واتساب رسمي";
@@ -1533,7 +1534,7 @@ function purgeDemoProv() {
       if (d.startsWith(dial) && d.length >= dial.length + 8) return d;
       return dial + d.replace(/^0/, "");
     }
-    const SITE_URL = "https://sudanesetouch.vercel.app/";
+    const SITE_URL = "https://www.sudanesetouch.com/";
     function storeLink(mid) { return SITE_URL + "#store=" + mid; }
     async function openChatWithMerchant(merchantId, name) {
       const r = await supabaseClient.rpc("admin_start_merchant_conversation", { p_merchant_id: merchantId });
@@ -7660,7 +7661,7 @@ async function showDisputeDetail(id, box) {
     var price = ""; try { if (loc.total_price_sar != null) price = loc.total_price_sar + " " + (typeof curOfProv === "function" ? curOfProv(loc.provider_id) : ""); } catch (e) {}
     var L = ["السلام عليكم " + (bk.provider_name || ""), "أنا " + (u.full_name || "عميلتك") + "، حجزت عندك من منصة لمسة سودانية 🌸", "رقم الحجز: #" + (bk.booking_number || ""), "الخدمة: " + (bk.service || ""), "الموعد: " + when];
     if (price.trim()) L.push("السعر: " + price.trim());
-    L.push("المكان: " + place, "أرجو تأكيد التفاصيل، شكراً.", "https://sudanesetouch.vercel.app/");
+    L.push("المكان: " + place, "أرجو تأكيد التفاصيل، شكراً.", "https://www.sudanesetouch.com/");
     return L.join(NL);
   }
   function popup(bk) {
