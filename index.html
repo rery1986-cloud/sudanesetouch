@@ -7649,6 +7649,20 @@ async function showDisputeDetail(id, box) {
   function fmt(v) { try { return new Date(v).toLocaleString("ar", { dateStyle: "full", timeStyle: "short" }); } catch (e) { return String(v || ""); } }
   function removeBanner() { var b = document.getElementById("g63Banner"); if (b) b.remove(); }
   function digits(p) { var raw = String(p || "").trim(), d = raw.replace(/[^0-9]/g, ""); if (!d) return ""; if (raw.charAt(0) === "+") return d; if (d.indexOf("00") === 0) return d.slice(2); if (/^05\d{8}$/.test(d)) return "966" + d.slice(1); return d; }
+  function g66WaText(bk) {
+    var u = {}, loc = {}, pv = null, ph = "", NL = String.fromCharCode(10);
+    try { u = currentUser() || {}; } catch (e) {}
+    try { loc = db.bookings.find(function (x) { return x.supabase_id === bk.id; }) || {}; } catch (e) {}
+    try { pv = db.providerProfiles.find(function (x) { return x.supabase_id === bk.provider_id; }) || null; } catch (e) {}
+    function hay(d) { d = String(d || "").trim(); return d ? (d.indexOf("حي ") === 0 ? d : "حي " + d) : ""; }
+    var when = ""; try { when = new Date(bk.scheduled_at).toLocaleString("ar-u-nu-latn", { dateStyle: "full", timeStyle: "short" }); } catch (e) {}
+    var place = bk.location_type === "home" ? "منزلي" + (bk.address ? " (" + bk.address + ")" : "") : "مكانك" + (pv ? " (" + [pv.city, hay(pv.district)].filter(Boolean).join("، ") + ")" : "");
+    var price = ""; try { if (loc.total_price_sar != null) price = loc.total_price_sar + " " + (typeof curOfProv === "function" ? curOfProv(loc.provider_id) : ""); } catch (e) {}
+    var L = ["السلام عليكم " + (bk.provider_name || ""), "أنا " + (u.full_name || "عميلتك") + "، حجزت عندك من منصة لمسة سودانية 🌸", "رقم الحجز: #" + (bk.booking_number || ""), "الخدمة: " + (bk.service || ""), "الموعد: " + when];
+    if (price.trim()) L.push("السعر: " + price.trim());
+    L.push("المكان: " + place, "أرجو تأكيد التفاصيل، شكراً.", "https://sudanesetouch.vercel.app/");
+    return L.join(NL);
+  }
   function popup(bk) {
     var key = bk.id + ":" + bk.status, ok = bk.status === "confirmed", ph = ok ? String(bk.provider_phone || "").trim() : "", wd = digits(ph);
     openModal(
@@ -7664,7 +7678,7 @@ async function showDisputeDetail(id, box) {
       '<div class="grid grid-cols-2 gap-2">' +
       '<button type="button" id="g63Msg" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">💬 مراسلة الخبيرة</button>' +
       (ph ? '<a id="g63Tel" href="tel:' + esc(ph.replace(/[^0-9+]/g, "")) + '" class="py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold text-center">📞 ' + esc(ph) + '</a>' : "") +
-      (wd ? '<a id="g63Wa" href="https://wa.me/' + esc(wd) + '" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-green-100 text-green-900 text-sm font-bold text-center">واتساب</a>' : "") +
+      (wd ? '<a id="g63Wa" href="https://wa.me/' + esc(wd) + '?text=' + esc(encodeURIComponent(g66WaText(bk))) + '" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-green-100 text-green-900 text-sm font-bold text-center">واتساب</a>' : "") +
       '</div>' + (ok && !ph ? '<p class="text-[11px] text-[#735447] text-center">لم تضف الخبيرة رقم تواصل، يمكنك مراسلتها هنا.</p>' : "") + '</div>'
     );
     mark(key);
