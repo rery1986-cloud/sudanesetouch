@@ -1987,7 +1987,7 @@ function purgeDemoProv() {
       pop.querySelectorAll("a").forEach(a => a.addEventListener("click", () => setTimeout(() => pop.remove(), 300)));
       document.body.appendChild(pop);
     });
-    const AOV_TABS = [["summary", "📊 ملخص"], ["clients", "العميلات"], ["providers", "مقدمات الخدمة"], ["merchants", "التاجرات"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفات"]];
+    const AOV_TABS = [["summary", "📊 ملخص"], ["clients", "العميلات"], ["providers", "مقدمات الخدمة"], ["merchants", "التاجرات"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفات"]];
     const AOV_COLS = {
       clients: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الجوال", x => aovLtr(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحجوزات", x => aovN(x.bookings_as_client)], ["التسجيل", x => aovD(x.created_at)], ["آخر دخول", x => aovD(x.last_sign_in_at || x.last_login_at)], ["الحالة", x => aovSt(x.account_status)]],
       providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovMail(x.email)], ["الجوال", x => aovTel(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التقييم", x => aovN(x.rating)], ["الحجوزات", x => aovN(x.bookings_as_provider)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("provider", x.provider_id, x.provider_status)]],
@@ -2015,7 +2015,7 @@ function purgeDemoProv() {
         '<div class="overflow-x-auto mb-3"><table class="w-full text-[11px] bg-white rounded-xl border border-[#E8DACA]"><thead><tr class="bg-[#F3EAE0]">' + th.map(h => '<th class="px-2 py-1.5">' + h + "</th>").join("") + "</tr></thead><tbody>" +
         (rows.length ? rows.map(x => "<tr class=\"border-t border-[#F0E6DA]\"><td class=\"px-2 py-1.5 font-bold\">" + esc(x.provider_name || "-") + "</td>" + cell(x.total) + cell(x.today) + cell(x.d7) + cell(x.d30) + cell(x.pending) + cell(x.confirmed) + cell(x.completed) + cell(x.cancelled) + '<td class="px-2 py-1.5 text-center">' + (x.last_booking_at ? aovD(x.last_booking_at) : "-") + "</td></tr>").join("") : '<tr><td colspan="10" class="px-2 py-3 text-center text-[#735447]">لا توجد حجوزات بعد.</td></tr>') + "</tbody></table></div>";
     }
-    const MOD_TAB_PERM = { merchants: "manage_merchants", providers: "manage_providers", ads: "manage_ads", bazaars: "manage_ads", disputes: "manage_reports" };
+    const MOD_TAB_PERM = { merchants: "manage_merchants", providers: "manage_providers", ads: "manage_ads", bazaars: "manage_ads", disputes: "manage_reports", complaints: "manage_reports" };
     const MOD_RPC = { merchants: ["mod_list_merchants", {}], providers: ["mod_list_users", { p_type: "service_provider" }], ads: ["mod_list_ads", {}], bazaars: ["mod_list_bazaars", {}] };
     const MOD_COLS = {
       merchants: [["المتجر", x => esc(x.merchant_name || x.full_name || "-")], ["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحالة", x => aovSt(x.merchant_status || x.approval_status)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => modCanApprove ? aovAct("merchant", x.merchant_id, x.merchant_status) : "-"]],
@@ -2122,6 +2122,23 @@ function purgeDemoProv() {
       h += usage.length ? '<div class="overflow-x-auto"><table class="w-full text-[11px] text-right"><thead><tr class="bg-[#EFE0C3]"><th class="p-2">المستخدمة</th><th class="p-2">البريد</th><th class="p-2">الصفحة</th><th class="p-2">زيارات</th><th class="p-2">نقرات</th><th class="p-2">آخر نشاط</th></tr></thead><tbody>' + usage.map(x => '<tr class="border-b border-[#E8DACA]"><td class="p-2">' + esc(x.full_name) + '</td><td class="p-2">' + esc(x.email) + '</td><td class="p-2">' + esc(x.page) + '</td><td class="p-2">' + (x.views || 0) + '</td><td class="p-2">' + (x.clicks || 0) + '</td><td class="p-2">' + when(x.last_active) + '</td></tr>').join("") + '</tbody></table></div>' : '<p class="text-xs text-[#735447]">لا يوجد نشاط مسجل بعد.</p>';
       body.innerHTML = h;
     }
+    const COMPLAINT_TYPE_NAMES = { report: "بلاغ عن حساب أو محتوى", technical: "مشكلة تقنية", suggestion: "اقتراح أو ملاحظة", other: "أخرى" };
+    const COMPLAINT_STATUS_NAMES = { open: "مفتوحة", in_review: "قيد المراجعة", resolved: "محلولة" };
+    const COMPLAINT_ROLE_NAMES = { client: "عميلة", provider: "مقدمة خدمة", service_provider: "مقدمة خدمة", merchant: "تاجرة", admin: "إدارة", moderator: "مشرفة" };
+    async function renderAdmComplaints(body) {
+      const r = await supabaseClient.rpc("admin_list_complaints");
+      if (r.error) { body.textContent = "تعذر تحميل الشكاوى: " + r.error.message; return; }
+      const rows = Array.isArray(r.data) ? r.data : [];
+      body.innerHTML = rows.length ? '<div class="space-y-3">' + rows.map(x => '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(COMPLAINT_TYPE_NAMES[x.type] || x.type || "أخرى") + '</strong><span class="px-2 py-1 rounded-full bg-[#EFE0C3] font-bold">' + esc(COMPLAINT_STATUS_NAMES[x.status] || x.status || "-") + '</span></div><p class="whitespace-pre-wrap break-words text-[#4A332A]">' + esc(x.details || "") + '</p><div class="flex flex-wrap gap-x-3 gap-y-1 text-[#735447]"><span>المستخدمة: ' + esc(x.user_name || "-") + '</span><span>الدور: ' + esc(COMPLAINT_ROLE_NAMES[x.user_role] || x.user_role || "-") + '</span>' + (x.user_email ? '<span dir="ltr">البريد: ' + esc(x.user_email) + '</span>' : '') + '<span>التاريخ: ' + esc(aovD(x.created_at)) + '</span></div>' + (x.resolution ? '<div class="p-2 rounded-xl bg-[#FBF7F2]">المعالجة: ' + esc(x.resolution) + '</div>' : '') + (x.status === "open" ? '<div class="flex flex-wrap gap-2 pt-1"><button type="button" data-complaint-id="' + esc(x.id) + '" data-complaint-status="in_review" class="adm-complaint-status px-3 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">قيد المراجعة</button><button type="button" data-complaint-id="' + esc(x.id) + '" data-complaint-status="resolved" class="adm-complaint-status px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 font-bold">تم الحل</button></div>' : '') + '</article>').join('') + '</div>' : '<p class="text-xs text-[#735447]">لا توجد شكاوى حتى الآن.</p>';
+      body.onclick = async ev => {
+        const b = ev.target.closest(".adm-complaint-status"); if (!b) return;
+        b.disabled = true;
+        const rr = await supabaseClient.rpc("admin_set_complaint_status", { p_id: b.dataset.complaintId, p_status: b.dataset.complaintStatus });
+        if (rr.error) { b.disabled = false; showToast("تعذر تحديث الشكوى: " + rr.error.message, "error"); return; }
+        showToast("تم تحديث حالة الشكوى");
+        await renderAdmComplaints(body);
+      };
+    }
     async function renderAdmOvInner() {
       const body = document.getElementById("admOvBody"); if (!body) return;
       document.querySelectorAll(".adm-ov-tab").forEach(b => { b.className = "adm-ov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold " + (b.dataset.t === aovTab ? "bg-[#4A332A] text-white" : "bg-[#EFE0C3] text-[#4A332A]"); });
@@ -2133,6 +2150,7 @@ function purgeDemoProv() {
       }
       if (aovTab === "subs") { await renderAdmSubs(body); return; }
       if (aovTab === "disputes") { await renderDisputesStaff(body); return; }
+      if (aovTab === "complaints") { await renderAdmComplaints(body); return; }
       if (aovTab === "staff") { await renderStaffChat(body); return; }
       if (aovTab === "stores") { await renderAdmStores(body); return; }
       if (aovTab === "activity") { await renderAdmActivity(body); return; }
@@ -6681,8 +6699,39 @@ async function showDisputeDetail(id, box) {
         b.onclick = () => {
           const u = currentUser();
           if (b.dataset.action === "complaints") {
-            if (u) { navigate("dashboard"); return; }
-            showLoginModal(); showToast("لفتح شكوى أو نزاع، سجّلي الدخول ثم افتحي صفحة حجوزاتك.", "warn");
+            if (!u) {
+              showLoginModal(); showToast("لفتح شكوى أو نزاع، سجّلي الدخول ثم افتحي صفحة حجوزاتك.", "warn");
+              return;
+            }
+            openModal(`
+              <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">تقديم شكوى</h2>
+              <p class="text-sm text-[#735447] mb-4">أرسلي ملاحظتكِ للإدارة وسنراجعها بعناية.</p>
+              <form id="generalComplaintForm" class="space-y-3">
+                <label class="block text-xs font-bold text-[#4A332A]">نوع الشكوى
+                  <select id="complaintType" class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-[#E8DACA]" required>
+                    <option value="report">بلاغ عن حساب أو محتوى</option>
+                    <option value="technical">مشكلة تقنية</option>
+                    <option value="suggestion">اقتراح أو ملاحظة</option>
+                    <option value="other">أخرى</option>
+                  </select>
+                </label>
+                <label class="block text-xs font-bold text-[#4A332A]">التفاصيل
+                  <textarea id="complaintDetails" rows="5" maxlength="2000" class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-[#E8DACA]" placeholder="اكتبي تفاصيل الشكوى (10 أحرف على الأقل)" required></textarea>
+                </label>
+                <button type="submit" class="w-full btn-primary py-3 rounded-xl font-extrabold">إرسال الشكوى</button>
+              </form>`);
+            const form = document.getElementById("generalComplaintForm");
+            form.onsubmit = async e => {
+              e.preventDefault();
+              const btn = form.querySelector("button[type=submit]");
+              const details = document.getElementById("complaintDetails").value.trim();
+              if (details.length < 10) { showToast("اكتبي تفاصيل الشكوى في 10 أحرف على الأقل.", "warn"); return; }
+              if (btn) btn.disabled = true;
+              const rr = await supabaseClient.rpc("submit_complaint", { p_type: document.getElementById("complaintType").value, p_details: details });
+              if (btn) btn.disabled = false;
+              if (rr.error) { showToast("تعذر إرسال الشكوى: " + rr.error.message, "error"); return; }
+              closeModal(); showToast("وصلت شكواكِ للإدارة وسنراجعها قريباً.");
+            };
             return;
           }
           if (b.dataset.action === "support") {
