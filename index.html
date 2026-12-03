@@ -203,6 +203,8 @@
           <li>• التقييم متاح فقط بعد إتمام الحجز الفعلي</li>
           <li>• نظام إبلاغ فوري عن أي محتوى أو حساب مخالف</li>
           <li>• نسجّل عدد زيارات ونقرات الصفحات لتحسين الخدمة (للزوار بمعرّف عشوائي بدون أي بيانات شخصية، وللمسجلات بحسابهن)، وتطّلع عليها الإدارة فقط</li>
+          <li><a href="#privacy" data-nav="privacy" class="nav-btn hover:text-white hover:underline">سياسة الخصوصية</a></li>
+          <li><a href="#terms" data-nav="terms" class="nav-btn hover:text-white hover:underline">شروط الاستخدام</a></li>
         </ul>
       </div>
       <div id="demoAdminBox" class="hidden">
@@ -6552,6 +6554,88 @@ async function showDisputeDetail(id, box) {
       const loc = [prov && prov.city, hay(prov && prov.district)].filter(Boolean).join("، ");
       return "مكان الخبيرة" + (loc ? " (" + esc(loc) + ")" : "");
     }
+    function renderPrivacy() {
+      return `
+        <article class="max-w-4xl mx-auto px-4 py-8 md:py-12 text-right" dir="rtl">
+          <div class="glass-card rounded-3xl p-6 md:p-10 border border-[#E8DACA]">
+            <p class="text-xs font-bold text-[#B3746E] mb-2">لَمْسَة سودانية</p>
+            <h1 class="text-3xl md:text-4xl font-extrabold text-[#4A332A] mb-3">سياسة الخصوصية</h1>
+            <p class="text-sm text-[#735447] mb-8">آخر تحديث: 3 ديسمبر 2026</p>
+            <div class="space-y-7 text-sm leading-8 text-[#4A332A]">
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">بكل وضوح</h2>
+                <p>لمسة منصة نسائية سودانية تساعد العميلات على الوصول إلى مقدمات الخدمات والتاجرات. نحاول جمع أقل قدر لازم لتشغيل الحسابات والحجوزات والتواصل داخل المنصة.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">ما البيانات التي نجمعها؟</h2>
+                <p>عند إنشاء حساب قد نطلب الاسم والبريد الإلكتروني والمدينة ورقم التواصل ونوع الحساب. وعند استخدام الحجوزات نحفظ بيانات الحجز مثل الخدمة والموعد ومكان تقديمها وما يلزم لإتمام التواصل بين الطرفين.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">الزيارات والنقرات</h2>
+                <p>نسجل عدد زيارات الصفحات والنقرات لتحسين المنصة وقياس استخدامها. الزائرة غير المسجلة تُعرَّف بمعرّف عشوائي لا يحتوي بيانات شخصية، أما المستخدمة المسجلة فيُربط الاستخدام بحسابها. هذه البيانات يطلع عليها فريق إدارة المنصة فقط.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">أرقام التواصل والظهور العام</h2>
+                <p>لا تظهر أرقام الهواتف في الصفحات العامة. يظهر رقم التواصل فقط للمستخدمة المسجلة التي تضغط زر التواصل، وبالقدر اللازم لإتمام التواصل مع مقدمة الخدمة أو التاجرة.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">كيف نستخدم البيانات؟</h2>
+                <p>نستخدم البيانات لإنشاء الحساب وإدارته، وإتمام الحجوزات والمراسلات، وعرض الخدمات والمنتجات، ومراجعة الحسابات، وتحسين الأمان والخدمة. لا نبيع البيانات الشخصية ولا نعرضها للعامة.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">حذف الحساب أو البيانات</h2>
+                <p>إذا رغبتِ في حذف حسابك أو بياناتك، تواصلي مع إدارة المنصة من داخل الموقع أو عبر وسيلة التواصل الرسمية الظاهرة فيه، واذكري البريد الإلكتروني أو رقم الحساب. ستراجع الإدارة الطلب وتتخذ الإجراء المناسب، مع الاحتفاظ بما يلزم نظامياً أو لحل النزاعات القائمة.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">التحديثات</h2>
+                <p>قد نحدّث هذه السياسة عند تغير وظائف المنصة. سنعرض النسخة الأحدث في هذه الصفحة.</p>
+              </section>
+            </div>
+          </div>
+        </article>`;
+    }
+
+    function renderTerms() {
+      return `
+        <article class="max-w-4xl mx-auto px-4 py-8 md:py-12 text-right" dir="rtl">
+          <div class="glass-card rounded-3xl p-6 md:p-10 border border-[#E8DACA]">
+            <p class="text-xs font-bold text-[#B3746E] mb-2">لَمْسَة سودانية</p>
+            <h1 class="text-3xl md:text-4xl font-extrabold text-[#4A332A] mb-3">شروط الاستخدام</h1>
+            <p class="text-sm text-[#735447] mb-8">آخر تحديث: 3 ديسمبر 2026</p>
+            <div class="space-y-7 text-sm leading-8 text-[#4A332A]">
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">دور المنصة</h2>
+                <p>لمسة وسيط تقني بين العميلة ومقدمة الخدمة أو التاجرة. نوفر مساحة للعرض والبحث والتواصل والحجز، ولا نكون طرفاً في العقد أو الاتفاق الذي يتم بين المستخدمتين خارج المنصة.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">الحسابات والمراجعة</h2>
+                <p>الحسابات الجديدة تمر بمراجعة يدوية قبل إظهارها أو تفعيل بعض وظائفها. يجب تقديم معلومات صحيحة وتحديثها عند الحاجة، وعدم استخدام حساب شخص آخر أو انتحال هويته.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">الخدمات والمنتجات</h2>
+                <p>مقدمة الخدمة أو التاجرة مسؤولة عن وصف خدمتها أو منتجها وسعره ومواعيده وتنفيذه. المنصة غير مسؤولة عن جودة الخدمة أو المنتج المقدم خارجها، وعلى العميلة التحقق من التفاصيل والاتفاق النهائي قبل الشراء أو الحجز.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">الحجوزات والتقييمات</h2>
+                <p>الحجز داخل المنصة وسيلة لتنظيم التواصل ولا يضمن قبول الموعد إلا بعد تأكيده من مقدمة الخدمة. التقييم متاح فقط بعد حجز فعلي، ويجب أن يكون صادقاً ومحترماً وألا يتضمن إساءة أو معلومات مضللة.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">الاستخدام المقبول</h2>
+                <p>يُمنع نشر محتوى مخالف للقانون أو الآداب، أو مضلل، أو مسيء، أو ينتهك حقوق الآخرين، أو استخدام المنصة للإزعاج أو الاحتيال أو جمع بيانات المستخدمين دون إذن.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">إيقاف الحسابات</h2>
+                <p>يحق لإدارة المنصة مراجعة المحتوى وإيقاف أو تقييد أي حساب يخالف هذه الشروط أو يضر بالمستخدمات أو بالمنصة، مع اتخاذ ما تراه مناسباً لحماية المجتمع وحل البلاغات.</p>
+              </section>
+              <section>
+                <h2 class="text-xl font-extrabold mb-2">الموافقة والتحديثات</h2>
+                <p>باستخدام لمسة توافقين على هذه الشروط وعلى سياسة الخصوصية. قد تتغير الشروط عند إضافة وظائف جديدة، وتصبح النسخة المنشورة في هذه الصفحة هي المعتمدة.</p>
+              </section>
+            </div>
+          </div>
+        </article>`;
+    }
+
     function renderMain() {
       renderTrialBanner();
       renderVisualAdStrip();
@@ -6563,6 +6647,8 @@ async function showDisputeDetail(id, box) {
       else if (appState.route === "ad_detail") main.innerHTML = renderAdDetail();
       else if (appState.route === "dashboard") main.innerHTML = renderDashboard();
       else if (appState.route === "shop") main.innerHTML = renderShop();
+      else if (appState.route === "privacy") main.innerHTML = renderPrivacy();
+      else if (appState.route === "terms") main.innerHTML = renderTerms();
       else if (appState.route === "messages") main.innerHTML = '<div id="msgPage" class="max-w-3xl mx-auto"></div>';
       if (appState.route !== "home") { main.insertAdjacentHTML("afterbegin", '<div class="max-w-7xl mx-auto px-4 pt-3"><button type="button" id="navBackBtn" class="px-3 py-1.5 rounded-xl bg-white border border-[#E8DACA] text-sm font-bold text-[#4A332A]">→ رجوع</button></div>'); const nb = document.getElementById("navBackBtn"); if (nb) nb.onclick = () => { if (navDepth > 0) history.back(); else navigate("home"); }; }
       bindEvents();
