@@ -2054,6 +2054,15 @@ function purgeDemoProv() {
         + (rows.map(x => '<tr class="border-t border-[#E8DACA]">' + cols.map(c => '<td class="p-2 whitespace-nowrap">' + c[1](x) + '</td>').join("") + '</tr>').join("") || '<tr><td class="p-3" colspan="' + cols.length + '">لا توجد بيانات.</td></tr>')
         + '</tbody></table></div>';
     }
+    async function loadAdminReferralLeaderboard() {
+      const box = document.getElementById("adminReferralLeaderboard");
+      if (!box) return;
+      const r = await supabaseClient.rpc("admin_referral_leaderboard");
+      if (r.error) { box.innerHTML = '<p class="text-xs text-rose-700">تعذر تحميل ترتيب الداعيات.</p>'; return; }
+      const rows = Array.isArray(r.data) ? r.data : [];
+      const kind = { provider: "مقدمة خدمة", service_provider: "مقدمة خدمة", merchant: "تاجرة" };
+      box.innerHTML = rows.length ? '<div class="overflow-x-auto"><table class="w-full text-[11px] text-right"><thead><tr class="bg-[#EFE0C3]"><th class="p-2">الاسم</th><th class="p-2">النوع</th><th class="p-2">المدينة</th><th class="p-2">الكل</th><th class="p-2">المؤكدات</th></tr></thead><tbody>' + rows.map(x => '<tr class="border-t border-[#E8DACA]"><td class="p-2 font-bold">' + esc(x.name || "-") + '</td><td class="p-2">' + esc(kind[x.kind] || x.kind || "-") + '</td><td class="p-2">' + esc(x.city || "-") + '</td><td class="p-2">' + aovN(x.total) + '</td><td class="p-2">' + aovN(x.confirmed) + '</td></tr>').join("") + '</tbody></table></div>' : '<p class="text-xs text-[#735447]">لا توجد دعوات بعد</p>';
+    }
     function aovSummary(o) {
       const card = (t, v, c) => '<div class="p-3 rounded-2xl bg-white border border-[#E8DACA] text-center"><div class="text-xl font-extrabold ' + (c || "") + '">' + v + '</div><div class="text-[11px] text-[#735447]">' + t + '</div></div>';
       const bs = o.bookings_by_status || {}, ad = o.ads_by_status || {}, bz = o.bazaars_by_status || {};
@@ -2071,7 +2080,8 @@ function purgeDemoProv() {
         + '<div class="p-3 rounded-2xl bg-white border border-[#E8DACA]"><strong class="text-sm">💰 الدخل (قيمة الحجوزات المكتملة)</strong><p class="text-lg font-extrabold mt-1">' + money + '</p><p class="text-[11px] mt-1">عمولة المنصة المسجلة: ' + comm + ' (المنصة لا تأخذ عمولة حالياً)</p></div>'
         + '<div class="p-3 rounded-2xl bg-white border border-[#E8DACA]"><strong class="text-sm">📌 مصدر الدخل حسب الخدمة</strong>' + ((o.income_by_category || []).map(x => '<div class="flex justify-between text-[11px] py-1 border-t border-[#E8DACA]"><span>' + esc(x.category) + ' (' + aovN(x.count) + ')</span><span>' + aovN(x.total) + ' ' + esc(x.currency) + '</span></div>').join("") || '<p class="text-[11px] mt-1">لا توجد حجوزات مكتملة بعد.</p>') + '</div></div>'
         + '<div class="p-3 rounded-2xl bg-white border border-[#E8DACA] mt-3"><strong class="text-sm">📈 التسجيلات آخر 14 يوماً</strong><div class="flex items-end gap-1 h-24 mt-2">' + (days.map(d => '<div class="flex-1 text-center text-[9px]"><div class="bg-[#B3746E] rounded-t" style="height:' + Math.max(4, Math.round(70 * Number(d.n) / mx)) + 'px"></div>' + aovN(d.n) + '<br>' + esc(String(d.day).slice(5)) + '</div>').join("") || '<p class="text-[11px]">لا توجد تسجيلات.</p>') + '</div></div>'
-        + '<p class="mt-2 text-[10px]">ملاحظة: "متصلون الآن" تقدير يعتمد على آخر تسجيل دخول خلال 15 دقيقة، ولا يعكس الزوار غير المسجلين.</p>';
+        + '<p class="mt-2 text-[10px]">ملاحظة: "متصلون الآن" تقدير يعتمد على آخر تسجيل دخول خلال 15 دقيقة، ولا يعكس الزوار غير المسجلين.</p>'
+        + '<div id="adminReferralLeaderboard" class="p-3 rounded-2xl bg-white border border-[#E8DACA] mt-3"><strong class="text-sm">🔗 أعلى الداعيات</strong><p class="text-xs text-[#735447] mt-1">جاري تحميل ترتيب الداعيات...</p></div>';
     }
     let aovBusy = false, aovPending = false;
     async function renderAdmOv() {
@@ -2146,7 +2156,9 @@ function purgeDemoProv() {
       if (aovTab === "summary") {
         const r = await supabaseClient.rpc("admin_overview");
         if (r.error) { body.textContent = "تعذر التحميل: " + r.error.message; return; }
-        body.innerHTML = aovSummary(r.data || {}); return;
+        body.innerHTML = aovSummary(r.data || {});
+        void loadAdminReferralLeaderboard();
+        return;
       }
       if (aovTab === "subs") { await renderAdmSubs(body); return; }
       if (aovTab === "disputes") { await renderDisputesStaff(body); return; }
@@ -4667,6 +4679,32 @@ async function showDisputeDetail(id, box) {
       `;
     }
 
+    function renderReferralCard(user) {
+      if (!user || !["provider", "service_provider", "merchant"].includes(user.role) || !user.auth_user_id) return "";
+      const link = SITE_URL.replace(/\/$/, "") + "/#ref=" + user.auth_user_id;
+      return `<section class="glass-card p-5 rounded-3xl space-y-3" id="referralCard">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-extrabold text-[#4A332A]">🔗 ادعي صديقاتك واكسبي</h2>
+          <span id="referralStats" class="text-xs font-bold text-[#735447]">جاري تحميل الإحصاءات...</span>
+        </div>
+        <p class="text-xs text-[#735447]">شاركي رابطك الشخصي مع صديقاتك لتسجيلهن عبرك:</p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="referralLinkInput" readonly value="${esc(link)}" dir="ltr" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-[#E8DACA] text-xs font-bold" />
+          <button type="button" id="copyReferralBtn" class="px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-extrabold">نسخ الرابط</button>
+          <button type="button" id="waReferralBtn" class="px-4 py-2 rounded-xl bg-green-600 text-white text-xs font-extrabold">واتساب</button>
+        </div>
+        <p class="text-xs font-bold text-[#6D1A36]">عند وصولك إلى 100 مسجلة مؤكدة عبر رابطك تحصلين على خصم 30% على باقتك لمدة سنة كاملة.</p>
+      </section>`;
+    }
+    async function loadReferralStats() {
+      const box = document.getElementById("referralStats");
+      if (!box || !supabaseClient) return;
+      const r = await supabaseClient.rpc("my_referral_stats");
+      if (r.error) { box.textContent = "تعذر تحميل الإحصاءات"; return; }
+      const stats = r.data || {};
+      box.textContent = `انضممن عبر رابطك: ${Number(stats.total || 0)} (منهن ${Number(stats.confirmed || 0)} مؤكدة)`;
+    }
+
     function renderProviderDashboard(user) {
       const p = db.providerProfiles.find(x => x.user_id === user.id);
       if (!p) return `<div class="p-8 text-center">لا يوجد ملف مهني.</div>`;
@@ -4683,6 +4721,7 @@ async function showDisputeDetail(id, box) {
       return `
         <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
           ${renderAccountSummary(user)}
+          ${renderReferralCard(user)}
           ${renderOperationsPanel(user)}
           <div class="glass-card p-6 rounded-3xl flex flex-wrap items-center justify-between gap-4">
             <div class="space-y-1">
@@ -4925,6 +4964,7 @@ async function showDisputeDetail(id, box) {
       return `
         <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
           ${renderAccountSummary(user)}
+          ${renderReferralCard(user)}
           ${renderOperationsPanel(user)}
           <div class="glass-card p-6 rounded-3xl flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -5742,6 +5782,8 @@ async function showDisputeDetail(id, box) {
         const email = String(fd.get("email") || "").trim().toLowerCase();
         const password = String(fd.get("password") || "");
         const role = String(fd.get("role") || "client");
+        const referredBy = localStorage.getItem("st_referrer") || null;
+        const registrationSource = referredBy ? "referral" : "direct";
         if (password !== String(fd.get("confirm_password") || "")) return showToast("كلمة المرور وتأكيدها غير متطابقين", "error");
         if (!["client", "provider", "merchant"].includes(role)) return showToast("نوع الحساب غير مسموح", "error");
         if (!supabaseClient) return showToast("خدمة التسجيل غير متاحة حالياً", "error");
@@ -5757,11 +5799,13 @@ async function showDisputeDetail(id, box) {
                 role, full_name: String(fd.get("full_name") || "").trim(),
                 phone: String(fd.get("phone") || "").trim(), country: String(fd.get("country") || ""),
                 city: String(fd.get("city") || ""), district: String(fd.get("district") || "").trim(),
-                specialty: String(fd.get("specialty") || "").trim(), store_name: String(fd.get("store_name") || "").trim()
+                specialty: String(fd.get("specialty") || "").trim(), store_name: String(fd.get("store_name") || "").trim(),
+                referred_by: referredBy, registration_source: registrationSource
               }
             }
           });
           if (error) return showToast(`تعذر إنشاء الحساب: ${error.message}`, "error");
+          try { localStorage.removeItem("st_referrer"); } catch (e) {}
           if (data.session && data.user) {
             const appUser = await activateSupabaseUser(data.user);
             if (!appUser) return showToast("تم إنشاء الحساب لكن تعذر تحميل ملفه. طبّقي migration profiles ثم حاولي الدخول.", "error");
@@ -6692,6 +6736,15 @@ async function showDisputeDetail(id, box) {
     }
 
     function bindEvents() {
+      const referralInput = document.getElementById("referralLinkInput");
+      const copyReferralBtn = document.getElementById("copyReferralBtn");
+      const waReferralBtn = document.getElementById("waReferralBtn");
+      if (referralInput && copyReferralBtn) copyReferralBtn.onclick = async () => {
+        try { await navigator.clipboard.writeText(referralInput.value); showToast("تم نسخ رابط الدعوة"); }
+        catch (e) { referralInput.select(); document.execCommand("copy"); showToast("تم نسخ رابط الدعوة"); }
+      };
+      if (referralInput && waReferralBtn) waReferralBtn.onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent("انضمي إلى لمسة عبر رابط دعواتي: " + referralInput.value), "_blank", "noopener");
+      if (document.getElementById("referralStats")) void loadReferralStats();
       document.querySelectorAll(".nav-btn").forEach(b => {
         b.onclick = () => navigate(b.dataset.nav, b.dataset.nav === "shop" ? { shopMerchant: null } : {});
       });
@@ -7677,7 +7730,19 @@ async function showDisputeDetail(id, box) {
       }
     }
 
+    function captureReferralHash() {
+      const h = window.location.hash || "";
+      if (h.startsWith("#ref=")) {
+        const value = h.slice(5);
+        if (value.length === 36) {
+          try { localStorage.setItem("st_referrer", value); } catch (e) {}
+          history.replaceState(null, document.title, window.location.pathname + window.location.search);
+        }
+      }
+    }
+
     // Boot
+    captureReferralHash();
     renderHeader();
     renderMain();
     void syncCoreDataFromSupabase().then(changed => { if (changed) { renderHeader(); renderMain(); } });
