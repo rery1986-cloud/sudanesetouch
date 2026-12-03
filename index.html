@@ -199,11 +199,6 @@
         <h4 class="font-bold text-[#E6C98A] mb-2">الخصوصية والأمان</h4>
         <p class="text-[#E8DACA] text-xs leading-6">منصة نسائية بالكامل، وأرقام الهواتف مخفية عن العامة، ومراجعة يدوية للحسابات.</p>
       </div>
-      <div id="demoAdminBox" class="hidden">
-        <h4 class="font-bold text-[#E6C98A] mb-2">إدارة البيانات التجريبية</h4>
-        <p class="text-xs text-[#E8DACA] mb-3">البيانات الافتراضية مفصولة بعلامة تجريبية، ويمكنك إنشاء حسابات حقيقية جديدة أو إعادة ضبط البيئة التجريبية في أي وقت.</p>
-        <button id="resetDemoBtn" class="px-3 py-1.5 rounded-lg bg-[#6E4E42] hover:bg-[#C98E88] text-white text-xs font-semibold transition">إعادة ضبط البيانات التجريبية</button>
-      </div>
     </div>
     <div class="max-w-7xl mx-auto mt-8 pt-5 border-t border-[#E8DACA]/30 flex flex-wrap items-center justify-center gap-2 sm:gap-3" dir="rtl">
       <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 w-full">
@@ -2202,7 +2197,6 @@ function purgeDemoProv() {
     }
     async function loadAdminOverview() {
       const box = document.getElementById("adminOverviewBox"); if (!box || !supabaseClient) return;
-      const dab = document.getElementById("demoAdminBox"); if (dab) dab.classList.remove("hidden");
       box.innerHTML = '<div class="flex flex-wrap gap-1.5 mb-3">' + aovVisibleTabs().map(t => '<button type="button" data-t="' + t[0] + '" class="adm-ov-tab"></button>').join("") + '</div><div id="admOvBody"></div>';
       box.querySelectorAll(".adm-ov-tab").forEach(b => { b.textContent = AOV_TABS.find(t => t[0] === b.dataset.t)[1]; b.onclick = () => { aovTab = b.dataset.t; void renderAdmOv(); }; });
       if (isModUser()) {
@@ -6713,12 +6707,6 @@ async function showDisputeDetail(id, box) {
         };
       });
       document.getElementById("navLogo").onclick = () => navigate("home");
-      document.getElementById("resetDemoBtn").onclick = () => {
-        db = createInitialDB();
-        saveDB();
-        navigate("home");
-        showToast("تمت إعادة ضبط البيانات التجريبية");
-      };
 
       document.querySelectorAll(".quick-country-btn").forEach(btn => {
         btn.onclick = () => {
