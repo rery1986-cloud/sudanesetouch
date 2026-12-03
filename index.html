@@ -197,20 +197,25 @@
       </div>
       <div>
         <h4 class="font-bold text-[#E6C98A] mb-2">الخصوصية والأمان</h4>
-        <ul class="space-y-1 text-[#E8DACA] text-xs">
-          <li>• منصة نسائية بالكامل ومراجعة يدوية لحسابات الخبيرات</li>
-          <li>• إخفاء تام لأرقام الهواتف في الصفحات العامة</li>
-          <li>• التقييم متاح فقط بعد إتمام الحجز الفعلي</li>
-          <li>• نظام إبلاغ فوري عن أي محتوى أو حساب مخالف</li>
-          <li>• نسجّل عدد زيارات ونقرات الصفحات لتحسين الخدمة (للزوار بمعرّف عشوائي بدون أي بيانات شخصية، وللمسجلات بحسابهن)، وتطّلع عليها الإدارة فقط</li>
-          <li><a href="#privacy" data-nav="privacy" class="nav-btn hover:text-white hover:underline">سياسة الخصوصية</a></li>
-          <li><a href="#terms" data-nav="terms" class="nav-btn hover:text-white hover:underline">شروط الاستخدام</a></li>
-        </ul>
+        <p class="text-[#E8DACA] text-xs leading-6">منصة نسائية بالكامل، وأرقام الهواتف مخفية عن العامة، ومراجعة يدوية للحسابات.</p>
       </div>
       <div id="demoAdminBox" class="hidden">
         <h4 class="font-bold text-[#E6C98A] mb-2">إدارة البيانات التجريبية</h4>
         <p class="text-xs text-[#E8DACA] mb-3">البيانات الافتراضية مفصولة بعلامة تجريبية، ويمكنك إنشاء حسابات حقيقية جديدة أو إعادة ضبط البيئة التجريبية في أي وقت.</p>
         <button id="resetDemoBtn" class="px-3 py-1.5 rounded-lg bg-[#6E4E42] hover:bg-[#C98E88] text-white text-xs font-semibold transition">إعادة ضبط البيانات التجريبية</button>
+      </div>
+    </div>
+    <div class="max-w-7xl mx-auto mt-8 pt-5 border-t border-[#E8DACA]/30 flex flex-wrap items-center justify-center gap-2 sm:gap-3" dir="rtl">
+      <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 w-full">
+        <button type="button" data-nav="privacy" class="nav-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">سياسة الخصوصية</button>
+        <button type="button" data-nav="terms" class="nav-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">شروط الاستخدام</button>
+        <button type="button" data-action="complaints" class="footer-action-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">الشكاوى</button>
+        <button type="button" data-action="support" class="footer-action-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">الدعم</button>
+        <button type="button" data-action="contact" class="footer-action-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">تواصل معنا</button>
+      </div>
+      <div class="flex items-center justify-center gap-2 mt-1 w-full" dir="ltr">
+        <a href="https://www.tiktok.com/@sudanesetouch" target="_blank" rel="noopener noreferrer" aria-label="TikTok" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-sm font-black text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 hover:bg-[#8A6354]">♪</a>
+        <a href="https://www.instagram.com/sudanese_touch/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-sm font-black text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 hover:bg-[#8A6354]">◎</a>
       </div>
     </div>
   </footer>
@@ -1537,6 +1542,7 @@ function purgeDemoProv() {
       return dial + d.replace(/^0/, "");
     }
     const SITE_URL = "https://www.sudanesetouch.com/";
+    const INSTAGRAM_URL = "https://www.instagram.com/sudanese_touch/";
     function storeLink(mid) { return SITE_URL + "#store=" + mid; }
     async function openChatWithMerchant(merchantId, name) {
       const r = await supabaseClient.rpc("admin_start_merchant_conversation", { p_merchant_id: merchantId });
@@ -6562,6 +6568,16 @@ async function showDisputeDetail(id, box) {
             <h1 class="text-3xl md:text-4xl font-extrabold text-[#4A332A] mb-3">سياسة الخصوصية</h1>
             <p class="text-sm text-[#735447] mb-8">آخر تحديث: 3 ديسمبر 2026</p>
             <div class="space-y-7 text-sm leading-8 text-[#4A332A]">
+              <section class="rounded-2xl bg-[#EFE0C3]/50 border border-[#C89D54]/40 p-4">
+                <h2 class="text-xl font-extrabold mb-2">لماذا تثقين بلمسة؟</h2>
+                <ul class="list-disc pr-5 space-y-1">
+                  <li>لمسة منصة نسائية بالكامل، والحسابات الجديدة تمر بمراجعة يدوية.</li>
+                  <li>أرقام الهواتف مخفية عن الصفحات العامة ولا تظهر إلا للمستخدمة المسجلة عند الضغط على زر التواصل.</li>
+                  <li>التقييم متاح فقط بعد حجز فعلي، مع إمكانية الإبلاغ عن المحتوى أو الحساب المخالف.</li>
+                  <li>نسجل الزيارات والنقرات بمعرّف عشوائي للزائرات وبحساب المستخدمة للمسجلات، وتطلع عليها الإدارة فقط.</li>
+                  <li>يمكنك طلب حذف حسابك أو بياناتك بالتواصل مع إدارة المنصة.</li>
+                </ul>
+              </section>
               <section>
                 <h2 class="text-xl font-extrabold mb-2">بكل وضوح</h2>
                 <p>لمسة منصة نسائية سودانية تساعد العميلات على الوصول إلى مقدمات الخدمات والتاجرات. نحاول جمع أقل قدر لازم لتشغيل الحسابات والحجوزات والتواصل داخل المنصة.</p>
@@ -6666,6 +6682,35 @@ async function showDisputeDetail(id, box) {
     function bindEvents() {
       document.querySelectorAll(".nav-btn").forEach(b => {
         b.onclick = () => navigate(b.dataset.nav, b.dataset.nav === "shop" ? { shopMerchant: null } : {});
+      });
+      document.querySelectorAll(".footer-action-btn").forEach(b => {
+        b.onclick = () => {
+          const u = currentUser();
+          if (b.dataset.action === "complaints") {
+            if (u) { navigate("dashboard"); return; }
+            showLoginModal(); showToast("لفتح شكوى أو نزاع، سجّلي الدخول ثم افتحي صفحة حجوزاتك.", "warn");
+            return;
+          }
+          if (b.dataset.action === "support") {
+            if (u) { navigate("messages"); return; }
+            showLoginModal(); showToast("الدعم متاح عبر رسائل المنصة بعد تسجيل الدخول.", "warn");
+            return;
+          }
+          openModal(`
+            <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">تواصل معنا</h2>
+            <p class="text-sm text-[#735447] mb-4">اختاري طريقة التواصل المناسبة مع لمسة.</p>
+            <div class="space-y-2">
+              <button type="button" id="footerContactSupportBtn" class="w-full px-4 py-3 rounded-xl bg-[#6E4E42] text-white text-sm font-bold underline underline-offset-4">مراسلة الإدارة داخل المنصة</button>
+              <a href="https://www.tiktok.com/@sudanesetouch" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-4 py-3 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold underline underline-offset-4">صفحة تيك توك</a>
+              ${INSTAGRAM_URL ? `<a href="${INSTAGRAM_URL}" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-4 py-3 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold underline underline-offset-4">صفحة انستقرام</a>` : ""}
+            </div>`);
+          document.getElementById("footerContactSupportBtn").onclick = () => {
+            closeModal();
+            const now = currentUser();
+            if (now) navigate("messages");
+            else { showLoginModal(); showToast("الدعم متاح عبر رسائل المنصة بعد تسجيل الدخول.", "warn"); }
+          };
+        };
       });
       document.getElementById("navLogo").onclick = () => navigate("home");
       document.getElementById("resetDemoBtn").onclick = () => {
