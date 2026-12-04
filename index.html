@@ -2246,6 +2246,18 @@ function purgeDemoProv() {
       };
       body.innerHTML = '<div class="mb-3 p-3 rounded-2xl bg-[#EFE0C3] text-sm font-extrabold text-[#4A332A]">عدد الحسابات الناقصة: ' + aovN(rows.length) + '</div>' + (rows.length ? '<div class="space-y-3">' + rows.map(card).join("") + '</div>' : '<p class="text-xs text-[#735447]">لا توجد حسابات ناقصة.</p>');
     }
+    async function renderAdmStaff(body) {
+      const me = currentUser();
+      if (!me || me.role !== "admin") { await renderStaffChat(body); return; }
+      const moderators = db.users.filter(u => u.role === "moderator");
+      const cards = moderators.length ? moderators.map(m => {
+        const country = getCountryObj(m.country || getCountryByCity(m.city));
+        return '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(m.full_name || "-") + '</strong><span class="px-2 py-1 rounded-full ' + (m.is_active ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800") + ' font-bold">' + (m.is_active ? "نشطة" : "معطلة") + '</span></div><div class="text-xs text-[#735447]">الدولة: ' + esc(country.name || m.country || "-") + ' · المدينة: ' + esc(m.city || "-") + '</div><div class="text-xs text-[#735447]">البريد: ' + aovMail(m.email) + '</div><div class="text-xs text-[#735447]">الجوال: ' + (m.phone_private ? aovTel(m.phone_private, "moderator_welcome") : "-") + '</div><div data-mod-work="' + esc(m.id) + '" data-mod-work-compact="1" class="text-[11px] text-[#735447]">جاري تحميل العدّاد...</div></article>';
+      }).join("") : '<p class="text-xs text-[#735447]">لا توجد مشرفات حالياً.</p>';
+      body.innerHTML = '<div class="space-y-3 mb-5"><h2 class="text-lg font-extrabold text-[#4A332A]">🛡️ تفاصيل المشرفات</h2>' + cards + '</div><div id="staffChatBox" class="text-xs">جاري التحميل...</div>';
+      void loadModeratorWorkCounts();
+      await renderStaffChat(document.getElementById("staffChatBox"));
+    }
     async function renderAdmOvInner() {
       const body = document.getElementById("admOvBody"); if (!body) return;
       document.querySelectorAll(".adm-ov-tab").forEach(b => { b.className = "adm-ov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold " + (b.dataset.t === aovTab ? "bg-[#4A332A] text-white" : "bg-[#EFE0C3] text-[#4A332A]"); });
@@ -2261,7 +2273,7 @@ function purgeDemoProv() {
       if (aovTab === "disputes") { await renderDisputesStaff(body); return; }
       if (aovTab === "complaints") { await renderAdmComplaints(body); return; }
       if (aovTab === "incomplete") { await renderAdmIncomplete(body); return; }
-      if (aovTab === "staff") { await renderStaffChat(body); return; }
+      if (aovTab === "staff") { await renderAdmStaff(body); return; }
       if (aovTab === "stores") { await renderAdmStores(body); return; }
       if (aovTab === "activity") { await renderAdmActivity(body); return; }
       const spec = (isModUser() ? MOD_RPC : AOV_RPC)[aovTab];
@@ -5239,7 +5251,10 @@ async function showDisputeDetail(id, box) {
       const byId = new Map(r.data.map(x => [String(x.id), x]));
       boxes.forEach(box => {
         const x = byId.get(String(box.dataset.modWork)) || {};
-        box.textContent = "المضافات عبر رابطها: " + Number(x.total || 0) + "، مقدمات خدمة: " + Number(x.providers || 0) + "، تاجرات: " + Number(x.merchants || 0) + "، عميلات: " + Number(x.clients || 0) + "، المؤكدات: " + Number(x.confirmed || 0) + "، آخر 30 يوماً: " + Number(x.last_30_days || 0);
+        const compact = box.dataset.modWorkCompact === "1";
+        box.textContent = compact
+          ? "المضافات عبر رابطها: " + Number(x.total || 0) + "، مقدمات خدمة: " + Number(x.providers || 0) + "، تاجرات: " + Number(x.merchants || 0) + "، عميلات: " + Number(x.clients || 0)
+          : "المضافات عبر رابطها: " + Number(x.total || 0) + "، مقدمات خدمة: " + Number(x.providers || 0) + "، تاجرات: " + Number(x.merchants || 0) + "، عميلات: " + Number(x.clients || 0) + "، المؤكدات: " + Number(x.confirmed || 0) + "، آخر 30 يوماً: " + Number(x.last_30_days || 0);
       });
     }
 
