@@ -1,1 +1,23 @@
-{ "buildCommand": "sh build-public.sh", "outputDirectory": "_site" }
+{
+  "buildCommand": "sh build-public.sh",
+  "outputDirectory": "_site",
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/experts",
+      "destination": "/"
+    },
+    {
+      "source": "/offers",
+      "destination": "/"
+    },
+    {
+      "source": "/store",
+      "destination": "/"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/"
+    }
+  ]
+}

@@ -159,11 +159,11 @@
 
       <!-- Desktop Nav -->
       <nav class="hidden md:flex items-center gap-2 text-sm font-semibold">
-        <button data-nav="home" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">الرئيسية</button>
-        <button data-nav="explore" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">استكشاف الخبيرات</button>
-        <button data-nav="offers" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">العروض</button>
-        <button data-nav="shop" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">المتجر</button>
-        <button data-nav="dashboard" id="navDashboardBtn" class="hidden nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">لوحة التحكم</button>
+        <a href="/" data-nav="home" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">الرئيسية</a>
+        <a href="/experts" data-nav="explore" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">استكشاف الخبيرات</a>
+        <a href="/offers" data-nav="offers" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">العروض</a>
+        <a href="/store" data-nav="shop" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">المتجر</a>
+        <a href="/dashboard" data-nav="dashboard" id="navDashboardBtn" class="hidden nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">لوحة التحكم</a>
       </nav>
 
       <!-- Auth & Quick Actions -->
@@ -172,11 +172,11 @@
 
     <!-- Mobile Nav -->
     <div class="md:hidden flex items-center justify-around border-t border-[#EFE4D8] py-2 text-xs font-semibold bg-[#FBF7F2]">
-      <button data-nav="home" class="nav-btn px-2 py-1 rounded-lg">الرئيسية</button>
-      <button data-nav="explore" class="nav-btn px-2 py-1 rounded-lg">الخبيرات</button>
-      <button data-nav="offers" class="nav-btn px-2 py-1 rounded-lg">العروض</button>
-      <button data-nav="shop" class="nav-btn px-2 py-1 rounded-lg">المتجر</button>
-      <button data-nav="dashboard" id="mobileDashboardBtn" class="hidden nav-btn px-2 py-1 rounded-lg text-[#B3746E]">لوحتي</button>
+      <a href="/" data-nav="home" class="nav-btn px-2 py-1 rounded-lg">الرئيسية</a>
+      <a href="/experts" data-nav="explore" class="nav-btn px-2 py-1 rounded-lg">الخبيرات</a>
+      <a href="/offers" data-nav="offers" class="nav-btn px-2 py-1 rounded-lg">العروض</a>
+      <a href="/store" data-nav="shop" class="nav-btn px-2 py-1 rounded-lg">المتجر</a>
+      <a href="/dashboard" data-nav="dashboard" id="mobileDashboardBtn" class="hidden nav-btn px-2 py-1 rounded-lg text-[#B3746E]">لوحتي</a>
     </div>
   </header>
 
@@ -202,8 +202,8 @@
     </div>
     <div class="max-w-7xl mx-auto mt-8 pt-5 border-t border-[#E8DACA]/30 flex flex-wrap items-center justify-center gap-2 sm:gap-3" dir="rtl">
       <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 w-full">
-        <button type="button" data-nav="privacy" class="nav-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">سياسة الخصوصية</button>
-        <button type="button" data-nav="terms" class="nav-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">شروط الاستخدام</button>
+        <a href="/privacy" type="button" data-nav="privacy" class="nav-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">سياسة الخصوصية</a>
+        <a href="/terms" type="button" data-nav="terms" class="nav-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">شروط الاستخدام</a>
         <button type="button" data-action="complaints" class="footer-action-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">الشكاوى</button>
         <button type="button" data-action="support" class="footer-action-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">الدعم</button>
         <button type="button" data-action="contact" class="footer-action-btn px-4 py-3 rounded-xl text-sm font-bold text-[#F3EAE0] bg-[#6E4E42] border border-[#C89D54]/60 underline underline-offset-4 hover:bg-[#8A6354]">تواصل معنا</button>
@@ -3608,8 +3608,54 @@ async function showDisputeDetail(id, box) {
       }
     }
 
+    const ROUTE_PATHS = Object.freeze({ home: "/", explore: "/experts", offers: "/offers", shop: "/store", dashboard: "/dashboard", privacy: "/privacy", terms: "/terms" });
+    const ROUTE_META = {
+      home: { title: "سودانيز تاتش | منصة نسائية سودانية للجمال والمتجر", description: "سودانيز تاتش منصة نسائية سودانية لاكتشاف الخبيرات والخدمات والمتاجر والبازارات." },
+      explore: { title: "خبيرات التجميل السودانيات | سودانيز تاتش", description: "اكتشفي خبيرات التجميل السودانيات وخدمات الحنة والمكياج والشعر واحجزي بسهولة." },
+      offers: { title: "العروض والبازارات | سودانيز تاتش", description: "تصفحي أحدث العروض والبازارات والفرص المميزة من التاجرات ومقدمات الخدمة السودانيات." },
+      shop: { title: "المتجر السوداني | سودانيز تاتش", description: "تسوّقي من المتاجر والأسر المنتجة السودانية واكتشفي المنتجات والعروض المتاحة." },
+      privacy: { title: "سياسة الخصوصية | سودانيز تاتش", description: "تعرفي على طريقة جمع واستخدام وحماية بياناتك في منصة سودانيز تاتش." },
+      terms: { title: "شروط الاستخدام | سودانيز تاتش", description: "اطلعي على شروط استخدام منصة سودانيز تاتش ودور المنصة بين العميلة ومقدمة الخدمة أو التاجرة." },
+      dashboard: { title: "لوحة التحكم | سودانيز تاتش", description: "لوحة التحكم الخاصة بحسابك في سودانيز تاتش." },
+      messages: { title: "الرسائل | سودانيز تاتش", description: "الرسائل والمحادثات داخل منصة سودانيز تاتش." },
+      provider: { title: "ملف الخبيرة | سودانيز تاتش", description: "تفاصيل ملف مقدمة الخدمة في منصة سودانيز تاتش." }
+    };
+    function routeMetaEl(selector, tag, attrs) {
+      let el = document.querySelector(selector);
+      if (!el) { el = document.createElement(tag); Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v)); document.head.appendChild(el); }
+      return el;
+    }
+    function setRouteMeta(route) {
+      const meta = ROUTE_META[route] || ROUTE_META.home;
+      const path = ROUTE_PATHS[route] || "/";
+      const url = "https://www.sudanesetouch.com" + path;
+      document.title = meta.title;
+      routeMetaEl('meta[name="description"]', "meta", { name: "description" }).content = meta.description;
+      routeMetaEl('meta[property="og:title"]', "meta", { property: "og:title" }).content = meta.title;
+      routeMetaEl('meta[property="og:url"]', "meta", { property: "og:url" }).content = url;
+      routeMetaEl('link[rel="canonical"]', "link", { rel: "canonical" }).href = url;
+      const robots = route === "dashboard" || route === "messages" || route === "provider" ? "noindex,nofollow" : "index,follow";
+      routeMetaEl('meta[name="robots"]', "meta", { name: "robots" }).content = robots;
+    }
+    function routeFromPath(pathname) {
+      const p = pathname === "/" ? "/" : pathname.replace(/\/$/, "");
+      return Object.keys(ROUTE_PATHS).find(k => ROUTE_PATHS[k] === p) || null;
+    }
+    function hasAuthRecoveryHash() {
+      const h = window.location.hash || "";
+      return /(?:^|[&#?])(?:type=recovery|access_token=|refresh_token=)/i.test(h);
+    }
+    function applyInitialPathRoute() {
+      const h = window.location.hash || "";
+      const protectedHash = h.startsWith("#invite=") || h.startsWith("#open_invite=") || h.startsWith("#ref=") || hasAuthRecoveryHash();
+      const route = !protectedHash ? routeFromPath(window.location.pathname) : null;
+      appState.route = route || "home";
+      if (route === "dashboard" && !currentUser()) { appState.route = "home"; window.__routeLoginPending = true; }
+      const path = ROUTE_PATHS[appState.route] || "/";
+      try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, "", path + window.location.search + window.location.hash); } catch (e) {}
+    }
     var navDepth = 0, navRestoring = false;
-    function navPush() { if (navRestoring) return; try { const st = JSON.stringify(appState); const cur = history.state; if (cur && cur.st === st) return; navDepth += 1; history.pushState({ st, d: navDepth }, ""); } catch (e) {} }
+    function navPush() { if (navRestoring) return; try { const st = JSON.stringify(appState); const cur = history.state; if (cur && cur.st === st) return; navDepth += 1; const path = ROUTE_PATHS[appState.route]; history.pushState({ st, d: navDepth }, "", (path || window.location.pathname) + window.location.search + window.location.hash); } catch (e) {} }
     window.addEventListener("popstate", ev => { const s = ev.state; if (!s || !s.st) return; try { navDepth = s.d || 0; const o = JSON.parse(s.st); try { closeModal(); } catch (e) {} navRestoring = true; navigate(o.route, o); navRestoring = false; } catch (e) { navRestoring = false; } });
     try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, ""); } catch (e) {}
     // G46: usage tracking (page names and click counts only, no content) + presence heartbeat. Logged-in users only.
@@ -3806,13 +3852,13 @@ async function showDisputeDetail(id, box) {
         <section class="max-w-7xl mx-auto px-4 py-10">
           <div class="flex items-center justify-between mb-6">
             <h2 class="text-2xl font-extrabold text-[#4A332A]">أقسام الخدمات</h2>
-            <button data-nav="explore" class="nav-btn text-sm font-bold text-[#B3746E] hover:underline">عرض الكل ←</button>
+            <a href="/experts" data-nav="explore" class="nav-btn text-sm font-bold text-[#B3746E] hover:underline">عرض الكل ←</a>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            <button data-nav="shop" class="nav-btn glass-card p-4 rounded-2xl text-right hover:border-[#C98E88] hover:-translate-y-0.5 transition flex flex-col gap-2 border-[#C89D54]">
+            <a href="/store" data-nav="shop" class="nav-btn glass-card p-4 rounded-2xl text-right hover:border-[#C98E88] hover:-translate-y-0.5 transition flex flex-col gap-2 border-[#C89D54]">
               <span class="text-2xl">🛍️</span>
               <span class="font-bold text-sm text-[#4A332A] leading-snug">المتجر</span>
-            </button>
+            </a>
             ${activeCats.map(c => `
               <button data-cat="${c.id}" class="cat-card glass-card p-4 rounded-2xl text-right hover:border-[#C98E88] hover:-translate-y-0.5 transition flex flex-col gap-2">
                 <span class="text-2xl">${c.icon}</span>
@@ -3836,7 +3882,7 @@ async function showDisputeDetail(id, box) {
           ${(setTimeout(drawHomeShop, 0), "")}
           <div class="flex items-center justify-between mb-5">
             <h2 class="text-2xl font-extrabold text-[#4A332A]">🛍️ من متجر لمسة</h2>
-            <button data-nav="shop" class="nav-btn text-sm font-bold text-[#B3746E] hover:underline">عرض كل المنتجات ←</button>
+            <a href="/store" data-nav="shop" class="nav-btn text-sm font-bold text-[#B3746E] hover:underline">عرض كل المنتجات ←</a>
           </div>
           <div id="homeShopGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
         </section>
@@ -3870,7 +3916,7 @@ async function showDisputeDetail(id, box) {
         <section class="max-w-7xl mx-auto px-4 py-8">
           <div class="flex items-center justify-between mb-6">
             <h2 class="text-2xl font-extrabold text-[#4A332A]">مقدمات الخدمات الأعلى تقييماً</h2>
-            <button data-nav="explore" class="nav-btn text-sm font-bold text-[#B3746E] hover:underline">تصفح الجميع ←</button>
+            <a href="/experts" data-nav="explore" class="nav-btn text-sm font-bold text-[#B3746E] hover:underline">تصفح الجميع ←</a>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             ${topProviders.map(renderProviderCard).join("")}
@@ -4216,7 +4262,7 @@ async function showDisputeDetail(id, box) {
       if (!ad) {
         return `<section class="max-w-4xl mx-auto px-4 py-12 text-center space-y-4">
           <p class="text-lg font-bold text-[#4A332A]">الإعلان غير متوفر حالياً.</p>
-          <button data-nav="home" class="nav-btn btn-primary px-6 py-2.5 rounded-xl text-sm font-bold">العودة للرئيسية</button>
+          <a href="/" data-nav="home" class="nav-btn btn-primary px-6 py-2.5 rounded-xl text-sm font-bold">العودة للرئيسية</a>
         </section>`;
       }
       const u = currentUser();
@@ -4227,7 +4273,7 @@ async function showDisputeDetail(id, box) {
       return `
         <section class="max-w-6xl mx-auto px-4 py-8 space-y-8">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <button data-nav="home" class="nav-btn inline-flex items-center gap-1.5 text-xs font-bold text-[#6D1A36] hover:underline">→ العودة إلى الرئيسية</button>
+            <a href="/" data-nav="home" class="nav-btn inline-flex items-center gap-1.5 text-xs font-bold text-[#6D1A36] hover:underline">→ العودة إلى الرئيسية</a>
             ${editable ? `
               <button id="editThisAdBtn" data-edit-ad-modal="${ad.id}" class="px-4 py-2 rounded-xl bg-[#C89D54] text-white text-xs font-extrabold shadow-sm hover:opacity-90 transition">✏️ تعديل صورة وتفاصيل البازار</button>
             ` : ""}
@@ -4369,7 +4415,7 @@ async function showDisputeDetail(id, box) {
 
       return `
         <section class="max-w-6xl mx-auto px-4 py-8 space-y-8">
-          <button data-nav="explore" class="nav-btn text-sm font-bold text-[#735447] hover:text-[#4A332A]">→ العودة لقائمة الخبيرات</button>
+          <a href="/experts" data-nav="explore" class="nav-btn text-sm font-bold text-[#735447] hover:text-[#4A332A]">→ العودة لقائمة الخبيرات</a>
 
           <!-- Profile Header -->
           <div class="glass-card rounded-3xl p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
@@ -4666,7 +4712,7 @@ async function showDisputeDetail(id, box) {
           <div class="glass-card p-5 rounded-3xl space-y-4 border border-[#E8DACA]">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div><h2 class="text-lg font-extrabold text-[#4A332A]">إدارة طلباتي وحجوزاتي</h2><p class="text-xs text-[#735447] mt-1">تابعي حالة طلبات الخدمات ومواعيدك الأخيرة.</p></div>
-              <button data-nav="explore" class="nav-btn btn-rose px-3 py-2 rounded-xl text-xs font-bold">+ طلب خدمة جديدة</button>
+              <a href="/experts" data-nav="explore" class="nav-btn btn-rose px-3 py-2 rounded-xl text-xs font-bold">+ طلب خدمة جديدة</a>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
               <div class="p-3 rounded-2xl bg-[#FBF7F2]"><div class="text-lg font-extrabold text-[#4A332A]">${bookings.length}</div><div class="text-[#735447]">كل الطلبات</div></div>
@@ -4727,7 +4773,7 @@ async function showDisputeDetail(id, box) {
               <h1 class="text-2xl font-extrabold text-[#4A332A]">مرحباً ${esc(user.full_name)} 🌷</h1>
               <p class="text-sm text-[#735447]">حساب عميلة • ${esc(user.city)} • ${myBookings.length} حجوزات</p>
             </div>
-            <button data-nav="explore" class="nav-btn btn-rose px-4 py-2 rounded-xl text-sm font-bold">+ حجز خدمة جديدة</button>
+            <a href="/experts" data-nav="explore" class="nav-btn btn-rose px-4 py-2 rounded-xl text-sm font-bold">+ حجز خدمة جديدة</a>
           </div>
 
           <div id="clientDiscountBox" class="glass-card p-6 rounded-3xl hidden"></div>
@@ -6790,7 +6836,7 @@ async function showDisputeDetail(id, box) {
                 ${filterBtns.map(b => `
                   <button data-ad-filter="${b.k}" class="ad-strip-filter-btn px-2 py-0.5 rounded-full text-[10px] font-bold transition ${visualAdFilter === b.k ? "bg-[#4A332A] text-[#EFE0C3]" : "bg-white text-[#735447] border border-[#E8DACA] hover:bg-[#EFE0C3]/40"}">${b.t}</button>
                 `).join("")}
-                ${u && (u.role === "admin" || u.role === "moderator" || u.role === "merchant") ? `<button data-nav="dashboard" class="nav-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#C89D54] text-white hover:opacity-90">${u.role === "merchant" ? "+ لوحة التاجرات" : "+ إدارة"}</button>` : ""}
+                ${u && (u.role === "admin" || u.role === "moderator" || u.role === "merchant") ? `<a href="/dashboard" data-nav="dashboard" class="nav-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#C89D54] text-white hover:opacity-90">${u.role === "merchant" ? "+ لوحة التاجرات" : "+ إدارة"}</a>` : ""}
               </div>
             </div>
 
@@ -6834,7 +6880,7 @@ async function showDisputeDetail(id, box) {
               <span>🎁</span>
               <span>فترة تجريبية مجانية بالكامل لمدة ${tc.months} أشهر ${trialEnd ? "(حتى " + trialEnd + ")" : "من تاريخ تسجيلك"} — الباقة الماسية والإعلانات المميزة مجاناً!</span>
             </div>
-            <button data-nav="explore" class="nav-btn px-3 py-1 rounded-full bg-[#EFE0C3] text-[#4A332A] text-xs font-extrabold hover:bg-white transition">ابدئي التجربة مجاناً</button>
+            <a href="/experts" data-nav="explore" class="nav-btn px-3 py-1 rounded-full bg-[#EFE0C3] text-[#4A332A] text-xs font-extrabold hover:bg-white transition">ابدئي التجربة مجاناً</a>
           </div>
         </div>
       `;
@@ -6939,6 +6985,7 @@ async function showDisputeDetail(id, box) {
     }
 
     function renderMain() {
+      setRouteMeta(appState.route);
       renderTrialBanner();
       renderVisualAdStrip();
       const main = document.getElementById("appMain");
@@ -6976,7 +7023,11 @@ async function showDisputeDetail(id, box) {
       if (referralInput && waReferralBtn) waReferralBtn.onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent("انضمي إلى لمسة عبر رابط دعواتي: " + referralInput.value), "_blank", "noopener");
       if (document.getElementById("referralStats")) void loadReferralStats();
       document.querySelectorAll(".nav-btn").forEach(b => {
-        b.onclick = () => navigate(b.dataset.nav, b.dataset.nav === "shop" ? { shopMerchant: null } : {});
+        b.onclick = ev => {
+          if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
+          ev.preventDefault();
+          navigate(b.dataset.nav, b.dataset.nav === "shop" ? { shopMerchant: null } : {});
+        };
       });
       document.querySelectorAll(".footer-action-btn").forEach(b => {
         b.onclick = () => {
@@ -7994,8 +8045,10 @@ async function showDisputeDetail(id, box) {
 
     // Boot
     captureReferralHash();
+    applyInitialPathRoute();
     renderHeader();
     renderMain();
+    if (window.__routeLoginPending) { window.__routeLoginPending = false; setTimeout(() => showLoginModal(), 0); }
     void syncCoreDataFromSupabase().then(changed => { if (changed) { renderHeader(); renderMain(); } });
     initializeAdminAuth();
     (function openInviteFromHash() {
