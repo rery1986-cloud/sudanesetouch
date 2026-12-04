@@ -3175,6 +3175,8 @@ async function showDisputeDetail(id, box) {
         store_name: profile.store_name || "",
         password: null,
         is_active: profile.is_active !== false,
+        account_type: profile.account_type || "",
+        profile_created_at: profile.created_at || null,
         is_demo: false
       };
       if (existing) Object.assign(existing, appUser);
@@ -3293,8 +3295,83 @@ async function showDisputeDetail(id, box) {
       };
     }
 
+    async function handleGoogleSignedIn(authUser, appUser) {
+      if (!authUser || !appUser) return false;
+      let isNewGoogleClient = false;
+      try {
+        const createdAt = appUser.profile_created_at ? new Date(appUser.profile_created_at).getTime() : 0;
+        const isRecent = createdAt > Date.now() - 2 * 60 * 1000;
+        const { data: bookingRows, error: bookingError } = await supabaseClient
+          .from("bookings")
+          .select("id")
+          .eq("customer_id", authUser.id)
+          .limit(1);
+        isNewGoogleClient = isRecent && appUser.account_type === "client" && !bookingError && !(bookingRows || []).length && !localStorage.getItem("st_google_typed");
+      } catch (error) {
+        console.warn("Google new-user check failed:", error);
+      }
+      if (!isNewGoogleClient) return false;
+      openModal(`
+        <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">كيف تريدين استخدام لمسة؟</h2>
+        <p class="text-xs text-[#735447] mb-4">اختاري نوع الاستخدام وأدخلي رقم جوالك لإكمال إعداد الحساب.</p>
+        <form id="googleRoleForm" class="space-y-3">
+          <input name="phone" required minlength="6" inputmode="tel" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm" placeholder="رقم الجوال" />
+          <div class="grid grid-cols-1 gap-2">
+            <button type="button" data-google-role="client" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">عميلة</button>
+            <button type="button" data-google-role="provider" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">مقدمة خدمة</button>
+            <button type="button" data-google-role="merchant" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">تاجرة</button>
+          </div>
+        </form>
+      `);
+      document.querySelectorAll("[data-google-role]").forEach(button => {
+        button.onclick = async () => {
+          const phone = String(document.querySelector('#googleRoleForm input[name="phone"]')?.value || "").trim();
+          if (!phone) return showToast("رقم الجوال مطلوب", "error");
+          const role = button.dataset.googleRole;
+          try {
+            button.disabled = true;
+            localStorage.setItem("st_google_typed", "1");
+            const update = await supabaseClient.auth.updateUser({ data: role === "client" ? { phone } : { role, phone } });
+            if (update.error) throw update.error;
+            if (role !== "client") {
+              await new Promise(resolve => setTimeout(resolve, 2000));
+              const refreshed = await supabaseClient.auth.getUser();
+              const refreshedAppUser = refreshed.data?.user ? await activateSupabaseUser(refreshed.data.user) : null;
+              if (refreshedAppUser?.role && refreshedAppUser.role !== "client") {
+                closeModal();
+                renderHeader();
+                navigate("dashboard");
+                showToast("تم تحديث نوع حسابكِ بنجاح");
+                return;
+              }
+              closeModal();
+              openModal('<div class="text-center space-y-4"><p class="text-sm font-bold text-[#4A332A]">تم تسجيلك كعميلة. لتحويل حسابك إلى مقدمة خدمة أو تاجرة تواصلي مع الدعم</p><button type="button" id="googleRoleSupportBtn" class="px-4 py-2.5 rounded-xl bg-[#4A332A] text-white font-bold text-sm">التواصل مع الدعم</button></div>');
+              document.getElementById("googleRoleSupportBtn").onclick = () => { closeModal(); document.querySelector('[data-action="support"]')?.click(); };
+              return;
+            }
+            closeModal();
+            showToast("تم حفظ بياناتكِ كعميلة");
+          } catch (error) {
+            console.error("Google account setup failed:", error);
+            showToast("تعذر حفظ اختيار الحساب. حاولي مجدداً.", "error");
+            button.disabled = false;
+          }
+        };
+      });
+      return true;
+    }
+
+    function handleGoogleOAuthError() {
+      if (localStorage.getItem("st_google_flow") !== "1") return;
+      const raw = `${window.location.search || ""}&${window.location.hash || ""}`;
+      if (!/(?:[?&#])(error|error_description)=/i.test(raw)) return;
+      localStorage.removeItem("st_google_flow");
+      showToast("تعذر الدخول بحساب Google، جرّبي البريد وكلمة المرور", "error");
+    }
+
     async function initializeAdminAuth() {
       if (!supabaseClient) return;
+      handleGoogleOAuthError();
       supabaseClient.auth.onAuthStateChange((event, nextSession) => {
         if (event === "PASSWORD_RECOVERY" && nextSession?.user?.email?.toLowerCase() === ADMIN_EMAIL) {
           adminPasswordRecoveryPending = true;
@@ -3305,13 +3382,19 @@ async function showDisputeDetail(id, box) {
         } else if (event === "SIGNED_IN" && nextSession?.user) {
           setTimeout(async () => {
             if (nextSession.user.email?.toLowerCase() === ADMIN_EMAIL) {
+              localStorage.removeItem("st_google_flow");
               if (await activateVerifiedAdmin(nextSession.user)) return;
               return;
             }
+            const googleFlow = localStorage.getItem("st_google_flow") === "1";
             const appUser = await activateSupabaseUser(nextSession.user);
             if (appUser) {
+              if (googleFlow) {
+                localStorage.removeItem("st_google_flow");
+                await handleGoogleSignedIn(nextSession.user, appUser);
+              }
               renderHeader();
-              renderMain();
+              navigate("dashboard");
               return;
             }
             const { error: signOutError } = await supabaseClient.auth.signOut();
@@ -3333,8 +3416,16 @@ async function showDisputeDetail(id, box) {
         if (!isAdminSession && session.user.email?.toLowerCase() !== ADMIN_EMAIL) {
           const appUser = await activateSupabaseUser(session.user);
           if (appUser) {
-            renderHeader();
-            renderMain();
+            const googleFlow = localStorage.getItem("st_google_flow") === "1";
+            if (googleFlow) {
+              localStorage.removeItem("st_google_flow");
+              await handleGoogleSignedIn(session.user, appUser);
+              renderHeader();
+              navigate("dashboard");
+            } else {
+              renderHeader();
+              renderMain();
+            }
           }
         }
       }
@@ -5888,6 +5979,18 @@ async function showDisputeDetail(id, box) {
     // =========================================================================
     // 7. MODALS (AUTH, BOOKING, REVIEW, REPORT, NOTIFICATIONS, CHAT)
     // =========================================================================
+    async function startGoogleOAuth() {
+      try {
+        localStorage.setItem("st_google_flow", "1");
+        const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + "/" } });
+        if (error) throw error;
+      } catch (error) {
+        localStorage.removeItem("st_google_flow");
+        console.error("Google OAuth start failed:", error);
+        showToast("تعذر الدخول بحساب Google، جرّبي البريد وكلمة المرور", "error");
+      }
+    }
+
     function showLoginModal() {
       openModal(`
         <h2 class="text-xl font-extrabold text-[#4A332A] mb-4">تسجيل الدخول إلى لَمْسَة</h2>
@@ -5901,6 +6004,8 @@ async function showDisputeDetail(id, box) {
           <button type="button" id="adminResendConfirmationBtn" class="hidden w-full text-xs font-bold text-[#735447] hover:underline">إعادة إرسال رسالة تأكيد البريد الإلكتروني</button>
           <a id="adminCredentialsLink" href="admin-credentials.html" target="_blank" rel="noopener noreferrer" class="hidden block w-full rounded-xl border border-[#C89D54]/60 bg-[#EFE0C3]/60 px-3 py-2.5 text-center text-xs font-extrabold text-[#4A332A] hover:bg-[#EFE0C3]">تهيئة حساب الإدارة بالبريد</a>
         </form>
+        <div class="flex items-center gap-2 my-3 text-[11px] text-[#735447]"><span class="h-px bg-[#E8DACA] flex-1"></span><span>أو</span><span class="h-px bg-[#E8DACA] flex-1"></span></div>
+        <button type="button" id="googleLoginBtn" class="w-full py-2.5 rounded-xl border border-[#C89D54] bg-white text-[#4A332A] font-bold text-sm">المتابعة بحساب Google</button>
         <button type="button" id="loginToRegisterBtn" class="mt-3 w-full text-xs font-bold text-[#A96B65] hover:underline">ليس لديكِ حساب؟ أنشئي حساباً</button>
       `);
       const emailInput = document.querySelector('#loginForm input[name="email"]');
@@ -5910,6 +6015,7 @@ async function showDisputeDetail(id, box) {
         document.getElementById("adminResendConfirmationBtn").classList.toggle("hidden", !isAdmin);
         document.getElementById("adminCredentialsLink").classList.toggle("hidden", !isAdmin);
         document.getElementById("publicForgotPasswordBtn").classList.toggle("hidden", isAdmin);
+        document.getElementById("googleLoginBtn").classList.toggle("hidden", isAdmin);
         if (isAdmin) document.getElementById("publicResendConfirmationBtn").classList.add("hidden");
       };
       bindEmailInput(emailInput);
@@ -5917,6 +6023,7 @@ async function showDisputeDetail(id, box) {
       emailInput?.addEventListener("blur", syncAuthControls);
       syncAuthControls();
       document.getElementById("loginToRegisterBtn").onclick = () => { closeModal(); showRegisterModal(); };
+      document.getElementById("googleLoginBtn").onclick = () => startGoogleOAuth();
       document.getElementById("publicForgotPasswordBtn").onclick = async () => {
         if (!supabaseClient) return showToast("خدمة إعادة تعيين كلمة المرور غير متاحة حالياً", "error");
         const email = readEmail(emailInput ? emailInput.value : "");
@@ -6042,8 +6149,11 @@ async function showDisputeDetail(id, box) {
           <input name="confirm_password" type="password" minlength="6" required placeholder="تأكيد كلمة المرور" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <button type="submit" class="btn-rose w-full py-2.5 rounded-xl font-bold text-sm">إنشاء الحساب</button>
         </form>
+        <div class="flex items-center gap-2 my-3 text-[11px] text-[#735447]"><span class="h-px bg-[#E8DACA] flex-1"></span><span>أو</span><span class="h-px bg-[#E8DACA] flex-1"></span></div>
+        <button type="button" id="googleRegisterBtn" class="w-full py-2.5 rounded-xl border border-[#C89D54] bg-white text-[#4A332A] font-bold text-sm">المتابعة بحساب Google</button>
       `);
       bindEmailInput(document.querySelector("#regForm input[name=\"email\"]"));
+      document.getElementById("googleRegisterBtn").onclick = () => startGoogleOAuth();
       document.getElementById("regCountrySelect").onchange = e => {
         document.getElementById("regCitySelect").innerHTML = renderCityOptions(e.target.value, "", false);
       };
