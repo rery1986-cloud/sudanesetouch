@@ -1003,7 +1003,7 @@
           <input name="city" maxlength="80" value="${esc(prof.city || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" placeholder="الموقع: الدولة أو المدينة (مثل مصر، جدة)" />
           <input name="district" maxlength="80" value="${esc(prof.district || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" placeholder="الحي (اختياري)" />
           <input name="contact_phone" maxlength="30" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="رقم التواصل (اتركيه فارغاً للإبقاء على رقمك الحالي)" />
-          <input name="store_email" type="email" maxlength="120" value="${esc(prof.store_email || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="بريد المتجر (يظهر للزوار، اختياري)" />
+          <input name="store_email" type="text" inputmode="email" autocomplete="email" maxlength="120" dir="ltr" value="${esc(prof.store_email || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="بريد المتجر (يظهر للزوار، اختياري)" />
           <input name="tiktok" maxlength="200" value="${esc((prof.social_links || {}).tiktok || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="TikTok: @اسم_الحساب أو رابط" />
           <input name="instagram" maxlength="200" value="${esc((prof.social_links || {}).instagram || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="Instagram: @اسم_الحساب أو رابط" />
           <input name="snapchat" maxlength="200" value="${esc((prof.social_links || {}).snapchat || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="Snapchat: اسم الحساب أو رابط" />
@@ -1039,6 +1039,7 @@
               </div>
             </div>`).join("") || '<p class="text-xs text-[#735447]">لا توجد منتجات بعد.</p>'}
         </div>`;
+      bindEmailInput(document.querySelector('#storeProfileForm input[name="store_email"]'));
       document.getElementById("prodAddForm").onsubmit = async e => {
         e.preventDefault();
         const fd = new FormData(e.target); const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true;
@@ -1074,7 +1075,9 @@
         try {
           const upd = { business_name: String(fd.get("business_name") || "").trim(), city: String(fd.get("city") || "").trim(), district: String(fd.get("district") || "").trim(), description: String(fd.get("description") || "").trim() };
           const ph = String(fd.get("contact_phone") || "").trim(); if (ph) upd.contact_phone = ph;
-          upd.store_email = String(fd.get("store_email") || "").trim();
+          const storeEmail = cleanEmail(fd.get("store_email"));
+          if (storeEmail && !isValidEmail(storeEmail)) { btn.disabled = false; return showToast("تأكدي من صيغة البريد الإلكتروني", "error"); }
+          upd.store_email = storeEmail;
           const sl = {}; ["tiktok", "instagram", "snapchat", "facebook", "x", "website"].forEach(k => { const v = String(fd.get(k) || "").trim(); if (v) sl[k] = v; }); upd.social_links = sl;
           const lg = await upImg(fd.get("logo"), "logo"); if (lg) upd.avatar_url = lg;
           const cv = await upImg(fd.get("cover"), "cover"); if (cv) upd.cover_url = cv;
@@ -3185,6 +3188,33 @@ async function showDisputeDetail(id, box) {
         .replace(/'/g, "&#39;");
     }
 
+    function cleanEmail(value) {
+      return String(value ?? "")
+        .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00A0]/g, "")
+        .replace(/ /g, "")
+        .trim()
+        .toLowerCase();
+    }
+    function isValidEmail(email) {
+      if (!email || /\s/.test(email)) return false;
+      const at = email.split("@");
+      if (at.length !== 2 || !at[0] || !at[1]) return false;
+      const domain = at[1];
+      return domain.includes(".") && domain[0] !== "." && domain[domain.length - 1] !== ".";
+    }
+    function bindEmailInput(input) {
+      if (!input || input.dataset.emailCleanBound) return;
+      input.dataset.emailCleanBound = "1";
+      const normalize = () => { const value = cleanEmail(input.value); if (input.value !== value) input.value = value; };
+      input.addEventListener("input", normalize);
+      input.addEventListener("blur", normalize);
+      normalize();
+    }
+    function readEmail(value) {
+      const email = cleanEmail(value);
+      return isValidEmail(email) ? email : null;
+    }
+
     function currentUser() {
       return db.users.find(u => u.id === db.currentUserId) || null;
     }
@@ -3263,15 +3293,17 @@ async function showDisputeDetail(id, box) {
         <h2 class="text-xl font-extrabold text-[#4A332A] mb-1">🛡️ قبول دعوة المشرفة الإقليمية</h2>
         <p class="text-xs text-[#735447] mb-4">أدخلي البريد الذي استلم الدعوة وأنشئي كلمة مرور لحساب Supabase. لن تُحفظ كلمة المرور في المتصفح.</p>
         <form id="acceptInviteForm" class="space-y-3">
-          <input name="email" type="email" required class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="البريد الإلكتروني المدعو" />
+          <input name="email" type="text" inputmode="email" autocomplete="email" dir="ltr" required class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="البريد الإلكتروني المدعو" />
           <input name="phone" required class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="رقم الجوال" />
           <input name="pwd" type="password" minlength="6" required class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="كلمة المرور (6 أحرف فأكثر)" />
           <input name="confirm_pwd" type="password" minlength="6" required class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="تأكيد كلمة المرور" />
           <button type="submit" class="btn-rose w-full py-2.5 rounded-xl font-bold text-sm">إنشاء الحساب وتفعيل الدعوة</button>
         </form>
       `);
+      bindEmailInput(document.querySelector("#acceptInviteForm input[name=\"email\"]"));
       document.getElementById("acceptInviteForm").onsubmit = async e => {
-        e.preventDefault(); const fd = new FormData(e.target); const email = String(fd.get("email") || "").trim().toLowerCase(); const phone = String(fd.get("phone") || "").trim(); const pwd = String(fd.get("pwd") || "");
+        e.preventDefault(); const fd = new FormData(e.target); const email = readEmail(fd.get("email")); const phone = String(fd.get("phone") || "").trim(); const pwd = String(fd.get("pwd") || "");
+        if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
         if (pwd !== String(fd.get("confirm_pwd") || "")) return showToast("كلمتا المرور غير متطابقتين", "error");
         const submit = e.target.querySelector("button[type=submit]"); submit.disabled = true;
         try {
@@ -3304,13 +3336,14 @@ async function showDisputeDetail(id, box) {
         </div>
         <form id="openInviteForm" class="space-y-3">
           <input name="full_name" required minlength="2" class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="الاسم الكامل" />
-          <input name="email" type="email" required class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="البريد الإلكتروني" />
+          <input name="email" type="text" inputmode="email" autocomplete="email" dir="ltr" required class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="البريد الإلكتروني" />
           <input name="phone" required minlength="6" class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="رقم الجوال" />
           <input name="pwd" type="password" minlength="6" required class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="كلمة المرور (6 أحرف فأكثر)" />
           <input name="confirm_pwd" type="password" minlength="6" required class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="تأكيد كلمة المرور" />
           <button type="submit" class="btn-rose w-full py-2.5 rounded-xl font-bold text-sm">إنشاء الحساب وتفعيل الدعوة</button>
         </form>
       `);
+      bindEmailInput(document.querySelector("#openInviteForm input[name=\"email\"]"));
       (async () => {
         try {
           const info = await supabaseClient.rpc("get_open_invitation_info", { p_token: token });
@@ -3330,7 +3363,8 @@ async function showDisputeDetail(id, box) {
       })();
       document.getElementById("openInviteForm").onsubmit = async e => {
         e.preventDefault(); const fd = new FormData(e.target);
-        const fullName = String(fd.get("full_name") || "").trim(), email = String(fd.get("email") || "").trim().toLowerCase(), phone = String(fd.get("phone") || "").trim(), pwd = String(fd.get("pwd") || "");
+        const fullName = String(fd.get("full_name") || "").trim(), email = readEmail(fd.get("email")), phone = String(fd.get("phone") || "").trim(), pwd = String(fd.get("pwd") || "");
+        if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
         if (pwd !== String(fd.get("confirm_pwd") || "")) return showToast("كلمتا المرور غير متطابقتين", "error");
         const submit = e.target.querySelector("button[type=submit]"); submit.disabled = true;
         try {
@@ -5116,7 +5150,7 @@ async function showDisputeDetail(id, box) {
               </div>
               <div class="sm:col-span-2">
                 <label class="block text-[11px] font-bold text-[#4A332A] mb-1">البريد الإلكتروني</label>
-                <input id="myProfEmail" type="email" value="${esc(me.email)}" class="w-full px-3 py-2 rounded-xl bg-white border text-xs" required />
+                <input id="myProfEmail" type="text" inputmode="email" autocomplete="email" dir="ltr" value="${esc(me.email)}" class="w-full px-3 py-2 rounded-xl bg-white border text-xs" required />
               </div>
               <div class="sm:col-span-2">
                 <label class="block text-[11px] font-bold text-[#4A332A] mb-1">رقم الجوال</label>
@@ -5166,7 +5200,7 @@ async function showDisputeDetail(id, box) {
 
             <form id="adminAddModForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA]">
               <input id="modNameInput" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs font-bold" placeholder="اسم الأدمن / المشرفة الكامل" required />
-              <input id="modEmailInput" type="email" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs" placeholder="البريد الإلكتروني (مثال: mod@lamsa.sa)" required />
+              <input id="modEmailInput" type="text" inputmode="email" autocomplete="email" dir="ltr" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs" placeholder="البريد الإلكتروني (مثال: mod@lamsa.sa)" required />
               <input id="modPhoneInput" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs" placeholder="رقم الجوال (مثال: +9665...)" required />
               <select id="modCountryInput" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs font-semibold">
                 ${renderCountryOptions(db.selectedCountry || "SA", false)}
@@ -5596,7 +5630,7 @@ async function showDisputeDetail(id, box) {
         <div id="loginRoleTabs" class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-2"></div>
         <p id="loginRoleHint" class="text-[11px] text-[#735447] mb-3"></p>
         <form id="loginForm" class="space-y-3">
-          <input name="email" type="email" required placeholder="البريد الإلكتروني" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
+          <input name="email" type="text" inputmode="email" autocomplete="email" dir="ltr" required placeholder="البريد الإلكتروني" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <input name="password" type="password" autocomplete="current-password" required placeholder="كلمة المرور" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <button type="submit" class="btn-primary w-full py-2.5 rounded-xl font-bold text-sm">دخول</button>
           <button type="button" id="adminForgotPasswordBtn" class="hidden w-full text-xs font-bold text-[#A96B65] hover:underline">نسيت كلمة المرور؟ إرسال رابط إعادة التعيين</button>
@@ -5626,13 +5660,14 @@ async function showDisputeDetail(id, box) {
         });
       }
       paintLoginRoles();
+      bindEmailInput(document.querySelector("#loginForm input[name=\"email\"]"));
 
       document.getElementById("loginToRegisterBtn").onclick = () => { closeModal(); showRegisterModal(selectedRole); };
       document.getElementById("publicForgotPasswordBtn").onclick = async () => {
         if (!supabaseClient) return showToast("خدمة إعادة تعيين كلمة المرور غير متاحة حالياً", "error");
         const emailInput = document.querySelector('#loginForm input[name="email"]');
-        const email = String(emailInput ? emailInput.value : "").trim().toLowerCase();
-        if (!email || !email.includes("@")) return showToast("اكتبي بريدك الإلكتروني في الخانة أولاً ثم اضغطي نسيت كلمة المرور", "warn");
+        const email = readEmail(emailInput ? emailInput.value : "");
+        if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
         const button = document.getElementById("publicForgotPasswordBtn");
         button.disabled = true;
         try {
@@ -5695,8 +5730,9 @@ async function showDisputeDetail(id, box) {
       document.getElementById("loginForm").onsubmit = async e => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        const email = fd.get("email").trim().toLowerCase();
+        const email = readEmail(fd.get("email"));
         const pwd = fd.get("password");
+        if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
         if (selectedRole === "admin" && email === ADMIN_EMAIL) {
           if (!supabaseClient) return showToast("خدمة تسجيل الدخول غير متاحة حالياً", "error");
           const { error } = await supabaseClient.auth.signInWithPassword({ email: ADMIN_EMAIL, password: pwd });
@@ -5739,7 +5775,7 @@ async function showDisputeDetail(id, box) {
             <option value="merchant">حساب تاجرة / صاحبة بازار (بخور، كابيه، شعاري، إكسسوارات، ثياب)</option>
           </select>
           <input name="full_name" required placeholder="الاسم الكامل" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
-          <input name="email" type="email" required placeholder="البريد الإلكتروني" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
+          <input name="email" type="text" inputmode="email" autocomplete="email" dir="ltr" required placeholder="البريد الإلكتروني" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <input name="phone" required placeholder="رقم الجوال (محفوظ بسرية ولا يظهر للعامة)" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <div class="grid grid-cols-2 gap-2">
             <select id="regCountrySelect" name="country" class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm font-semibold">
@@ -5761,6 +5797,7 @@ async function showDisputeDetail(id, box) {
           <button type="submit" class="btn-rose w-full py-2.5 rounded-xl font-bold text-sm">إنشاء الحساب</button>
         </form>
       `);
+      bindEmailInput(document.querySelector("#regForm input[name=\"email\"]"));
       document.getElementById("regCountrySelect").onchange = e => {
         document.getElementById("regCitySelect").innerHTML = renderCityOptions(e.target.value, "", false);
       };
@@ -5779,9 +5816,10 @@ async function showDisputeDetail(id, box) {
         e.preventDefault();
         const form = e.target;
         const fd = new FormData(form);
-        const email = String(fd.get("email") || "").trim().toLowerCase();
+        const email = readEmail(fd.get("email"));
         const password = String(fd.get("password") || "");
         const role = String(fd.get("role") || "client");
+        if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
         const referredBy = localStorage.getItem("st_referrer") || null;
         const registrationSource = referredBy ? "referral" : "direct";
         if (password !== String(fd.get("confirm_password") || "")) return showToast("كلمة المرور وتأكيدها غير متطابقين", "error");
@@ -6054,18 +6092,21 @@ async function showDisputeDetail(id, box) {
         '<input name="business_name" required maxlength="100" placeholder="اسم المتجر" class="px-2 py-1.5 rounded-lg bg-white border" />' +
         '<input name="city" maxlength="80" placeholder="الموقع: الدولة أو المدينة" class="px-2 py-1.5 rounded-lg bg-white border" />' +
         '<input name="contact_phone" maxlength="30" dir="ltr" placeholder="رقم التواصل (يظهر فقط بزر التواصل بعد الدخول)" class="px-2 py-1.5 rounded-lg bg-white border" />' +
-        '<input name="store_email" maxlength="120" dir="ltr" placeholder="بريد المتجر" class="px-2 py-1.5 rounded-lg bg-white border" />' +
+        '<input name="store_email" type="text" inputmode="email" autocomplete="email" maxlength="120" dir="ltr" placeholder="بريد المتجر" class="px-2 py-1.5 rounded-lg bg-white border" />' +
         '<textarea name="description" rows="3" maxlength="600" placeholder="نبذة عن المتجر" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border"></textarea>' +
         '<label class="font-bold">الشعار<input name="logo" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>' +
         '<label class="font-bold">الغلاف<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>' +
         '<label class="sm:col-span-2 text-[11px] font-bold"><input name="hidden" type="checkbox" /> إخفاء المتجر حتى أوافق عليه</label>' +
         '<button type="submit" class="sm:col-span-2 btn-primary py-2 rounded-xl font-extrabold">إنشاء المتجر</button></form></div>');
       const fm = document.getElementById("admNewStore"); if (!fm) return;
+      bindEmailInput(fm.querySelector('input[name="store_email"]'));
       fm.onsubmit = async e => {
         e.preventDefault();
         const fd = new FormData(fm); const btn = fm.querySelector("button[type=submit]"); btn.disabled = true;
         try {
-          const f = { business_name: String(fd.get("business_name") || "").trim(), city: String(fd.get("city") || "").trim(), contact_phone: String(fd.get("contact_phone") || "").trim(), store_email: String(fd.get("store_email") || "").trim(), description: String(fd.get("description") || "").trim() };
+          const storeEmail = cleanEmail(fd.get("store_email"));
+          if (storeEmail && !isValidEmail(storeEmail)) { btn.disabled = false; return showToast("تأكدي من صيغة البريد الإلكتروني", "error"); }
+          const f = { business_name: String(fd.get("business_name") || "").trim(), city: String(fd.get("city") || "").trim(), contact_phone: String(fd.get("contact_phone") || "").trim(), store_email: storeEmail, description: String(fd.get("description") || "").trim() };
           if (!f.business_name) throw new Error("اسم المتجر مطلوب");
           if (fd.get("hidden")) f.verification_status = "pending";
           const lg = await admUpImg(fd.get("logo"), "logo"); if (lg) f.avatar_url = lg;
@@ -6085,7 +6126,7 @@ async function showDisputeDetail(id, box) {
       const m = mr.data, sl = m.social_links || {}, prods = pr.data || [];
       const phr = await supabaseClient.rpc("get_merchant_contact", { p_merchant_id: mid }); const phone = phr.data || "";
       const pa = await supabaseClient.rpc("admin_product_activity", { p_merchant_id: mid }); const pact = {}; (pa.data || []).forEach(a => { pact[a.product_id] = a.contacts; });
-      const inp = (n, v, ph, ltr) => '<input name="' + n + '" value="' + esc(v || "") + '" placeholder="' + ph + '" maxlength="300" class="px-2 py-1.5 rounded-lg bg-white border w-full"' + (ltr ? ' dir="ltr"' : "") + " />";
+      const inp = (n, v, ph, ltr) => '<input name="' + n + '" value="' + esc(v || "") + '" placeholder="' + ph + '" maxlength="300" class="px-2 py-1.5 rounded-lg bg-white border w-full"' + (n === "store_email" ? ' type="text" inputmode="email" autocomplete="email"' : "") + (ltr ? ' dir="ltr"' : "") + " />";
       const img = (u, c) => (u ? '<img src="' + esc(u) + '" class="' + c + ' object-cover rounded-lg border" />' : "");
       box.innerHTML = '<div class="max-h-[75vh] overflow-y-auto space-y-3 pr-1">' +
         '<h2 class="text-lg font-extrabold text-[#4A332A]">🏪 ' + esc(m.business_name || m.display_name || "") + "</h2>" +
@@ -6117,11 +6158,15 @@ async function showDisputeDetail(id, box) {
           '<label class="sm:col-span-3 text-[11px] font-bold">صورة جديدة (اختياري)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>' +
           '<button type="submit" class="sm:col-span-2 btn-primary py-1.5 rounded-lg font-bold">حفظ المنتج</button>' +
           '<button type="button" data-prod-del-adm="' + esc(p.id) + '" class="sm:col-span-1 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold">حذف</button></form>').join("") || '<p class="text-[11px]">لا توجد منتجات.</p>') + "</div>";
+      bindEmailInput(document.querySelector('#admStoreForm input[name="store_email"]'));
+      bindEmailInput(document.getElementById("admLinkEmail"));
       document.getElementById("admStoreForm").onsubmit = async e => {
         e.preventDefault();
         const fd = new FormData(e.target); const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true;
         try {
-          const f = { business_name: String(fd.get("business_name") || "").trim(), city: String(fd.get("city") || "").trim(), district: String(fd.get("district") || "").trim(), description: String(fd.get("description") || "").trim(), store_email: String(fd.get("store_email") || "").trim() };
+          const storeEmail = cleanEmail(fd.get("store_email"));
+          if (storeEmail && !isValidEmail(storeEmail)) { btn.disabled = false; return showToast("تأكدي من صيغة البريد الإلكتروني", "error"); }
+          const f = { business_name: String(fd.get("business_name") || "").trim(), city: String(fd.get("city") || "").trim(), district: String(fd.get("district") || "").trim(), description: String(fd.get("description") || "").trim(), store_email: storeEmail };
           if (!f.business_name) throw new Error("اسم المتجر مطلوب");
           const ph0 = String(fd.get("contact_phone") || "").trim(); if (ph0) f.contact_phone = ph0;
           const sl2 = {}; ["tiktok", "instagram", "snapchat", "facebook", "x", "website"].forEach(k => { const v = String(fd.get(k) || "").trim(); if (v) sl2[k] = v; }); f.social_links = sl2;
@@ -6141,8 +6186,8 @@ async function showDisputeDetail(id, box) {
       };
       const lb = document.getElementById("admLinkBtn");
       if (lb) lb.onclick = async () => {
-        const em = String((document.getElementById("admLinkEmail") || {}).value || "").trim();
-        if (!em) return showToast("اكتبي بريد الحساب", "error");
+        const em = readEmail((document.getElementById("admLinkEmail") || {}).value || "");
+        if (!em) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
         const r = await supabaseClient.rpc("admin_link_store", { p_merchant_id: mid, p_email: em });
         if (r.error) return showToast("تعذر الربط: " + r.error.message, "error");
         showToast("تم ربط المتجر بالحساب"); void openAdmStore(mid);
@@ -7426,6 +7471,7 @@ async function showDisputeDetail(id, box) {
       const myProfTog = document.getElementById("myProfToggleBtn");
       if (myProfTog && myProfForm) myProfTog.onclick = () => { window.__myProfOpen = !window.__myProfOpen; myProfForm.classList.toggle("hidden", !window.__myProfOpen); myProfTog.textContent = window.__myProfOpen ? "إغلاق" : "✏️ تعديل بياناتي"; };
       if (myProfForm) {
+        bindEmailInput(document.getElementById("myProfEmail"));
         myProfForm.onsubmit = async e => {
           e.preventDefault();
           const me = currentUser();
@@ -7442,8 +7488,9 @@ async function showDisputeDetail(id, box) {
           } else if (curPwd !== me.password) {
             return showToast("كلمة المرور الحالية غير صحيحة — لم يتم تأكيد هويتكِ", "error");
           }
-          const newEmail = document.getElementById("myProfEmail").value.trim().toLowerCase();
-          if (!isSuperAdmin && me.auth_user_id && newEmail !== String(me.email || "").toLowerCase()) {
+          const newEmail = readEmail(document.getElementById("myProfEmail").value);
+          if (!newEmail) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
+          if (!isSuperAdmin && me.auth_user_id && newEmail !== cleanEmail(me.email || "")) {
             return showToast("تغيير البريد غير متاح من هذه الصفحة", "error");
           }
           if (isSuperAdmin && newEmail !== ADMIN_EMAIL) {
@@ -7515,11 +7562,13 @@ async function showDisputeDetail(id, box) {
       if (modCityInput) modCityInput.onchange = () => { if (regionInput) regionInput.value = getRegionByCity(modCityInput.value); };
       const addModForm = document.getElementById("adminAddModForm");
       if (addModForm) {
+        bindEmailInput(document.getElementById("modEmailInput"));
         addModForm.onsubmit = async e => {
           e.preventDefault(); const me = currentUser();
           if (!me || me.role !== "admin") return showToast("صلاحية إضافة الأدمنز حصرية للإدارة فقط", "error");
           if (!supabaseClient) return showToast("خدمة Supabase غير متاحة حالياً", "error");
-          const email = document.getElementById("modEmailInput").value.trim().toLowerCase();
+          const email = readEmail(document.getElementById("modEmailInput").value);
+          if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
           const perms = Array.from(addModForm.querySelectorAll('input[name="mod_perm"]:checked')).map(c => c.value);
           const fullName = document.getElementById("modNameInput").value.trim(); const phone = document.getElementById("modPhoneInput").value.trim();
           const country = document.getElementById("modCountryInput").value || "SA"; const city = document.getElementById("modCityInput").value.trim() || getCitiesByCountry(country)[0]; const region = getRegionByCity(city);
