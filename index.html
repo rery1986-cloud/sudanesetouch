@@ -2066,7 +2066,7 @@ function purgeDemoProv() {
       wa.addEventListener("click", () => setTimeout(() => pop.remove(), 300));
       document.body.appendChild(pop);
     });
-    const AOV_TABS = [["summary", "📊 ملخص"], ["clients", "العميلات"], ["providers", "مقدمات الخدمة"], ["merchants", "التاجرات"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفات"]];
+    const AOV_TABS = [["summary", "📊 ملخص"], ["clients", "العميلات"], ["providers", "مقدمات الخدمة"], ["merchants", "التاجرات"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفات"], ["incomplete", "⏳ غير المكتملات"]];
     const AOV_COLS = {
       clients: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الجوال", x => aovLtr(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحجوزات", x => aovN(x.bookings_as_client)], ["التسجيل", x => aovD(x.created_at)], ["آخر دخول", x => aovD(x.last_sign_in_at || x.last_login_at)], ["الحالة", x => aovSt(x.account_status)]],
       providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovMail(x.email)], ["الجوال", x => aovTel(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التقييم", x => aovN(x.rating)], ["الحجوزات", x => aovN(x.bookings_as_provider)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("provider", x.provider_id, x.provider_status)]],
@@ -2228,6 +2228,24 @@ function purgeDemoProv() {
         await renderAdmComplaints(body);
       };
     }
+    async function renderAdmIncomplete(body) {
+      const r = await supabaseClient.rpc("admin_list_incomplete");
+      if (r.error) { body.textContent = "تعذر تحميل غير المكتملات: " + r.error.message; return; }
+      const rows = (Array.isArray(r.data) ? r.data : []).map(x => {
+        const gaps = Array.isArray(x.gaps) ? x.gaps.filter(Boolean).map(String) : [];
+        return { x, gaps };
+      }).filter(y => y.gaps.length).sort((a, b) => {
+        const ak = a.x.kind === "merchant" ? 0 : 1, bk = b.x.kind === "merchant" ? 0 : 1;
+        return ak - bk || String(a.x.name || "").localeCompare(String(b.x.name || ""), "ar");
+      });
+      const card = y => {
+        const x = y.x, isMerchant = x.kind === "merchant", template = isMerchant ? "incomplete_store" : "incomplete_profile";
+        const details = y.gaps.join("، ");
+        const wa = x.phone ? '<a href="' + esc(adminWaHref(x.phone, template, { name: x.name, details, city: x.city })) + '" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-emerald-600 text-white font-bold">💬 واتساب</a>' : "";
+        return '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(x.name || "-") + '</strong><span class="px-2 py-1 rounded-full bg-[#EFE0C3] font-bold">' + (isMerchant ? "تاجرة" : "مقدمة خدمة") + '</span></div><div class="text-xs text-[#735447]">المدينة: ' + esc(x.city || "-") + '</div><div class="text-xs text-[#735447]">الجوال: ' + (x.phone ? aovTel(x.phone, template) : "-") + '</div><div class="text-xs text-[#4A332A] whitespace-pre-wrap break-words"><strong>الناقص:</strong> ' + esc(details) + '</div>' + (wa ? '<div class="pt-1">' + wa + '</div>' : '') + '</article>';
+      };
+      body.innerHTML = '<div class="mb-3 p-3 rounded-2xl bg-[#EFE0C3] text-sm font-extrabold text-[#4A332A]">عدد الحسابات الناقصة: ' + aovN(rows.length) + '</div>' + (rows.length ? '<div class="space-y-3">' + rows.map(card).join("") + '</div>' : '<p class="text-xs text-[#735447]">لا توجد حسابات ناقصة.</p>');
+    }
     async function renderAdmOvInner() {
       const body = document.getElementById("admOvBody"); if (!body) return;
       document.querySelectorAll(".adm-ov-tab").forEach(b => { b.className = "adm-ov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold " + (b.dataset.t === aovTab ? "bg-[#4A332A] text-white" : "bg-[#EFE0C3] text-[#4A332A]"); });
@@ -2242,6 +2260,7 @@ function purgeDemoProv() {
       if (aovTab === "subs") { await renderAdmSubs(body); return; }
       if (aovTab === "disputes") { await renderDisputesStaff(body); return; }
       if (aovTab === "complaints") { await renderAdmComplaints(body); return; }
+      if (aovTab === "incomplete") { await renderAdmIncomplete(body); return; }
       if (aovTab === "staff") { await renderStaffChat(body); return; }
       if (aovTab === "stores") { await renderAdmStores(body); return; }
       if (aovTab === "activity") { await renderAdmActivity(body); return; }
