@@ -917,10 +917,7 @@
         reports: [
           { id: 1, reporter_id: 2, target_type: "review", target_id: 5, reason: "مراجعة تجريبية للفحص الإداري", status: "open", admin_note: "" }
         ],
-        promotions: [
-          { id: 1, title: "باقة العروس السودانية المتكاملة", subtitle: "خصم 20% على الحنة + الدلكة + المكياج في الرياض وجدة", discount_percent: 20, promo_code: "", provider_id: 1, banner_type: "offer", is_active: true, expires_at: "2026-12-30" },
-          { id: 2, title: "إعلان ممول: إطلالة الجرتق مع رندا", subtitle: "رموش مجانية مع كل باقة مكياج عروس", discount_percent: 15, promo_code: "", provider_id: 2, banner_type: "ad", is_active: true, expires_at: "2026-12-15" }
-        ],
+        promotions: [],
         monetization: {
           commission_rate: 12,
           payment_gateway_enabled: false,
@@ -939,6 +936,7 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.providerProfiles)) {
+            parsed.promotions = (Array.isArray(parsed.promotions) ? parsed.promotions : []).filter(p => !p || (p.title !== "باقة العروس السودانية المتكاملة" && p.title !== "إعلان ممول: إطلالة الجرتق مع رندا"));
             const init = createInitialDB();
             if (!parsed.selectedCountry) parsed.selectedCountry = getCountryByCity(parsed.selectedCity || "الرياض");
             parsed.providerProfiles.forEach(p => { if (!p.country) p.country = getCountryByCity(p.city); });
