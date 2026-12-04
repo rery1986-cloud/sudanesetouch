@@ -2683,7 +2683,7 @@ async function showDisputeDetail(id, box) {
       coreSyncInFlight = (async () => {
         try {
           const [{ data: remoteProviders, error: pe }, { data: remoteServices, error: se }, { data: remoteWorks }] = await Promise.all([
-            selProv("id, user_id, display_name, bio, service_categories, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused"),
+            selProv("id, user_id, display_name, bio, service_categories, contact_phone, working_hours, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused"),
             supabaseClient.from("service_offers").select("*").eq("status", "published"),
             supabaseClient.from("portfolio_items").select("id, provider_id, image_url, caption, created_at")
           ]);
@@ -2695,7 +2695,7 @@ async function showDisputeDetail(id, box) {
             const localUserId = localUserId0 || local?.user_id || null;
             if (!local) { local = { id: db.providerProfiles.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1, user_id: localUserId }; db.providerProfiles.push(local); }
             const cityName = row.city || local.city || "";
-            Object.assign(local, { subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", specialties: Array.isArray(row.service_categories) ? row.service_categories : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ASSETS.hero), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false });
+            Object.assign(local, { subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", contact_phone: row.contact_phone || local.contact_phone || "", working_hours: row.working_hours || local.working_hours || "", specialties: Array.isArray(row.service_categories) ? row.service_categories : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ASSETS.hero), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false });
           });
           if (Array.isArray(remoteProviders)) {
             const remoteIds = new Set(remoteProviders.map(r => r.id));
@@ -2779,7 +2779,7 @@ async function showDisputeDetail(id, box) {
     }
     async function ensureProviderRow(profile, authUserId) {
       if (!supabaseClient || !authUserId || !profile) return null;
-      const fields = { display_name: profile.display_name, bio: profile.bio || "", service_categories: Array.isArray(profile.specialties) ? profile.specialties : [], city: profile.city || "", district: profile.district || "" };
+      const fields = { display_name: profile.display_name, bio: profile.bio || "", service_categories: Array.isArray(profile.specialties) ? profile.specialties : [], contact_phone: profile.contact_phone || "", working_hours: profile.working_hours || "", city: profile.city || "", district: profile.district || "" };
       if (profile.avatar_dirty && profile.avatar_url) fields.avatar_url = profile.avatar_url;
       const { data: existing, error: ee } = await supabaseClient.from("service_providers").select("id").eq("user_id", authUserId).maybeSingle();
       if (ee) { console.warn("Supabase provider lookup failed:", ee.message); showToast("تعذر حفظ الملف على الخادم: " + ee.message, "error"); return null; }
@@ -4739,6 +4739,22 @@ async function showDisputeDetail(id, box) {
       box.textContent = `انضممن عبر رابطك: ${Number(stats.total || 0)} (منهن ${Number(stats.confirmed || 0)} مؤكدة)`;
     }
 
+    function providerProfileCompletion(p, services, works) {
+      const checks = [
+        !!String(p.avatar_url || "").trim(),
+        !!String(p.display_name || "").trim(),
+        !!String(p.city || "").trim(),
+        !!String(p.district || "").trim(),
+        !!String(p.bio || "").trim(),
+        Array.isArray(p.specialties) && p.specialties.length > 0,
+        !!String(p.contact_phone || "").trim(),
+        !!String(p.working_hours || "").trim(),
+        Array.isArray(services) && services.length > 0,
+        Array.isArray(works) && works.length > 0
+      ];
+      return Math.round(checks.filter(Boolean).length * 100 / 10);
+    }
+
     function renderProviderDashboard(user) {
       const p = db.providerProfiles.find(x => x.user_id === user.id);
       if (!p) return `<div class="p-8 text-center">لا يوجد ملف مهني.</div>`;
@@ -4754,6 +4770,89 @@ async function showDisputeDetail(id, box) {
 
       return `
         <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
+<!-- Guided provider profile editor -->
+          <section id="providerMyProfile" class="glass-card p-5 sm:p-6 rounded-3xl space-y-5 border-2 border-[#C89D54]/40">
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-2xl font-extrabold text-[#4A332A]">📋 ملفي</h2>
+                <span class="text-sm font-bold text-[#735447]">ملفك مكتمل بنسبة <strong>${providerProfileCompletion(p, mySvcs, myWorks)}%</strong></span>
+              </div>
+              <div class="h-3 w-full rounded-full bg-[#F3EAE0] overflow-hidden" role="progressbar" aria-label="اكتمال الملف" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${providerProfileCompletion(p, mySvcs, myWorks)}">
+                <div class="h-full rounded-full bg-[#6D1A36] transition-all" style="width:${providerProfileCompletion(p, mySvcs, myWorks)}%"></div>
+              </div>
+              <p class="text-xs text-[#735447]">أكملي الخطوات الثلاث ليظهر ملفك بصورة أوضح للعميلات.</p>
+            </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <form id="provProfileForm" class="glass-card p-5 rounded-3xl space-y-3">
+              <h2 class="text-lg font-extrabold text-[#4A332A]">1. بياناتي</h2>
+              <input name="display_name" value="${esc(p.display_name)}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الاسم المهني" required />
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select id="provProfileCountry" name="country" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm font-semibold">
+                  ${renderCountryOptions(p.country || getCountryByCity(p.city), false)}
+                </select>
+                <select id="provProfileCity" name="city" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm">
+                  ${renderCityOptions(p.country || getCountryByCity(p.city), p.city, false)}
+                </select>
+                <input name="district" list="dlDistricts" autocomplete="off" value="${esc(p.district)}" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الحي (اختاري أو اكتبي)" />
+              </div>
+              <input name="contact_phone" value="${esc(p.contact_phone || "")}" dir="ltr" inputmode="tel" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="رقم التواصل / واتساب بصيغة دولية" />
+              <input name="working_hours" value="${esc(p.working_hours || "")}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="أوقات العمل والمواعيد المتاحة" />
+              <div class="space-y-2">
+                <span class="text-xs font-bold text-[#735447]">التخصصات</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  ${db.categories.filter(c => c.is_active).map(c => `<label class="flex items-center gap-2 p-2 rounded-xl bg-[#FBF7F2] border border-[#E8DACA] text-xs font-semibold"><input type="checkbox" name="service_category" value="${esc(c.name_ar)}" ${Array.isArray(p.specialties) && p.specialties.includes(c.name_ar) ? "checked" : ""} class="h-4 w-4 accent-[#6D1A36]" />${esc(c.icon || "✨")} ${esc(c.name_ar)}</label>`).join("")}
+                </div>
+              </div>
+              <textarea name="bio" rows="2" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="نبذة عن خبرتك">${esc(p.bio)}</textarea>
+              <div class="flex items-center gap-3"><img id="provAvatarPreview" src="${esc(p.avatar_url || "")}" alt="" class="w-14 h-14 rounded-full object-cover border" /><label class="text-[11px] font-bold">صورة الملف الشخصي (اختاري صورة لتغييرها)<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp" class="block text-xs mt-1" /></label></div>
+              <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm font-bold">حفظ بياناتي</button>
+            </form>
+
+            <form id="addServiceForm" class="glass-card p-5 rounded-3xl space-y-3">
+              <h2 class="text-lg font-extrabold text-[#4A332A]">2. خدماتي وأسعاري</h2>
+              <select name="category_id" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm">
+                ${db.categories.filter(c => c.is_active).map(c => `<option value="${c.id}">${c.name_ar}</option>`).join("")}
+              </select>
+              <input name="title" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="اسم الخدمة" required />
+              <div class="grid grid-cols-2 gap-2">
+                <input name="price_sar" type="number" min="0" step="0.01" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="السعر (${currencyForProvider(p)})" required />
+                <input name="duration_min" type="number" min="5" step="1" value="60" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="المدة (دقيقة)" required />
+              </div>
+              <input name="description" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="وصف مختصر للخدمة" />
+              <label class="block text-xs font-bold text-[#735447]">صورة الخدمة (اختياري، مثل صورة الرموش أو الحنة)</label>
+              <input name="service_image" type="file" accept="image/jpeg,image/png,image/webp" class="text-xs" />
+              <button type="submit" class="btn-rose w-full py-2.5 rounded-xl text-sm font-bold">+ إضافة الخدمة</button>
+            </form>
+            <div id="mySvcSyncBox" class="glass-card p-4 rounded-3xl space-y-2 text-xs">
+              <h3 class="font-bold text-sm text-[#4A332A]">خدماتي وحالة الحفظ</h3>
+              ${mySvcs.length ? mySvcs.map(s => '<div class="flex items-center justify-between gap-2"><span class="font-semibold">' + esc(s.title) + " • " + esc(String(s.price_sar || 0)) + '</span>' + (s.supabase_id ? '<span class="flex items-center gap-2"><span class="text-emerald-700 font-bold">✓ محفوظة على الخادم</span><button type="button" data-svc-edit="' + s.id + '" class="svc-edit-btn px-2 py-1 rounded-lg bg-[#EFE0C3] font-bold">تعديل</button><button type="button" data-svc-del="' + s.id + '" class="svc-del-btn px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold">حذف</button></span>' : '<span class="flex items-center gap-2"><span class="text-rose-700 font-bold">⚠ غير محفوظة على الخادم</span><button type="button" data-svc-retry="' + s.id + '" class="svc-retry-btn px-2 py-1 rounded-lg bg-rose-600 text-white font-bold">إعادة المحاولة</button></span>') + "</div>").join("") : '<p class="text-[#735447]">لا توجد خدمات بعد.</p>'}
+            </div>
+          </div>
+
+          <!-- Upload Portfolio -->
+          <div class="glass-card p-6 rounded-3xl space-y-4">
+            <h2 class="text-lg font-extrabold text-[#4A332A]">3. معرض أعمالي</h2><p class="text-xs text-[#735447]">ارفعي صور أعمالك بصيغة JPG أو PNG أو WEBP حتى 5 ميغابايت.</p>
+            <form id="addPortfolioForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+              <input name="title" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="عنوان العمل" required />
+              <input name="caption" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="وصف مختصر" />
+              <input name="media_file" type="file" accept="image/jpeg,image/png,image/webp" class="text-xs" required />
+              <button type="submit" class="btn-primary py-2.5 px-4 rounded-xl text-sm font-bold">رفع ونشر</button>
+            </form>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              ${myWorks.map(w => `
+                <div class="rounded-2xl overflow-hidden border bg-white">
+                  ${w.media_type === "video" ? `<video src="${w.media_url}" class="w-full h-32 object-cover"></video>` : `<img src="${w.media_url}" class="w-full h-32 object-cover" />`}
+                  <div class="p-2 text-xs font-bold flex justify-between items-center">
+                    <span class="truncate">${esc(w.title)}</span>
+                    <span class="flex items-center gap-2"><button data-chg-work="${w.id}" class="chg-work-btn text-[#6D1A36]">تغيير الصورة</button><button data-del-work="${w.id}" class="del-work-btn text-rose-600">حذف</button></span>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          </section>
+
           ${renderAccountSummary(user)}
           ${renderReferralCard(user)}
           ${renderOperationsPanel(user)}
@@ -4889,69 +4988,6 @@ async function showDisputeDetail(id, box) {
           </div>
 
           <div id="myDisputesBox" class="space-y-2"></div>
-          <!-- Profile Edit + Add Service + Portfolio Upload -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <form id="provProfileForm" class="glass-card p-6 rounded-3xl space-y-3">
-              <h2 class="text-lg font-bold">تحديث الملف المهني وأوقات العمل</h2>
-              <input name="display_name" value="${esc(p.display_name)}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الاسم المهني" required />
-              <div class="grid grid-cols-3 gap-2">
-                <select id="provProfileCountry" name="country" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm font-semibold">
-                  ${renderCountryOptions(p.country || getCountryByCity(p.city), false)}
-                </select>
-                <select id="provProfileCity" name="city" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm">
-                  ${renderCityOptions(p.country || getCountryByCity(p.city), p.city, false)}
-                </select>
-                <input name="district" list="dlDistricts" autocomplete="off" value="${esc(p.district)}" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الحي (اختاري أو اكتبي)" />
-              </div>
-              <input name="working_hours" value="${esc(p.working_hours)}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="أوقات العمل والمواعيد المتاحة" />
-              <textarea name="bio" rows="2" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="نبذة عن خبرتك">${esc(p.bio)}</textarea>
-              <div class="flex items-center gap-3"><img src="${esc(p.avatar_url || "")}" alt="" class="w-14 h-14 rounded-full object-cover border" /><label class="text-[11px] font-bold">صورة الملف الشخصي (اختاري صورة لتغييرها)<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp" class="block text-xs mt-1" /></label></div>
-              <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm font-bold">حفظ التعديلات</button>
-            </form>
-
-            <form id="addServiceForm" class="glass-card p-6 rounded-3xl space-y-3">
-              <h2 class="text-lg font-bold">إضافة خدمة جديدة</h2>
-              <select name="category_id" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm">
-                ${db.categories.filter(c => c.is_active).map(c => `<option value="${c.id}">${c.name_ar}</option>`).join("")}
-              </select>
-              <input name="title" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="اسم الخدمة" required />
-              <div class="grid grid-cols-2 gap-2">
-                <input name="price_sar" type="number" min="0" step="0.01" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="السعر (${currencyForProvider(p)})" required />
-                <input name="duration_min" type="number" min="5" step="1" value="60" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="المدة (دقيقة)" required />
-              </div>
-              <input name="description" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="وصف مختصر للخدمة" />
-              <label class="block text-xs font-bold text-[#735447]">صورة الخدمة (اختياري، مثل صورة الرموش أو الحنة)</label>
-              <input name="service_image" type="file" accept="image/jpeg,image/png,image/webp" class="text-xs" />
-              <button type="submit" class="btn-rose w-full py-2.5 rounded-xl text-sm font-bold">+ إضافة الخدمة</button>
-            </form>
-            <div id="mySvcSyncBox" class="glass-card p-4 rounded-3xl space-y-2 text-xs">
-              <h3 class="font-bold text-sm text-[#4A332A]">خدماتي وحالة الحفظ</h3>
-              ${mySvcs.length ? mySvcs.map(s => '<div class="flex items-center justify-between gap-2"><span class="font-semibold">' + esc(s.title) + " • " + esc(String(s.price_sar || 0)) + '</span>' + (s.supabase_id ? '<span class="flex items-center gap-2"><span class="text-emerald-700 font-bold">✓ محفوظة على الخادم</span><button type="button" data-svc-edit="' + s.id + '" class="svc-edit-btn px-2 py-1 rounded-lg bg-[#EFE0C3] font-bold">تعديل</button><button type="button" data-svc-del="' + s.id + '" class="svc-del-btn px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold">حذف</button></span>' : '<span class="flex items-center gap-2"><span class="text-rose-700 font-bold">⚠ غير محفوظة على الخادم</span><button type="button" data-svc-retry="' + s.id + '" class="svc-retry-btn px-2 py-1 rounded-lg bg-rose-600 text-white font-bold">إعادة المحاولة</button></span>') + "</div>").join("") : '<p class="text-[#735447]">لا توجد خدمات بعد.</p>'}
-            </div>
-          </div>
-
-          <!-- Upload Portfolio -->
-          <div class="glass-card p-6 rounded-3xl space-y-4">
-            <h2 class="text-lg font-bold">رفع أعمال جديدة إلى معرض الأعمال (صور JPG/PNG/WEBP حتى 5 ميغابايت)</h2>
-            <form id="addPortfolioForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-              <input name="title" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="عنوان العمل" required />
-              <input name="caption" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="وصف مختصر" />
-              <input name="media_file" type="file" accept="image/jpeg,image/png,image/webp" class="text-xs" required />
-              <button type="submit" class="btn-primary py-2.5 px-4 rounded-xl text-sm font-bold">رفع ونشر</button>
-            </form>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              ${myWorks.map(w => `
-                <div class="rounded-2xl overflow-hidden border bg-white">
-                  ${w.media_type === "video" ? `<video src="${w.media_url}" class="w-full h-32 object-cover"></video>` : `<img src="${w.media_url}" class="w-full h-32 object-cover" />`}
-                  <div class="p-2 text-xs font-bold flex justify-between items-center">
-                    <span class="truncate">${esc(w.title)}</span>
-                    <span class="flex items-center gap-2"><button data-chg-work="${w.id}" class="chg-work-btn text-[#6D1A36]">تغيير الصورة</button><button data-del-work="${w.id}" class="del-work-btn text-rose-600">حذف</button></span>
-                  </div>
-                </div>
-              `).join("")}
-            </div>
-          </div>
-
           <!-- Reviews & Subscriptions -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             ${renderOfferBox(mySvcs)}
@@ -7065,6 +7101,8 @@ async function showDisputeDetail(id, box) {
       });
       const provForm = document.getElementById("provProfileForm");
       if (provForm) {
+        const avatarInput = provForm.querySelector('input[name="avatar_file"]');
+        if (avatarInput) avatarInput.onchange = () => { const file = avatarInput.files && avatarInput.files[0]; const preview = document.getElementById("provAvatarPreview"); if (file && preview) preview.src = URL.createObjectURL(file); };
         provForm.onsubmit = async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
@@ -7077,6 +7115,8 @@ async function showDisputeDetail(id, box) {
           p.display_name = fd.get("display_name"); p.country = fd.get("country") || getCountryByCity(fd.get("city"));
             p.city = fd.get("city");
           p.district = fd.get("district"); p.working_hours = fd.get("working_hours");
+          p.contact_phone = String(fd.get("contact_phone") || "").trim();
+          p.specialties = fd.getAll("service_category").map(v => String(v));
           p.bio = fd.get("bio");
           const avF = fd.get("avatar_file");
           if (avF && avF.size) {
