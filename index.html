@@ -2253,11 +2253,22 @@ function purgeDemoProv() {
       try { r = await supabaseClient.rpc("admin_list_moderator_details"); }
       catch (e) { r = { error: { message: e.message || String(e) } }; }
       const errorText = r.error ? '<p class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800">تعذر تحميل المشرفات: ' + esc(r.error.message || "تعذر الاتصال بالخادم") + '</p>' : "";
-      const moderators = !r.error && Array.isArray(r.data) ? r.data : [];
-      const cards = moderators.length ? moderators.map(m => {
-        const country = m.scope_country || m.country_name || "-", city = m.scope_city || m.city || "-";
-        return '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(m.full_name || "-") + '</strong><span class="px-2 py-1 rounded-full ' + (m.is_active ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800") + ' font-bold">' + (m.is_active ? "نشطة" : "معطلة") + '</span></div><div class="text-xs text-[#735447]">منطقة الإشراف: ' + esc(country) + ' · ' + esc(city) + '</div><div class="text-xs text-[#735447]">البريد: ' + (m.email ? aovMail(m.email) : "-") + '</div><div class="text-xs text-[#735447]">الجوال: ' + (m.phone ? aovTel(m.phone, "moderator_welcome") : "-") + '</div><div data-mod-work="' + esc(m.id) + '" data-mod-work-compact="1" class="text-[11px] text-[#735447]">جاري تحميل العدّاد...</div><button type="button" data-mod-staff-chat-id="' + esc(m.id) + '" data-mod-staff-chat-name="' + esc(m.full_name || "مشرفة") + '" class="mod-staff-chat-btn px-3 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">💬 مراسلة عبر المنصة</button></article>';
-      }).join("") : (r.error ? "" : '<p class="text-xs text-[#735447]">لا توجد مشرفات حالياً.</p>');
+      const moderators = !r.error && Array.isArray(r.data) ? r.data.map(m => {
+        const rawCountry = String(m.scope_country || m.country_name || "").trim();
+        const countryObj = typeof COUNTRIES_DATA !== "undefined" && COUNTRIES_DATA[rawCountry] ? getCountryObj(rawCountry) : null;
+        const country = countryObj ? countryObj.name : (rawCountry || "غير محددة");
+        const countryLabel = countryObj ? countryObj.flag + " " + countryObj.name : country;
+        const area = [m.scope_city, m.scope_region, m.region, m.city].map(v => String(v || "").trim()).find(Boolean) || "غير محددة";
+        return { m, country, countryLabel, area };
+      }).sort((a, b) => a.country.localeCompare(b.country, "ar") || a.area.localeCompare(b.area, "ar")) : [];
+      const cards = moderators.length ? (() => {
+        let lastCountry = "";
+        return moderators.map(({ m, country, countryLabel, area }) => {
+          const heading = country !== lastCountry ? '<h3 class="pt-2 text-sm font-extrabold text-[#4A332A]">' + esc(countryLabel) + '</h3>' : "";
+          lastCountry = country;
+          return heading + '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(m.full_name || "-") + '</strong><span class="px-2 py-1 rounded-full ' + (m.is_active ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800") + ' font-bold">' + (m.is_active ? "نشطة" : "معطلة") + '</span></div><div class="text-sm font-bold text-[#735447]">منطقة الإشراف: ' + esc(country) + '، ' + esc(area) + '</div><div class="text-xs text-[#735447]">البريد: ' + (m.email ? aovMail(m.email) : "-") + '</div><div class="text-xs text-[#735447]">الجوال: ' + (m.phone ? aovTel(m.phone, "moderator_welcome") : "-") + '</div><div data-mod-work="' + esc(m.id) + '" data-mod-work-compact="1" class="text-[11px] text-[#735447]">جاري تحميل العدّاد...</div><button type="button" data-mod-staff-chat-id="' + esc(m.id) + '" data-mod-staff-chat-name="' + esc(m.full_name || "مشرفة") + '" class="mod-staff-chat-btn px-3 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">💬 مراسلة عبر المنصة</button></article>';
+        }).join("");
+      })() : (r.error ? "" : '<p class="text-xs text-[#735447]">لا توجد مشرفات حالياً.</p>');
       body.innerHTML = '<div class="space-y-3 mb-5"><h2 class="text-lg font-extrabold text-[#4A332A]">🛡️ تفاصيل المشرفات</h2>' + errorText + cards + '</div><div id="staffChatBox" class="text-xs">جاري التحميل...</div>';
       if (!r.error && moderators.length) {
         void loadModeratorWorkCounts();
