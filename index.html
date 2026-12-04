@@ -1408,7 +1408,7 @@ function adminWaText(template, values) {
       "1. مقدمات الخدمات (حنة، مكياج، شعر، رموش، أظافر وغيرها).",
       "2. التاجرات وأصحاب المتاجر والبازارات.",
       "3. العميلات.",
-      "تتم الإضافة بدعوتهن للتسجيل عبر رابطكِ الشخصي الموجود في لوحتكِ، ومساعدتهن على إكمال ملفاتهن ومتاجرهن.",
+      "تتم الإضافة بدعوتهن للتسجيل عبر رابطكِ الشخصي الموضح أدناه وفي لوحتكِ، ومساعدتهن على إكمال ملفاتهن ومتاجرهن." + (v.link ? "\nرابطكِ الشخصي: " + v.link : ""),
       "",
       "ثانياً: مسؤوليتكِ عن منطقتكِ",
       "أنتِ المسؤولة عن متابعة المنطقة التي حددتها لكِ الإدارة (الدولة والمنطقة الظاهرة في حسابكِ). نرجو العناية بالجودة: أن تكون كل مقدمة خدمة وكل متجر حقيقيين ومعلوماتهم صحيحة وكاملة، ومتابعة من تنقصهن بيانات أو صور لإكمال ملفاتهن.",
@@ -1442,12 +1442,12 @@ function adminWaHref(phone, template, values) {
   const text = v.rawText || adminWaText(template, v);
   return "https://wa.me/" + waNumber(phone, v.city) + "?text=" + encodeURIComponent(text);
 }
-function moderatorWelcomePayload(phone, name) {
-  const fullText = adminWaText("moderator_welcome", { name });
-  const fullHref = adminWaHref(phone, "moderator_welcome", { name });
+function moderatorWelcomePayload(phone, name, link) {
+  const fullText = adminWaText("moderator_welcome", { name, link });
+  const fullHref = adminWaHref(phone, "moderator_welcome", { name, link });
   if (fullHref.length <= 1800) return { href: fullHref, fullText, isLong: false };
-  const shortText = "Sudanese Touch\nإدارة سودانيز تاتش\n\n" + (name ? "السلام عليكِ ورحمة الله، " + name : "السلام عليكِ ورحمة الله،") + "\nنرسل لكِ مهامكِ\n\nhttps://www.sudanesetouch.com/";
-  return { href: adminWaHref(phone, "moderator_welcome", { name, rawText: shortText }), fullText, isLong: true };
+  const shortText = "Sudanese Touch\nإدارة سودانيز تاتش\n\n" + (name ? "السلام عليكِ ورحمة الله، " + name : "السلام عليكِ ورحمة الله،") + "\nنرسل لكِ مهامكِ" + (link ? "\nرابطكِ الشخصي: " + link : "") + "\n\nhttps://www.sudanesetouch.com/";
+  return { href: adminWaHref(phone, "moderator_welcome", { name, link, rawText: shortText }), fullText, isLong: true };
 }
 
 function admOfficialWire(uid, mid, anchor) {
@@ -1614,6 +1614,7 @@ function purgeDemoProv() {
     const SITE_URL = "https://www.sudanesetouch.com/";
     const INSTAGRAM_URL = "https://www.instagram.com/sudanese_touch/";
     function storeLink(mid) { return SITE_URL + "#store=" + mid; }
+    function moderatorLink(id) { return SITE_URL.replace(/\/$/, "") + "/#ref=" + id; }
     async function openChatWithMerchant(merchantId, name) {
       const r = await supabaseClient.rpc("admin_start_merchant_conversation", { p_merchant_id: merchantId });
       if (r.error || !r.data) return showToast("تعذر فتح المحادثة: " + (r.error ? r.error.message : ""), "error");
@@ -2051,16 +2052,16 @@ function purgeDemoProv() {
     const aovLtr = v => '<span dir="ltr">' + esc(v || "-") + '</span>';
     const aovDigits = v => { let d = String(v || "").replace(/\D/g, ""); if (!d) return ""; if (String(v).trim().charAt(0) !== "+") { if (d.indexOf("00") === 0) d = d.slice(2); else if (d.charAt(0) === "0") d = "966" + d.slice(1); } return d; };
     const aovMail = v => v ? '<a href="mailto:' + esc(v) + '" dir="ltr" class="underline text-[#6D1A36]">' + esc(v) + '</a>' : "-";
-    const aovTel = (v, defaultTemplate) => { const d = aovDigits(v); return d ? '<button type="button" class="adm-ph underline text-[#6D1A36] font-bold" dir="ltr" data-d="' + esc(d) + '"' + (defaultTemplate ? ' data-tpl="' + esc(defaultTemplate) + '"' : '') + '>' + esc(v) + '</button>' : "-"; };
+    const aovTel = (v, defaultTemplate, link) => { const d = aovDigits(v); return d ? '<button type="button" class="adm-ph underline text-[#6D1A36] font-bold" dir="ltr" data-d="' + esc(d) + '"' + (defaultTemplate ? ' data-tpl="' + esc(defaultTemplate) + '"' : '') + (link ? ' data-link="' + esc(link) + '"' : '') + '>' + esc(v) + '</button>' : "-"; };
     document.addEventListener("click", function (ev) {
       const b = ev.target.closest && ev.target.closest(".adm-ph"); if (!b) return;
       const old = document.getElementById("admPhPop"); if (old) old.remove();
-      const d = b.dataset.d; const initialTemplate = b.dataset.tpl || "general"; const pop = document.createElement("div"); pop.id = "admPhPop";
+      const d = b.dataset.d; const initialTemplate = b.dataset.tpl || "general"; const link = b.dataset.link || ""; const pop = document.createElement("div"); pop.id = "admPhPop";
       pop.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#FBF7F2;border-top:1px solid #E8DACA;padding:14px;display:flex;gap:10px;justify-content:center;box-shadow:0 -6px 24px rgba(0,0,0,.2)";
-      pop.innerHTML = '<div class="w-full max-w-xl flex flex-wrap items-center justify-center gap-2" dir="rtl"><label class="text-xs font-bold">نوع الرسالة<select id="admPhTpl" class="mx-1 px-2 py-2 rounded-lg bg-white border text-xs">' + ADMIN_WA_TEMPLATES.map(t => '<option value="' + t[0] + '"' + (t[0] === initialTemplate ? ' selected' : '') + '>' + t[1] + '</option>').join("") + '</select></label><button type="button" id="admPhCopy" class="px-4 py-3 rounded-xl bg-[#EFE0C3] text-sm font-bold">نسخ النص</button><a id="admPhWa" href="' + adminWaHref(d, initialTemplate, {}) + '" target="_blank" rel="noopener" class="px-5 py-3 rounded-xl font-bold text-sm bg-emerald-600 text-white">💬 واتساب</a><a href="tel:+' + d + '" class="btn-primary px-5 py-3 rounded-xl font-bold text-sm">📞 اتصال</a><button type="button" id="admPhClose" class="px-4 py-3 rounded-xl bg-gray-100 text-sm font-bold">إغلاق</button></div>';
+      pop.innerHTML = '<div class="w-full max-w-xl flex flex-wrap items-center justify-center gap-2" dir="rtl"><label class="text-xs font-bold">نوع الرسالة<select id="admPhTpl" class="mx-1 px-2 py-2 rounded-lg bg-white border text-xs">' + ADMIN_WA_TEMPLATES.map(t => '<option value="' + t[0] + '"' + (t[0] === initialTemplate ? ' selected' : '') + '>' + t[1] + '</option>').join("") + '</select></label><button type="button" id="admPhCopy" class="px-4 py-3 rounded-xl bg-[#EFE0C3] text-sm font-bold">نسخ النص</button><a id="admPhWa" href="' + adminWaHref(d, initialTemplate, { link }) + '" target="_blank" rel="noopener" class="px-5 py-3 rounded-xl font-bold text-sm bg-emerald-600 text-white">💬 واتساب</a><a href="tel:+' + d + '" class="btn-primary px-5 py-3 rounded-xl font-bold text-sm">📞 اتصال</a><button type="button" id="admPhClose" class="px-4 py-3 rounded-xl bg-gray-100 text-sm font-bold">إغلاق</button></div>';
       const sel = pop.querySelector("#admPhTpl"); const wa = pop.querySelector("#admPhWa"); const copy = pop.querySelector("#admPhCopy");
-      const currentText = () => adminWaText(sel.value, {});
-      sel.onchange = () => { wa.href = adminWaHref(d, sel.value, {}); };
+      const currentText = () => adminWaText(sel.value, { link });
+      sel.onchange = () => { wa.href = adminWaHref(d, sel.value, { link }); };
       copy.onclick = async () => { try { await navigator.clipboard.writeText(currentText()); showToast("تم نسخ نص الرسالة"); } catch (e) { showToast("تعذر نسخ النص", "error"); } };
       pop.querySelector("#admPhClose").onclick = () => pop.remove();
       wa.addEventListener("click", () => setTimeout(() => pop.remove(), 300));
@@ -2266,7 +2267,7 @@ function purgeDemoProv() {
         return moderators.map(({ m, country, countryLabel, area }) => {
           const heading = country !== lastCountry ? '<h3 class="pt-2 text-sm font-extrabold text-[#4A332A]">' + esc(countryLabel) + '</h3>' : "";
           lastCountry = country;
-          return heading + '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(m.full_name || "-") + '</strong><span class="px-2 py-1 rounded-full ' + (m.is_active ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800") + ' font-bold">' + (m.is_active ? "نشطة" : "معطلة") + '</span></div><div class="text-sm font-bold text-[#735447]">منطقة الإشراف: ' + esc(country) + '، ' + esc(area) + '</div><div class="text-xs text-[#735447]">البريد: ' + (m.email ? aovMail(m.email) : "-") + '</div><div class="text-xs text-[#735447]">الجوال: ' + (m.phone ? aovTel(m.phone, "moderator_welcome") : "-") + '</div><div data-mod-work="' + esc(m.id) + '" data-mod-work-compact="1" class="text-[11px] text-[#735447]">جاري تحميل العدّاد...</div><button type="button" data-mod-staff-chat-id="' + esc(m.id) + '" data-mod-staff-chat-name="' + esc(m.full_name || "مشرفة") + '" class="mod-staff-chat-btn px-3 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">💬 مراسلة عبر المنصة</button></article>';
+          return heading + '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(m.full_name || "-") + '</strong><span class="px-2 py-1 rounded-full ' + (m.is_active ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800") + ' font-bold">' + (m.is_active ? "نشطة" : "معطلة") + '</span></div><div class="text-sm font-bold text-[#735447]">منطقة الإشراف: ' + esc(country) + '، ' + esc(area) + '</div><div class="text-xs text-[#735447]">الرابط الشخصي: <span dir="ltr">' + esc(moderatorLink(m.id)) + '</span> <button type="button" data-copy-moderator-link="' + esc(moderatorLink(m.id)) + '" class="px-2 py-1 rounded-lg bg-[#EFE0C3] text-[#4A332A] font-bold">نسخ</button></div><div class="text-xs text-[#735447]">البريد: ' + (m.email ? aovMail(m.email) : "-") + '</div><div class="text-xs text-[#735447]">الجوال: ' + (m.phone ? aovTel(m.phone, "moderator_welcome", moderatorLink(m.id)) : "-") + '</div><div data-mod-work="' + esc(m.id) + '" data-mod-work-compact="1" class="text-[11px] text-[#735447]">جاري تحميل العدّاد...</div><button type="button" data-mod-staff-chat-id="' + esc(m.id) + '" data-mod-staff-chat-name="' + esc(m.full_name || "مشرفة") + '" class="mod-staff-chat-btn px-3 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">💬 مراسلة عبر المنصة</button></article>';
         }).join("");
       })() : (r.error ? "" : '<p class="text-xs text-[#735447]">لا توجد مشرفات حالياً.</p>');
       body.innerHTML = '<div class="space-y-3 mb-5"><h2 class="text-lg font-extrabold text-[#4A332A]">🛡️ تفاصيل المشرفات</h2>' + errorText + cards + '</div><div id="staffChatBox" class="text-xs">جاري التحميل...</div>';
@@ -4841,11 +4842,12 @@ async function showDisputeDetail(id, box) {
     }
 
     function renderReferralCard(user) {
-      if (!user || !["provider", "service_provider", "merchant"].includes(user.role) || !user.auth_user_id) return "";
-      const link = SITE_URL.replace(/\/$/, "") + "/#ref=" + user.auth_user_id;
+      if (!user || !["provider", "service_provider", "merchant", "moderator"].includes(user.role) || !user.auth_user_id) return "";
+      const link = user.role === "moderator" ? moderatorLink(user.auth_user_id) : SITE_URL.replace(/\/$/, "") + "/#ref=" + user.auth_user_id;
+      const cardTitle = user.role === "moderator" ? "🔗 رابطكِ الشخصي" : "🔗 ادعي صديقاتك واكسبي";
       return `<section class="glass-card p-5 rounded-3xl space-y-3" id="referralCard">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-lg font-extrabold text-[#4A332A]">🔗 ادعي صديقاتك واكسبي</h2>
+          <h2 class="text-lg font-extrabold text-[#4A332A]">${cardTitle}</h2>
           <span id="referralStats" class="text-xs font-bold text-[#735447]">جاري تحميل الإحصاءات...</span>
         </div>
         <p class="text-xs text-[#735447]">شاركي رابطك الشخصي مع صديقاتك لتسجيلهن عبرك:</p>
@@ -5313,6 +5315,8 @@ async function showDisputeDetail(id, box) {
             </div>
           </div>
 
+          ${me && me.role === "moderator" ? renderReferralCard(me) : ""}
+
           <div id="adminOverviewBox" class="glass-card p-5 rounded-3xl border border-[#C89D54]/50 text-xs text-[#735447]">جاري تحميل لوحة الإحصائيات...</div>
 
           <!-- Edit My Profile & Password Confirmation (Super Admin & Moderators) -->
@@ -5433,7 +5437,7 @@ async function showDisputeDetail(id, box) {
                     </div>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5">
-                    ${m.phone_private ? (() => { const mw = moderatorWelcomePayload(m.phone_private, m.full_name); return '<a data-mod-wa="' + esc(mw.href) + '" data-mod-name="' + esc(m.full_name) + '" data-mod-long="' + (mw.isLong ? '1' : '0') + '" href="' + esc(mw.href) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-xs font-bold">واتساب</a><a href="tel:' + esc(m.phone_private) + '" class="px-2.5 py-1 rounded-xl bg-[#4A332A] text-white text-xs font-bold">اتصال</a><button type="button" data-mod-copy="' + esc(m.full_name) + '" class="mod-copy-wa-btn px-2.5 py-1 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">نسخ النص</button>'; })() : ""}
+                    ${m.phone_private ? (() => { const mw = moderatorWelcomePayload(m.phone_private, m.full_name, moderatorLink(m.id)); return '<a data-mod-wa="' + esc(mw.href) + '" data-mod-name="' + esc(m.full_name) + '" data-mod-link="' + esc(moderatorLink(m.id)) + '" data-mod-long="' + (mw.isLong ? '1' : '0') + '" href="' + esc(mw.href) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-xs font-bold">واتساب</a><a href="tel:' + esc(m.phone_private) + '" class="px-2.5 py-1 rounded-xl bg-[#4A332A] text-white text-xs font-bold">اتصال</a><button type="button" data-mod-copy="' + esc(m.full_name) + '" data-mod-link="' + esc(moderatorLink(m.id)) + '" class="mod-copy-wa-btn px-2.5 py-1 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">نسخ النص</button>'; })() : ""}
                     <button data-copy-invite="${esc(invUrl)}" class="copy-invite-btn px-2.5 py-1 rounded-xl bg-[#EFE0C3] text-[#4A332A] border border-[#C89D54]/50 text-xs font-bold">🔗 نسخ رابط الدعوة</button>
                     <button data-open-invite="${esc(tok)}" class="open-invite-btn px-2.5 py-1 rounded-xl bg-white border border-[#E8DACA] text-[#4A332A] text-xs font-bold">✉️ فتح الدعوة</button>
                     <button data-toggle-user="${m.id}" class="toggle-user-btn px-3 py-1 rounded-xl bg-stone-700 text-white text-xs font-bold">${m.is_active ? "تعطيل" : "تفعيل"}</button>
@@ -7816,11 +7820,14 @@ async function showDisputeDetail(id, box) {
       document.querySelectorAll("[data-mod-wa]").forEach(b => {
         b.addEventListener("click", async () => {
           if (b.dataset.modLong !== "1") return;
-          try { await navigator.clipboard.writeText(adminWaText("moderator_welcome", { name: b.dataset.modName })); showToast("تم نسخ النص الكامل، الصقيه في المحادثة"); } catch (e) { showToast("تعذر نسخ النص الكامل", "error"); }
+          try { await navigator.clipboard.writeText(adminWaText("moderator_welcome", { name: b.dataset.modName, link: b.dataset.modLink || "" })); showToast("تم نسخ النص الكامل، الصقيه في المحادثة"); } catch (e) { showToast("تعذر نسخ النص الكامل", "error"); }
         });
       });
       document.querySelectorAll(".mod-copy-wa-btn").forEach(b => {
-        b.onclick = async () => { try { await navigator.clipboard.writeText(adminWaText("moderator_welcome", { name: b.dataset.modCopy })); showToast("تم نسخ النص الكامل"); } catch (e) { showToast("تعذر نسخ النص", "error"); } };
+        b.onclick = async () => { try { await navigator.clipboard.writeText(adminWaText("moderator_welcome", { name: b.dataset.modCopy, link: b.dataset.modLink || "" })); showToast("تم نسخ النص الكامل"); } catch (e) { showToast("تعذر نسخ النص", "error"); } };
+      });
+      document.querySelectorAll("[data-copy-moderator-link]").forEach(b => {
+        b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copyModeratorLink); showToast("تم نسخ الرابط الشخصي"); } catch (e) { showToast("تعذر نسخ الرابط", "error"); } };
       });
       document.querySelectorAll(".copy-invite-btn").forEach(b => {
         b.onclick = () => {
