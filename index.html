@@ -3093,7 +3093,7 @@ async function showDisputeDetail(id, box) {
           id: pid, user_id: nextId, display_name: appUser.full_name,
           bio: "خبيرة تجميل جديدة في منصة لمسة", city: appUser.city,
           district: appUser.district, specialties: [appUser.specialty || "تجميل وعناية"],
-          working_hours: "السبت - الخميس: 10 ص - 9 م", avatar_url: ASSETS.hero,
+          working_hours: "", avatar_url: ASSETS.hero,
           approval_status: "pending", subscription_tier: "free", is_promoted: false,
           views_count: 0, avg_rating: 0, reviews_count: 0, is_demo: false
         });
@@ -3469,6 +3469,8 @@ async function showDisputeDetail(id, box) {
         mobDashBtn.classList.remove("hidden");
         const unreadNotifs = db.notifications.filter(n => n.user_id === user.id && !n.is_read).length;
         const roleLabel = ({ admin: "الإدارة", moderator: "مشرفة", provider: "مقدمة خدمة", merchant: "تاجرة" })[user.role] || "عميلة";
+        const headerFullName = String(user.full_name || "").trim();
+        const headerName = headerFullName.length > 24 ? headerFullName.slice(0, 23).trimEnd() + "..." : headerFullName;
         actions.innerHTML = `
           <button id="chatInboxBtn" class="relative p-2 rounded-xl bg-[#F3EAE0] hover:bg-[#EFE0C3] transition" title="رسائلي">
             💬<span id="chatUnreadBadge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center"></span>
@@ -3478,7 +3480,7 @@ async function showDisputeDetail(id, box) {
             ${admNotifUser(user) ? admNotifBadgeHtml() : user.role === "merchant" ? merchantNotifBadgeHtml() : (unreadNotifs ? `<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center">${unreadNotifs}</span>` : "")}
           </button>
           <button id="goDashBtn" class="px-3 py-2 rounded-xl bg-[#F3EAE0] text-xs sm:text-sm font-bold text-[#4A332A] hover:bg-[#EFE0C3]">
-            ${user.full_name.split(" ")[0]} <span class="hidden sm:inline text-[#B3746E]">(${roleLabel})</span>
+            <span class="inline-block max-w-[11rem] sm:max-w-none truncate align-bottom">${esc(headerName)}</span> <span class="hidden sm:inline text-[#B3746E]">(${roleLabel})</span>
           </button>
           <button id="logoutBtn" class="px-3 py-2 rounded-xl border border-[#C98E88] text-[#A96B65] text-xs font-bold hover:bg-[#C98E88] hover:text-white transition">خروج</button>
         `;
@@ -4827,7 +4829,7 @@ async function showDisputeDetail(id, box) {
                 </select>
                 <input name="district" list="dlDistricts" autocomplete="off" value="${esc(p.district)}" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الحي (اختاري أو اكتبي)" />
               </div>
-              <input name="contact_phone" value="${esc(p.contact_phone || "")}" dir="ltr" inputmode="tel" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="رقم التواصل / واتساب بصيغة دولية" />
+              <input name="contact_phone" value="${esc(p.contact_phone || user.phone_private || "")}" dir="ltr" inputmode="tel" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="رقم التواصل / واتساب بصيغة دولية" />
               <input name="working_hours" value="${esc(p.working_hours || "")}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="أوقات العمل والمواعيد المتاحة" />
               <div class="space-y-2">
                 <span class="text-xs font-bold text-[#735447]">التخصصات</span>
