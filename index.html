@@ -1384,6 +1384,7 @@ const ADMIN_WA_TEMPLATES = [
   ["incomplete_profile", "تنبيه ملف ناقص البيانات"],
   ["booking_complaint", "متابعة مشكلة حجز أو شكوى"],
   ["ad_followup", "متابعة طلب إعلان"],
+  ["moderator_welcome", "ترحيب ومهام المشرفة"],
   ["general", "رسالة عامة"]
 ];
 function adminWaText(template, values) {
@@ -1398,12 +1399,55 @@ function adminWaText(template, values) {
     incomplete_profile: greeting + "، نود تذكيركِ بأن ملفكِ المهني ما زال ناقصاً بعض البيانات. نرجو استكماله حتى تتمكن العميلات من التعرف على خدماتكِ." + (details ? "\nالبيانات الناقصة: " + details : ""),
     booking_complaint: greeting + "، نتابع معكِ مشكلة الحجز أو الشكوى، ونؤكد أن الإدارة راجعت طلبكِ وستواصل المتابعة مع الأطراف المعنية." + (details ? "\nالتفاصيل: " + details : ""),
     ad_followup: greeting + "، نتابع معكِ طلب الإعلان" + (title ? " بعنوان: " + title : "") + ". سنراجع الطلب ونوافيكِ بالتحديثات اللازمة عبر المنصة.",
+    moderator_welcome: [
+      (name ? "السلام عليكِ ورحمة الله، " + name : "السلام عليكِ ورحمة الله،"),
+      "بقبولكِ دور المشرفة أصبحتِ جزءاً من فريق Sudanese Touch، وشريكةً لنا في نجاح هذه المنصة. يسعدنا بكِ، وهذه مهامكِ ومسؤولياتكِ في الفريق.",
+      "",
+      "أولاً: مهمتكِ الأساسية",
+      "إضافة أكبر عدد ممكن من الحسابات من منطقتكِ، وبحسب نوع الحساب:",
+      "1. مقدمات الخدمات (حنة، مكياج، شعر، رموش، أظافر وغيرها).",
+      "2. التاجرات وأصحاب المتاجر والبازارات.",
+      "3. العميلات.",
+      "تتم الإضافة بدعوتهن للتسجيل عبر رابطكِ الشخصي الموجود في لوحتكِ، ومساعدتهن على إكمال ملفاتهن ومتاجرهن.",
+      "",
+      "ثانياً: مسؤوليتكِ عن منطقتكِ",
+      "أنتِ المسؤولة عن متابعة المنطقة التي حددتها لكِ الإدارة (الدولة والمنطقة الظاهرة في حسابكِ). نرجو العناية بالجودة: أن تكون كل مقدمة خدمة وكل متجر حقيقيين ومعلوماتهم صحيحة وكاملة، ومتابعة من تنقصهن بيانات أو صور لإكمال ملفاتهن.",
+      "",
+      "ثالثاً: متابعة الطلبات والاستفسارات",
+      "1. مراجعة طلبات التسجيل والملفات التي تدخل ضمن الصلاحيات الممنوحة لكِ فقط، وعرض أي حالة غير واضحة على الإدارة قبل القرار.",
+      "2. الرد على استفسارات المستخدمات في منطقتكِ بلطف ووضوح.",
+      "3. تحويل الشكاوى والنزاعات إلى الإدارة عبر القنوات المخصصة لها داخل المنصة.",
+      "",
+      "رابعاً: ظهور عملكِ",
+      "يظهر عملكِ بعدد الحسابات المسجلة عبر رابطكِ الشخصي، موزعة بحسب نوعها. كلما زاد عدد المضافات عبركِ ظهر جهدكِ أكثر في منطقتكِ. والجودة قبل العدد، فالحسابات غير الحقيقية أو المكررة لا تُحسب جهداً.",
+      "",
+      "خامساً: الالتزام والسلوك",
+      "1. أنتِ تمثلين المنصة، فنرجو الاحترام واللباقة في كل تواصل، وعدم الإساءة أو التمييز لأي سبب.",
+      "2. سرية البيانات: لا تشاركي بيانات أي مستخدمة (الاسم، الهاتف، البريد، أي بيانات خاصة) خارج المنصة، ولا تستعمليها لغير عمل المنصة.",
+      "3. لا تقدمي وعوداً أو مزايا أو أسعاراً أو أرباحاً باسم المنصة بدون موافقة الإدارة.",
+      "4. استعملي حسابكِ أنتِ فقط، ولا تشاركي بيانات دخولكِ مع أحد.",
+      "5. لا تتخذي قراراً خارج صلاحياتكِ، وإن لم تكوني متأكدة فاسألي الإدارة أولاً.",
+      "",
+      "سادساً: التواصل مع الإدارة",
+      "أي مشكلة أو حالة صعبة أو فكرة لتحسين العمل أرسليها للإدارة مباشرة. نحن بجانبكِ ونرحب بملاحظاتكِ.",
+      "",
+      "شكراً لثقتكِ وانضمامكِ، ونتطلع إلى نجاحنا معاً."
+    ].join("\n"),
     general: greeting + "، نراسلكِ من إدارة سودانيز تاتش بخصوص طلبكِ." + (details ? "\n" + details : "")
   };
   return "Sudanese Touch\nإدارة سودانيز تاتش\n\n" + (bodies[template] || bodies.general) + "\n\nhttps://www.sudanesetouch.com/";
 }
 function adminWaHref(phone, template, values) {
-  return "https://wa.me/" + waNumber(phone, values && values.city) + "?text=" + encodeURIComponent(adminWaText(template, values));
+  const v = values || {};
+  const text = v.rawText || adminWaText(template, v);
+  return "https://wa.me/" + waNumber(phone, v.city) + "?text=" + encodeURIComponent(text);
+}
+function moderatorWelcomePayload(phone, name) {
+  const fullText = adminWaText("moderator_welcome", { name });
+  const fullHref = adminWaHref(phone, "moderator_welcome", { name });
+  if (fullHref.length <= 1800) return { href: fullHref, fullText, isLong: false };
+  const shortText = "Sudanese Touch\nإدارة سودانيز تاتش\n\n" + (name ? "السلام عليكِ ورحمة الله، " + name : "السلام عليكِ ورحمة الله،") + "\nنرسل لكِ مهامكِ\n\nhttps://www.sudanesetouch.com/";
+  return { href: adminWaHref(phone, "moderator_welcome", { name, rawText: shortText }), fullText, isLong: true };
 }
 
 function admOfficialWire(uid, mid, anchor) {
@@ -5165,6 +5209,21 @@ async function showDisputeDetail(id, box) {
       `;
     }
 
+    async function loadModeratorWorkCounts() {
+      const boxes = Array.from(document.querySelectorAll("[data-mod-work]"));
+      if (!boxes.length) return;
+      if (!supabaseClient) { boxes.forEach(box => { box.textContent = "تعذر تحميل العدّاد"; }); return; }
+      let r;
+      try { r = await supabaseClient.rpc("admin_moderator_work"); }
+      catch (e) { boxes.forEach(box => { box.textContent = "تعذر تحميل العدّاد"; }); return; }
+      if (r.error || !Array.isArray(r.data)) { boxes.forEach(box => { box.textContent = "تعذر تحميل العدّاد"; }); return; }
+      const byId = new Map(r.data.map(x => [String(x.id), x]));
+      boxes.forEach(box => {
+        const x = byId.get(String(box.dataset.modWork)) || {};
+        box.textContent = "المضافات عبر رابطها: " + Number(x.total || 0) + "، مقدمات خدمة: " + Number(x.providers || 0) + "، تاجرات: " + Number(x.merchants || 0) + "، عميلات: " + Number(x.clients || 0) + "، المؤكدات: " + Number(x.confirmed || 0) + "، آخر 30 يوماً: " + Number(x.last_30_days || 0);
+      });
+    }
+
     function renderAdminDashboard() {
       const me = currentUser();
       const isSuperAdmin = me && me.role === "admin";
@@ -5316,11 +5375,13 @@ async function showDisputeDetail(id, box) {
                   <div class="space-y-1">
                     <div class="font-bold text-sm text-[#4A332A]">${esc(m.full_name)} <span class="text-xs font-normal text-[#735447]">(${getCountryObj(m.country || getCountryByCity(m.city)).flag} ${esc(m.city || "عام")} • ${esc(m.region || getRegionByCity(m.city) || "عام")})</span></div>
                     <div class="text-xs text-[#735447]">📧 ${esc(m.email)}${m.phone_private ? ` • 📱 ${esc(m.phone_private)}` : ""} • الحالة: <strong class="${m.is_active ? 'text-emerald-700' : 'text-rose-700'}">${m.is_active ? "نشطة" : "معطلة"}</strong></div>
+                    <div data-mod-work="${esc(m.id)}" class="text-[11px] text-[#735447]">جاري تحميل العدّاد...</div>
                     <div class="flex flex-wrap gap-1">
                       ${(m.permissions || []).map(p => `<span class="px-2 py-0.5 rounded-full bg-white border border-[#E8DACA] text-[10px] font-bold text-[#4A332A]">${PERM_LABELS[p] || p}</span>`).join("")}
                     </div>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5">
+                    ${m.phone_private ? (() => { const mw = moderatorWelcomePayload(m.phone_private, m.full_name); return '<a data-mod-wa="' + esc(mw.href) + '" data-mod-name="' + esc(m.full_name) + '" data-mod-long="' + (mw.isLong ? '1' : '0') + '" href="' + esc(mw.href) + '" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-xs font-bold">واتساب</a><a href="tel:' + esc(m.phone_private) + '" class="px-2.5 py-1 rounded-xl bg-[#4A332A] text-white text-xs font-bold">اتصال</a><button type="button" data-mod-copy="' + esc(m.full_name) + '" class="mod-copy-wa-btn px-2.5 py-1 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">نسخ النص</button>'; })() : ""}
                     <button data-copy-invite="${esc(invUrl)}" class="copy-invite-btn px-2.5 py-1 rounded-xl bg-[#EFE0C3] text-[#4A332A] border border-[#C89D54]/50 text-xs font-bold">🔗 نسخ رابط الدعوة</button>
                     <button data-open-invite="${esc(tok)}" class="open-invite-btn px-2.5 py-1 rounded-xl bg-white border border-[#E8DACA] text-[#4A332A] text-xs font-bold">✉️ فتح الدعوة</button>
                     <button data-toggle-user="${m.id}" class="toggle-user-btn px-3 py-1 rounded-xl bg-stone-700 text-white text-xs font-bold">${m.is_active ? "تعطيل" : "تفعيل"}</button>
@@ -7229,6 +7290,7 @@ async function showDisputeDetail(id, box) {
       if (document.getElementById("disputesStaffBox")) void renderDisputesStaff(document.getElementById("disputesStaffBox"));
       if (document.getElementById("myDisputesBox")) void loadMyDisputes(document.getElementById("myDisputesBox"));
       if (document.getElementById("adminOverviewBox")) void loadAdminOverview();
+      if (document.querySelectorAll("[data-mod-work]").length) void loadModeratorWorkCounts();
       if (document.getElementById("clientDiscountBox")) void loadClientDiscounts();
       // Admin actions
       document.querySelectorAll(".adm-prov-btn").forEach(b => {
@@ -7699,6 +7761,15 @@ async function showDisputeDetail(id, box) {
           }
         };
       }
+      document.querySelectorAll("[data-mod-wa]").forEach(b => {
+        b.addEventListener("click", async () => {
+          if (b.dataset.modLong !== "1") return;
+          try { await navigator.clipboard.writeText(adminWaText("moderator_welcome", { name: b.dataset.modName })); showToast("تم نسخ النص الكامل، الصقيه في المحادثة"); } catch (e) { showToast("تعذر نسخ النص الكامل", "error"); }
+        });
+      });
+      document.querySelectorAll(".mod-copy-wa-btn").forEach(b => {
+        b.onclick = async () => { try { await navigator.clipboard.writeText(adminWaText("moderator_welcome", { name: b.dataset.modCopy })); showToast("تم نسخ النص الكامل"); } catch (e) { showToast("تعذر نسخ النص", "error"); } };
+      });
       document.querySelectorAll(".copy-invite-btn").forEach(b => {
         b.onclick = () => {
           const url = b.dataset.copyInvite;
