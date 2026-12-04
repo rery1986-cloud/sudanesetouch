@@ -3166,8 +3166,6 @@ async function showDisputeDetail(id, box) {
         email: authUser.email.toLowerCase(),
         phone_private: profile.phone_private || "",
         role: profile.role, permissions: Array.isArray(profile.permissions) ? profile.permissions : [],
-        account_type: profile.account_type || "",
-        profile_created_at: profile.created_at || null,
         country: profile.country || "",
         city: profile.city || "",
         region: profile.region || getRegionByCity(profile.city || ""),
@@ -3197,116 +3195,56 @@ async function showDisputeDetail(id, box) {
       await saveDB();
       return appUser;
     }
-    async function startGoogleOAuth() {
-      if (!supabaseClient) return showToast("خدمة تسجيل الدخول غير متاحة حالياً", "error");
-      try {
-        localStorage.setItem("st_google_flow", "1");
-        const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + "/" } });
-        if (error) {
-          localStorage.removeItem("st_google_flow");
-          console.error("Google OAuth start failed:", error.message);
-          showToast("تعذر الدخول بحساب Google، جرّبي البريد وكلمة المرور", "error");
-        }
-      } catch (error) {
-        localStorage.removeItem("st_google_flow");
-        console.error("Google OAuth start failed:", error);
-        showToast("تعذر الدخول بحساب Google، جرّبي البريد وكلمة المرور", "error");
-      }
+    async function getEffectiveRoles(appUser) {
+      const roles = new Set([appUser.role]);
+      if (!supabaseClient || !appUser.auth_user_id || ["admin", "moderator"].includes(appUser.role)) return [...roles];
+      const [providerRow, merchantRow] = await Promise.all([
+        supabaseClient.from("service_providers").select("id").eq("user_id", appUser.auth_user_id).maybeSingle(),
+        supabaseClient.from("merchants").select("id").eq("user_id", appUser.auth_user_id).maybeSingle()
+      ]);
+      if (providerRow.data) roles.add("provider");
+      if (merchantRow.data) roles.add("merchant");
+      return [...roles].filter(role => ["client", "provider", "merchant", "moderator", "admin"].includes(role));
     }
-    function googleOAuthErrorOnReturn() {
-      const flow = localStorage.getItem("st_google_flow") === "1";
-      const params = new URLSearchParams(window.location.search || "");
-      const hashError = String(window.location.hash || "").includes("error=");
-      if (!flow || (!params.get("error") && !params.get("error_description") && !hashError)) return false;
-      localStorage.removeItem("st_google_flow");
-      showToast("تعذر الدخول بحساب Google، جرّبي البريد وكلمة المرور", "error");
-      return true;
-    }
-    function showGoogleSupportButton() {
-      return `<button type="button" id="googleSupportBtn" class="px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold text-sm underline underline-offset-4">التواصل مع الدعم</button>`;
-    }
-    function showGoogleOnboardingModal(appUser) {
-      openModal(`
-        <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">كيف تريدين استخدام لمسة؟</h2>
-        <p class="text-xs text-[#735447] mb-4">اختاري نوع الاستخدام وأدخلي رقم جوالك لإكمال ملفك.</p>
-        <input id="googleOnboardingPhone" type="text" inputmode="tel" dir="ltr" required placeholder="رقم الجوال (إجباري)" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm mb-3" />
-        <div class="grid grid-cols-1 gap-2">
-          <button type="button" data-google-role="client" class="google-role-btn btn-primary w-full py-2.5 rounded-xl font-bold text-sm">عميلة</button>
-          <button type="button" data-google-role="provider" class="google-role-btn btn-rose w-full py-2.5 rounded-xl font-bold text-sm">مقدمة خدمة</button>
-          <button type="button" data-google-role="merchant" class="google-role-btn w-full py-2.5 rounded-xl font-bold text-sm">تاجرة</button>
-        </div>
-      `);
-      document.querySelectorAll(".google-role-btn").forEach(button => {
+    function showRoleChooser(appUser, roles) {
+      const names = { client: "عميلة", provider: "مقدمة خدمة", merchant: "تاجرة", moderator: "مشرفة", admin: "الإدارة" };
+      const last = localStorage.getItem("st_last_role");
+      openModal(`<h2 class="text-lg font-extrabold text-[#4A332A] mb-3">الدخول كـ:</h2><div class="space-y-2">${roles.map(role => `<button type="button" data-effective-role="${role}" class="w-full px-4 py-2.5 rounded-xl font-bold text-sm ${role === last ? "btn-primary" : "bg-[#EFE0C3] text-[#4A332A]"}">${names[role] || role}</button>`).join("")}</div>`);
+      document.querySelectorAll("[data-effective-role]").forEach(button => {
         button.onclick = async () => {
-          const phone = String(document.getElementById("googleOnboardingPhone")?.value || "").trim();
-          if (!phone) return showToast("أدخلي رقم الجوال أولاً", "error");
-          const role = button.dataset.googleRole;
-          localStorage.setItem("st_google_typed", "1");
-          button.disabled = true;
-          try {
-            const payload = role === "client" ? { data: { phone } } : { data: { role, phone, full_name: appUser.full_name || "" } };
-            const { error } = await supabaseClient.auth.updateUser(payload);
-            if (error) throw error;
-            if (role === "client") {
-              closeModal();
-              navigate("dashboard");
-              showToast("تم حفظ رقم جوالك وإنشاء حسابك كعميلة");
-              return;
-            }
-            await new Promise(resolve => setTimeout(resolve, 2000));
-            const { data: freshAuth } = await supabaseClient.auth.getUser();
-            const freshUser = await activateSupabaseUser(freshAuth?.user || null);
-            closeModal();
-            if (freshUser && freshUser.role === role) {
-              navigate("dashboard");
-              showToast(role === "provider" ? "تم تسجيلك كمقدمة خدمة" : "تم تسجيلك كتاجرة");
-            } else {
-              openModal(`<div class="text-center space-y-4"><p class="text-sm font-bold text-[#4A332A]">تم تسجيلك كعميلة. لتحويل حسابك إلى مقدمة خدمة أو تاجرة تواصلي مع الدعم</p><div>${showGoogleSupportButton()}</div></div>`);
-              document.getElementById("googleSupportBtn").onclick = () => { closeModal(); document.querySelector('[data-action="support"]')?.click(); };
-            }
-          } catch (error) {
-            console.error("Google onboarding update failed:", error);
-            closeModal();
-            showToast(error.message || "تعذر حفظ بيانات الحساب. حاولي مجدداً.", "error");
-          } finally {
-            button.disabled = false;
-          }
+          const role = button.dataset.effectiveRole;
+          localStorage.setItem("st_last_role", role);
+          const stored = db.users.find(user => user.id === appUser.id);
+          if (stored) stored.role = role;
+          await saveDB();
+          closeModal();
+          navigate("dashboard");
+          showToast(`أهلاً بك يا ${appUser.full_name}`);
         };
       });
     }
-    async function handleGoogleSignedIn(authUser, appUser) {
-      if (!appUser) return false;
-      if (!localStorage.getItem("st_google_typed") && appUser.role === "client" && appUser.account_type === "client") {
-        const createdAt = Date.parse(appUser.profile_created_at || "");
-        const recent = Number.isFinite(createdAt) && (Date.now() - createdAt) >= 0 && (Date.now() - createdAt) < 120000;
-        if (recent) {
-          const { count, error } = await supabaseClient.from("bookings").select("id", { count: "exact", head: true }).eq("customer_id", authUser.id);
-          if (!error && !count) {
-            showGoogleOnboardingModal(appUser);
-            return true;
-          }
-        }
-      }
-      renderHeader();
+    async function routePublicUser(appUser) {
+      const roles = await getEffectiveRoles(appUser);
+      if (roles.length > 1) return showRoleChooser(appUser, roles);
+      localStorage.setItem("st_last_role", roles[0] || appUser.role);
       navigate("dashboard");
-      return true;
+      showToast(`أهلاً بك يا ${appUser.full_name}`);
     }
-    async function signInPublicUser(email, password, selectedRole) {
+    async function signInPublicUser(email, password) {
       if (!supabaseClient) return { error: new Error("Supabase غير متاح") };
       const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (error) return { error };
+      if (error) {
+        if (/email not confirmed/i.test(error.message || "")) return { error: new Error("Email not confirmed"), code: "email_not_confirmed" };
+        return { error: new Error("بيانات الدخول غير صحيحة") };
+      }
       const appUser = await activateSupabaseUser(data.user);
       if (!appUser) {
         await supabaseClient.auth.signOut();
-        return { error: new Error("لم يتم العثور على ملف المستخدم في Supabase") };
+        return { error: new Error("تم تسجيل دخولك لكن ملفك غير مكتمل. تواصلي مع الدعم"), code: "profile_missing" };
       }
       if (!appUser.is_active) {
         await supabaseClient.auth.signOut();
         return { error: new Error("هذا الحساب معطل من الإدارة") };
-      }
-      if (appUser.role !== selectedRole) {
-        await supabaseClient.auth.signOut();
-        return { error: new Error(`هذا الحساب مسجل كـ «${({ admin: "الإدارة", moderator: "مشرفة", provider: "خبيرة تجميل", merchant: "تاجرة", client: "عميلة" }[appUser.role] || appUser.role)}»`) };
       }
       return { data: appUser };
     }
@@ -3357,7 +3295,6 @@ async function showDisputeDetail(id, box) {
 
     async function initializeAdminAuth() {
       if (!supabaseClient) return;
-      googleOAuthErrorOnReturn();
       supabaseClient.auth.onAuthStateChange((event, nextSession) => {
         if (event === "PASSWORD_RECOVERY" && nextSession?.user?.email?.toLowerCase() === ADMIN_EMAIL) {
           adminPasswordRecoveryPending = true;
@@ -3367,17 +3304,14 @@ async function showDisputeDetail(id, box) {
           setTimeout(() => showPublicPasswordRecoveryPage(), 0);
         } else if (event === "SIGNED_IN" && nextSession?.user) {
           setTimeout(async () => {
-            const googleFlow = localStorage.getItem("st_google_flow") === "1";
             if (nextSession.user.email?.toLowerCase() === ADMIN_EMAIL) {
-              localStorage.removeItem("st_google_flow");
               if (await activateVerifiedAdmin(nextSession.user)) return;
               return;
             }
             const appUser = await activateSupabaseUser(nextSession.user);
             if (appUser) {
-              if (googleFlow) localStorage.removeItem("st_google_flow");
-              if (googleFlow) await handleGoogleSignedIn(nextSession.user, appUser);
-              else { renderHeader(); renderMain(); }
+              renderHeader();
+              renderMain();
               return;
             }
             const { error: signOutError } = await supabaseClient.auth.signOut();
@@ -3399,10 +3333,8 @@ async function showDisputeDetail(id, box) {
         if (!isAdminSession && session.user.email?.toLowerCase() !== ADMIN_EMAIL) {
           const appUser = await activateSupabaseUser(session.user);
           if (appUser) {
-            if (localStorage.getItem("st_google_flow") === "1") {
-              localStorage.removeItem("st_google_flow");
-              await handleGoogleSignedIn(session.user, appUser);
-            } else { renderHeader(); renderMain(); }
+            renderHeader();
+            renderMain();
           }
         }
       }
@@ -5956,150 +5888,115 @@ async function showDisputeDetail(id, box) {
     // =========================================================================
     // 7. MODALS (AUTH, BOOKING, REVIEW, REPORT, NOTIFICATIONS, CHAT)
     // =========================================================================
-    function showLoginModal(presetRole = "client") {
-      const LOGIN_ROLES = [
-        { id: "client", label: "عميلة", icon: "👩", hint: "للعميلات اللواتي يحجزن خدمات التجميل." },
-        { id: "provider", label: "خبيرة تجميل", icon: "💄", hint: "لمقدمات الخدمة: الحنة، المكياج، الشعر، الرموش..." },
-        { id: "merchant", label: "تاجرة / بازار", icon: "🛍️", hint: "لصاحبات المتاجر والبازارات: بخور، ثياب، إكسسوارات..." },
-        { id: "admin", label: "الإدارة", icon: "👑", hint: "الإدارة والمشرفات المعتمدات." },
-        { id: "moderator", label: "مشرفة إقليمية", icon: "🛡️", hint: "مشرفة محددة بالدولة والمنطقة الممنوحة لها." }
-      ];
-      const ROLE_NAMES = { admin: "الإدارة", moderator: "مشرفة إقليمية", provider: "خبيرة تجميل", merchant: "تاجرة", client: "عميلة" };
-      let selectedRole = LOGIN_ROLES.some(r => r.id === presetRole) ? presetRole : "client";
-
+    function showLoginModal() {
       openModal(`
         <h2 class="text-xl font-extrabold text-[#4A332A] mb-4">تسجيل الدخول إلى لَمْسَة</h2>
-        <p class="text-xs font-bold text-[#735447] mb-2">ادخلي بصفتك:</p>
-        <div id="loginRoleTabs" class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-2"></div>
-        <p id="loginRoleHint" class="text-[11px] text-[#735447] mb-3"></p>
         <form id="loginForm" class="space-y-3">
           <input name="email" type="text" inputmode="email" autocomplete="email" dir="ltr" required placeholder="البريد الإلكتروني" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <input name="password" type="password" autocomplete="current-password" required placeholder="كلمة المرور" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <button type="submit" class="btn-primary w-full py-2.5 rounded-xl font-bold text-sm">دخول</button>
           <button type="button" id="adminForgotPasswordBtn" class="hidden w-full text-xs font-bold text-[#A96B65] hover:underline">نسيت كلمة المرور؟ إرسال رابط إعادة التعيين</button>
-          <button type="button" id="publicForgotPasswordBtn" class="hidden w-full text-xs font-bold text-[#A96B65] hover:underline">نسيت كلمة المرور؟</button>
+          <button type="button" id="publicForgotPasswordBtn" class="w-full text-xs font-bold text-[#A96B65] hover:underline">نسيت كلمة المرور؟</button>
+          <button type="button" id="publicResendConfirmationBtn" class="hidden w-full text-xs font-bold text-[#735447] hover:underline">إعادة إرسال رسالة تأكيد البريد الإلكتروني</button>
           <button type="button" id="adminResendConfirmationBtn" class="hidden w-full text-xs font-bold text-[#735447] hover:underline">إعادة إرسال رسالة تأكيد البريد الإلكتروني</button>
           <a id="adminCredentialsLink" href="admin-credentials.html" target="_blank" rel="noopener noreferrer" class="hidden block w-full rounded-xl border border-[#C89D54]/60 bg-[#EFE0C3]/60 px-3 py-2.5 text-center text-xs font-extrabold text-[#4A332A] hover:bg-[#EFE0C3]">تهيئة حساب الإدارة بالبريد</a>
         </form>
-        <div id="googleLoginBlock" class="mt-3">
-          <div class="flex items-center gap-2 text-[11px] text-[#735447]"><span class="h-px flex-1 bg-[#E8DACA]"></span><span>أو</span><span class="h-px flex-1 bg-[#E8DACA]"></span></div>
-          <button type="button" id="googleLoginBtn" class="mt-3 w-full py-2.5 rounded-xl border border-[#C89D54]/70 bg-white text-[#4A332A] font-bold text-sm hover:bg-[#EFE0C3]">المتابعة بحساب Google</button>
-        </div>
-        <button type="button" id="loginToRegisterBtn" class="mt-3 w-full text-xs font-bold text-[#A96B65] hover:underline"></button>
+        <button type="button" id="loginToRegisterBtn" class="mt-3 w-full text-xs font-bold text-[#A96B65] hover:underline">ليس لديكِ حساب؟ أنشئي حساباً</button>
       `);
-
-      function paintLoginRoles() {
-        document.getElementById("loginRoleTabs").innerHTML = LOGIN_ROLES.map(r => `
-          <button type="button" data-login-role="${r.id}" class="login-role-tab px-2 py-2.5 rounded-xl text-xs font-extrabold border transition ${selectedRole === r.id ? "btn-primary border-transparent" : "bg-[#F3EAE0] text-[#4A332A] border-[#E8DACA] hover:bg-[#EFE0C3]"}">
-            <span class="block text-base leading-none mb-1">${r.icon}</span>${r.label}
-          </button>`).join("");
-        const cur = LOGIN_ROLES.find(r => r.id === selectedRole);
-        document.getElementById("loginRoleHint").textContent = cur.hint;
-        const regBtn = document.getElementById("loginToRegisterBtn");
-        regBtn.classList.toggle("hidden", selectedRole === "admin" || selectedRole === "moderator");
-        regBtn.textContent = `ليس لديكِ حساب؟ أنشئي حساب ${cur.label}`;
-        document.getElementById("adminForgotPasswordBtn").classList.toggle("hidden", selectedRole !== "admin");
-        document.getElementById("publicForgotPasswordBtn").classList.toggle("hidden", selectedRole === "admin" || selectedRole === "moderator");
-        document.getElementById("adminResendConfirmationBtn").classList.toggle("hidden", selectedRole !== "admin");
-        document.getElementById("adminCredentialsLink").classList.add("hidden");
-        document.getElementById("googleLoginBlock").classList.toggle("hidden", selectedRole === "admin" || selectedRole === "moderator");
-        document.querySelectorAll(".login-role-tab").forEach(btn => {
-          btn.onclick = () => { selectedRole = btn.dataset.loginRole; paintLoginRoles(); };
-        });
-      }
-      paintLoginRoles();
-      bindEmailInput(document.querySelector("#loginForm input[name=\"email\"]"));
-      document.getElementById("googleLoginBtn").onclick = startGoogleOAuth;
-
-      document.getElementById("loginToRegisterBtn").onclick = () => { closeModal(); showRegisterModal(selectedRole); };
+      const emailInput = document.querySelector('#loginForm input[name="email"]');
+      const syncAuthControls = () => {
+        const isAdmin = readEmail(emailInput ? emailInput.value : "") === ADMIN_EMAIL;
+        document.getElementById("adminForgotPasswordBtn").classList.toggle("hidden", !isAdmin);
+        document.getElementById("adminResendConfirmationBtn").classList.toggle("hidden", !isAdmin);
+        document.getElementById("adminCredentialsLink").classList.toggle("hidden", !isAdmin);
+        document.getElementById("publicForgotPasswordBtn").classList.toggle("hidden", isAdmin);
+        if (isAdmin) document.getElementById("publicResendConfirmationBtn").classList.add("hidden");
+      };
+      bindEmailInput(emailInput);
+      emailInput?.addEventListener("input", syncAuthControls);
+      emailInput?.addEventListener("blur", syncAuthControls);
+      syncAuthControls();
+      document.getElementById("loginToRegisterBtn").onclick = () => { closeModal(); showRegisterModal(); };
       document.getElementById("publicForgotPasswordBtn").onclick = async () => {
         if (!supabaseClient) return showToast("خدمة إعادة تعيين كلمة المرور غير متاحة حالياً", "error");
-        const emailInput = document.querySelector('#loginForm input[name="email"]');
         const email = readEmail(emailInput ? emailInput.value : "");
         if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
         const button = document.getElementById("publicForgotPasswordBtn");
         button.disabled = true;
         try {
           const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: getAuthRedirectURL() });
-          if (error) {
-            console.error("Password reset request failed:", error.message);
-            return showToast(`تعذر إرسال رابط الاستعادة: ${error.message}`, "error");
-          }
+          if (error) return showToast(`تعذر إرسال رابط الاستعادة: ${error.message}`, "error");
           showToast("إذا كان البريد مسجلاً لدينا فستصلك رسالة إعادة التعيين. تحققي من البريد وغير المرغوب فيه.");
         } catch (error) {
           console.error("Password reset request failed:", error);
           showToast(error.message || "تعذر الاتصال بخدمة إرسال رابط الاستعادة.", "error");
-        } finally {
-          button.disabled = false;
+        } finally { button.disabled = false; }
+      };
+      const resendConfirmation = async (button, isAdmin = false) => {
+        const email = isAdmin ? ADMIN_EMAIL : readEmail(emailInput ? emailInput.value : "");
+        if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
+        if (!supabaseClient) return showToast("خدمة تأكيد البريد غير متاحة حالياً", "error");
+        button.disabled = true;
+        let remaining = 60;
+        const label = "إعادة إرسال رسالة تأكيد البريد الإلكتروني";
+        const timer = setInterval(() => {
+          remaining -= 1;
+          button.textContent = remaining > 0 ? `${label} (${remaining})` : label;
+          if (remaining <= 0) { clearInterval(timer); button.disabled = false; }
+        }, 1000);
+        try {
+          const { error } = await supabaseClient.auth.resend({ type: "signup", email, options: { emailRedirectTo: getAuthRedirectURL() } });
+          if (error) return showToast(`تعذر إعادة إرسال رسالة التأكيد: ${error.message}`, "error");
+          showToast("تمت محاولة إعادة إرسال رسالة التأكيد. تحققي من بريدك.");
+        } catch (error) {
+          console.error("Confirmation resend failed:", error);
+          showToast(error.message || "تعذر الاتصال بخدمة تأكيد البريد.", "error");
         }
       };
+      document.getElementById("publicResendConfirmationBtn").onclick = e => resendConfirmation(e.currentTarget);
+      document.getElementById("adminResendConfirmationBtn").onclick = e => resendConfirmation(e.currentTarget, true);
       document.getElementById("adminForgotPasswordBtn").onclick = async () => {
         if (!supabaseClient) return showToast("خدمة إعادة تعيين كلمة المرور غير متاحة حالياً", "error");
         const button = document.getElementById("adminForgotPasswordBtn");
         button.disabled = true;
         try {
-          const redirectTo = getAuthRedirectURL();
-          const { error } = await supabaseClient.auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo });
-          if (error) {
-            console.error("Administrator password reset request failed:", error.message);
-            return showToast(`تعذر إرسال رابط الاستعادة: ${error.message}. تحققي من السماح بعنوان العودة في إعدادات Supabase Auth.`, "error");
-          }
+          const { error } = await supabaseClient.auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo: getAuthRedirectURL() });
+          if (error) return showToast(`تعذر إرسال رابط الاستعادة: ${error.message}. تحققي من السماح بعنوان العودة في إعدادات Supabase Auth.`, "error");
           showToast("إذا كان الحساب موجوداً ومفعلاً، فسيصل رابط الاستعادة إلى البريد المسجل.");
         } catch (error) {
           console.error("Administrator password reset request failed:", error);
           showToast(error.message || "تعذر الاتصال بخدمة إرسال رابط الاستعادة.", "error");
-        } finally {
-          button.disabled = false;
-        }
+        } finally { button.disabled = false; }
       };
-      document.getElementById("adminResendConfirmationBtn").onclick = async () => {
-        if (!supabaseClient) return showToast("خدمة تأكيد البريد غير متاحة حالياً", "error");
-        const button = document.getElementById("adminResendConfirmationBtn");
-        button.disabled = true;
-        try {
-          const emailRedirectTo = getAuthRedirectURL();
-          const { error } = await supabaseClient.auth.resend({
-            type: "signup",
-            email: ADMIN_EMAIL,
-            options: { emailRedirectTo }
-          });
-          if (error) {
-            console.error("Administrator confirmation resend failed:", error.message);
-            return showToast(`تعذر إعادة إرسال رسالة التأكيد: ${error.message}. تحققي من إعدادات البريد ورابط العودة في Supabase.`, "error");
-          }
-          showToast("إذا كان الحساب موجوداً وغير مؤكد، فستصل رسالة تأكيد إلى بريده المسجل.");
-        } catch (error) {
-          console.error("Administrator confirmation resend failed:", error);
-          showToast(error.message || "تعذر الاتصال بخدمة إرسال رسالة التأكيد.", "error");
-        } finally {
-          button.disabled = false;
-        }
-      };
-
       document.getElementById("loginForm").onsubmit = async e => {
         e.preventDefault();
         const fd = new FormData(e.target);
         const email = readEmail(fd.get("email"));
-        const pwd = fd.get("password");
+        const pwd = String(fd.get("password") || "");
         if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
-        if (selectedRole === "admin" && email === ADMIN_EMAIL) {
+        if (email === ADMIN_EMAIL) {
           if (!supabaseClient) return showToast("خدمة تسجيل الدخول غير متاحة حالياً", "error");
           const { error } = await supabaseClient.auth.signInWithPassword({ email: ADMIN_EMAIL, password: pwd });
           if (error) {
             console.error("Admin password sign-in failed:", error.message);
-            return showToast("تعذر تسجيل الدخول. تحققي من كلمة المرور وتأكيد البريد؛ ويمكنكِ إعادة إرسال التأكيد أو طلب رابط استعادة.", "error");
+            return showToast(/email not confirmed/i.test(error.message || "") ? "بريدك غير مؤكد بعد. افتحي رسالة التأكيد في بريدك" : "تعذر تسجيل الدخول. تحققي من كلمة المرور وتأكيد البريد؛ ويمكنكِ إعادة إرسال التأكيد أو طلب رابط استعادة.", "error");
           }
           return;
         }
-        const publicResult = await signInPublicUser(email, pwd, selectedRole);
+        const publicResult = await signInPublicUser(email, pwd);
         if (!publicResult.error) {
-          const u = publicResult.data;
           closeModal();
-          navigate("dashboard");
-          showToast(`أهلاً بك يا ${u.full_name}`);
+          await routePublicUser(publicResult.data);
           return;
         }
-        return showToast(publicResult.error.message || "بيانات الدخول غير صحيحة", "error");
+        if (publicResult.code === "email_not_confirmed") {
+          showToast("بريدك غير مؤكد بعد. افتحي رسالة التأكيد في بريدك", "error");
+          document.getElementById("publicResendConfirmationBtn").classList.remove("hidden");
+        } else if (publicResult.code === "profile_missing") {
+          openModal(`<div class="text-center space-y-4"><p class="text-sm font-bold text-[#4A332A]">تم تسجيل دخولك لكن ملفك غير مكتمل. تواصلي مع الدعم</p><button type="button" id="missingProfileSupportBtn" class="px-4 py-2.5 rounded-xl bg-[#4A332A] text-white font-bold text-sm">التواصل مع الدعم</button></div>`);
+          document.getElementById("missingProfileSupportBtn").onclick = () => { closeModal(); document.querySelector('[data-action="support"]')?.click(); };
+        } else if (publicResult.error?.message === "هذا الحساب معطل من الإدارة") showToast("هذا الحساب معطل من الإدارة", "error");
+        else showToast("بيانات الدخول غير صحيحة", "error");
       };
       document.querySelectorAll(".demo-login-btn").forEach(btn => {
         btn.onclick = () => {
@@ -6145,13 +6042,8 @@ async function showDisputeDetail(id, box) {
           <input name="confirm_password" type="password" minlength="6" required placeholder="تأكيد كلمة المرور" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <button type="submit" class="btn-rose w-full py-2.5 rounded-xl font-bold text-sm">إنشاء الحساب</button>
         </form>
-        <div class="mt-3">
-          <div class="flex items-center gap-2 text-[11px] text-[#735447]"><span class="h-px flex-1 bg-[#E8DACA]"></span><span>أو</span><span class="h-px flex-1 bg-[#E8DACA]"></span></div>
-          <button type="button" id="googleRegisterBtn" class="mt-3 w-full py-2.5 rounded-xl border border-[#C89D54]/70 bg-white text-[#4A332A] font-bold text-sm hover:bg-[#EFE0C3]">المتابعة بحساب Google</button>
-        </div>
       `);
       bindEmailInput(document.querySelector("#regForm input[name=\"email\"]"));
-      document.getElementById("googleRegisterBtn").onclick = startGoogleOAuth;
       document.getElementById("regCountrySelect").onchange = e => {
         document.getElementById("regCitySelect").innerHTML = renderCityOptions(e.target.value, "", false);
       };
