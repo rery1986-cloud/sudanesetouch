@@ -119,6 +119,7 @@
     #modalRoot.flex{display:flex}
     #modalContent{margin:auto}
 </style>
+  <link rel="stylesheet" href="assets/css/home-market.css" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Top Public Market Bar -->
@@ -225,6 +226,7 @@
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-4 left-4 z-[70] space-y-2"></div>
 
+  <script src="assets/js/home-market.js"></script>
   <script>
     // =========================================================================
     // 1. EMBEDDED ASSETS & INITIAL SEED DATA (SEPARATED FROM REAL USERS)
@@ -4006,6 +4008,8 @@ async function showDisputeDetail(id, box) {
           </div>
         </section>
 
+        <div id="homeMarket"></div>
+
         <!-- Categories Section -->
         <section class="max-w-7xl mx-auto px-4 py-10">
           <div class="flex items-center justify-between mb-6">
@@ -4037,7 +4041,7 @@ async function showDisputeDetail(id, box) {
 
         <!-- Shop products -->
         <section id="homeShopSec" class="max-w-7xl mx-auto px-4 py-8">
-          ${(setTimeout(drawHomeShop, 0), "")}
+          ${(setTimeout(() => { drawHomeShop(); window.homeMarketInit(); }, 0), "")}
           <div class="flex items-center justify-between mb-5">
             <h2 class="text-2xl font-extrabold text-[#4A332A]">🛍️ من متجر لمسة</h2>
             <a href="/store" data-nav="shop" class="nav-btn text-sm font-bold text-[#B3746E] hover:underline">عرض كل المنتجات ←</a>

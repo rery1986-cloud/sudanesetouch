@@ -1,0 +1,104 @@
+/* G107: أنماط طبقة السوق المفتوح في الصفحة الرئيسية. */
+#homeMarket {
+  direction: rtl;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(243, 234, 224, .42), rgba(251, 247, 242, 0));
+}
+#homeMarket .hm-section {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem;
+}
+#homeMarket .hm-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: .85rem;
+}
+#homeMarket .hm-section-head h2 {
+  margin: 0;
+  color: #4A332A;
+  font-size: clamp(1.1rem, 2.5vw, 1.55rem);
+  font-weight: 800;
+}
+#homeMarket .hm-doors {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: .75rem;
+}
+#homeMarket .hm-door {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "icon title action" "icon text action";
+  align-items: center;
+  gap: .1rem .7rem;
+  min-height: 7.2rem;
+  padding: 1rem 1.1rem;
+  border-radius: 1.25rem;
+  color: #FBF7F2;
+  text-decoration: none;
+  box-shadow: 0 12px 28px -16px rgba(74, 51, 42, .5);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+#homeMarket .hm-door:hover { transform: translateY(-2px); box-shadow: 0 16px 30px -16px rgba(74, 51, 42, .7); }
+#homeMarket .hm-door-icon { grid-area: icon; font-size: 2.4rem; }
+#homeMarket .hm-door strong { grid-area: title; font-size: 1.3rem; }
+#homeMarket .hm-door span:not(.hm-door-icon) { grid-area: text; color: #F3EAE0; font-size: .75rem; line-height: 1.6; }
+#homeMarket .hm-door b { grid-area: action; align-self: end; color: #E6C98A; font-size: .72rem; white-space: nowrap; }
+#homeMarket .hm-door-store { background: linear-gradient(135deg, #4A332A, #735447); }
+#homeMarket .hm-door-services { background: linear-gradient(135deg, #6D1A36, #A96B65); }
+#homeMarket .hm-scroll { display: flex; gap: .7rem; overflow-x: auto; padding: .15rem .1rem .65rem; scrollbar-width: thin; scrollbar-color: #C89D54 transparent; }
+#homeMarket .hm-scroll::-webkit-scrollbar { height: 5px; }
+#homeMarket .hm-scroll::-webkit-scrollbar-thumb { background: #C89D54; border-radius: 999px; }
+#homeMarket .hm-category-chip {
+  flex: 0 0 auto;
+  min-width: 8.6rem;
+  padding: .8rem .9rem;
+  border: 1px solid #E8DACA;
+  border-radius: 1rem;
+  background: #fff;
+  color: #4A332A;
+  text-decoration: none;
+  box-shadow: 0 8px 18px -16px rgba(74, 51, 42, .65);
+}
+#homeMarket .hm-category-chip span, #homeMarket .hm-category-chip b { display: block; }
+#homeMarket .hm-category-chip span { font-weight: 800; font-size: .82rem; }
+#homeMarket .hm-category-chip b { margin-top: .25rem; color: #B3746E; font-size: .67rem; }
+#homeMarket .hm-product-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+#homeMarket .hm-product-card, #homeMarket .hm-culture-card { display: block; overflow: hidden; border: 1px solid #E8DACA; border-radius: 1rem; background: #fff; color: #4A332A; text-decoration: none; }
+#homeMarket .hm-product-card { transition: transform .2s ease, box-shadow .2s ease; }
+#homeMarket .hm-product-card:hover, #homeMarket .hm-culture-card:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -18px rgba(74, 51, 42, .7); }
+#homeMarket .hm-product-image, #homeMarket .hm-product-placeholder { width: 100%; height: 9rem; object-fit: cover; }
+#homeMarket .hm-product-placeholder { display: grid; place-items: center; background: linear-gradient(135deg, #EFE0C3, #D9B87C); font-size: 2.2rem; }
+#homeMarket .hm-card-content { padding: .7rem; }
+#homeMarket .hm-card-content h3 { min-height: 2.6rem; margin: 0; overflow: hidden; font-size: .8rem; font-weight: 800; line-height: 1.6; }
+#homeMarket .hm-price { margin-top: .25rem; color: #6D1A36; font-size: .8rem; font-weight: 800; }
+#homeMarket .hm-store-scroll, #homeMarket .hm-rated-scroll { gap: .8rem; }
+#homeMarket .hm-store-card, #homeMarket .hm-rated-card { flex: 0 0 8.3rem; display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .65rem; border: 1px solid #E8DACA; border-radius: 1.15rem; background: #fff; color: #4A332A; text-align: center; cursor: pointer; }
+#homeMarket .hm-store-card:hover, #homeMarket .hm-rated-card:hover { border-color: #C89D54; transform: translateY(-2px); }
+#homeMarket .hm-store-image, #homeMarket .hm-rated-image { width: 5.3rem; height: 5.3rem; border-radius: 999px; object-fit: cover; border: 2px solid #D9B87C; background: #FBF7F2; }
+#homeMarket .hm-store-card strong, #homeMarket .hm-rated-card strong { width: 100%; overflow: hidden; font-size: .75rem; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+#homeMarket .hm-store-card span, #homeMarket .hm-muted { color: #735447; font-size: .68rem; }
+#homeMarket .hm-culture-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+#homeMarket .hm-culture-card { position: relative; min-height: 9.5rem; }
+#homeMarket .hm-culture-image { width: 100%; height: 9.5rem; object-fit: cover; }
+#homeMarket .hm-culture-card::after { content: ""; position: absolute; inset: 35% 0 0; background: linear-gradient(transparent, rgba(46, 31, 25, .82)); pointer-events: none; }
+#homeMarket .hm-culture-card span, #homeMarket .hm-culture-card b { position: absolute; right: .7rem; z-index: 1; color: #fff; }
+#homeMarket .hm-culture-card span { bottom: 1.7rem; font-size: .84rem; font-weight: 800; }
+#homeMarket .hm-culture-card b { bottom: .55rem; color: #E6C98A; font-size: .68rem; }
+#homeMarket .hm-rated-image, #homeMarket .hm-rated-placeholder { width: 4.7rem; height: 4.7rem; border-radius: 999px; }
+#homeMarket .hm-rated-placeholder { display: grid; place-items: center; background: #EFE0C3; color: #C8962E; font-size: 2rem; }
+#homeMarket .hm-rating { color: #C8962E; font-size: .75rem; font-weight: 800; }
+#homeMarket .hm-rating small { color: #735447; font-size: .62rem; font-weight: 600; }
+@media (min-width: 640px) {
+  #homeMarket .hm-section { padding: 1.7rem 1rem; }
+  #homeMarket .hm-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #homeMarket .hm-product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; }
+  #homeMarket .hm-product-image, #homeMarket .hm-product-placeholder { height: 10.5rem; }
+  #homeMarket .hm-culture-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  #homeMarket .hm-product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #homeMarket .hm-culture-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #homeMarket .hm-store-card, #homeMarket .hm-rated-card { flex-basis: 10rem; }
+}
