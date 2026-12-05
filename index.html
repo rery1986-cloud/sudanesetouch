@@ -1212,9 +1212,9 @@
       drawShopHead();
       grid.innerHTML = soldLast(featSort(shopCountrySort(list))).map(p => `
         <div class="glass-card rounded-2xl overflow-hidden flex flex-col${p.status === "sold" ? " opacity-60" : ""}">
-          ${p.image_url ? `<img src="${esc(p.image_url)}" loading="lazy" class="w-full h-48 object-cover" />` : '<div class="w-full h-48 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-4xl">🛍️</div>'}
+          ${p.image_url ? `<button type="button" data-product-id="${esc(p.id)}" class="block w-full"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-48 object-cover" /></button>` : `<button type="button" data-product-id="${esc(p.id)}" class="block w-full"><div class="w-full h-48 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-4xl">🛍️</div></button>`}
           <div class="p-4 space-y-1.5 flex-1 flex flex-col">
-            <div class="font-extrabold text-[#4A332A]">${esc(p.name)}${p.status === "sold" ? ' <span class="text-xs text-emerald-700">✅ تم البيع</span>' : ""}</div>
+            <button type="button" data-product-id="${esc(p.id)}" class="font-extrabold text-[#4A332A] text-right">${esc(p.name)}${p.status === "sold" ? ' <span class="text-xs text-emerald-700">✅ تم البيع</span>' : ""}</button>
             <div class="text-xs text-[#735447]"><button type="button" data-shop-store="${esc(p.merchant_id)}" class="font-bold underline">${esc(p.merchantName || "التاجرة")}</button>${p.merchantCity ? " · " + esc(p.merchantCity) : ""}${" · " + esc(catLbl(shopCatOf(p)))}</div>
             <div class="text-xs leading-relaxed text-[#4A332A] flex-1">${esc(p.description || "")}</div>
             <div class="text-base font-extrabold text-[#6D1A36]">${esc(p.price)} ${esc(p.currency)}</div>
@@ -1223,6 +1223,7 @@
         </div>`).join("") || '<p class="text-sm text-[#735447]">لا توجد منتجات معروضة بعد.</p>';
       grid.querySelectorAll(".shop-contact-btn").forEach(b => { b.onclick = () => { const pp = shopData.find(x => x.id === b.dataset.shopPid); showMerchantContact(b.dataset.shopMid, b.dataset.shopName, pp ? { id: pp.id, name: pp.name, price: pp.price, currency: pp.currency } : null); }; });
       grid.querySelectorAll("[data-shop-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.shopStore }); window.scrollTo(0, 0); }; });
+      if (window.productPageBindCards) window.productPageBindCards(grid);
     }
 const rtSt = { sum: {}, psum: {}, my: null, pick: 0 };
 const rtMsgs = [["only customer accounts", "التقييم لحسابات العميلات فقط"], ["your own", "لا يمكنك تقييم متجرك أو منتجك"], ["new accounts", "الحسابات الجديدة تعطي نجوماً فقط، والتعليق يُفتح بعد 24 ساعة"], ["links are not", "ممنوع وضع روابط في التعليق"], ["phone numbers", "ممنوع وضع أرقام جوال في التعليق"], ["too long", "التعليق طويل، الحد 500 حرف"], ["daily rating limit", "وصلتِ للحد اليومي للتقييم، جرّبي غداً"], ["not found", "غير موجود"], ["not allowed", "غير مسموح"]];
@@ -1591,6 +1592,7 @@ function purgeDemoProv() {
       }
       shopData = pr.data.map(p => ({ ...p, merchantName: names[p.merchant_id]?.business_name || names[p.merchant_id]?.display_name || "", merchantCity: names[p.merchant_id]?.city || "", merchantDesc: names[p.merchant_id]?.description || "", merchantAvatar: names[p.merchant_id]?.avatar_url || "", merchantCover: names[p.merchant_id]?.cover_url || "", merchantDistrict: names[p.merchant_id]?.district || "", merchantEmail: names[p.merchant_id]?.store_email || "", merchantLinks: names[p.merchant_id]?.social_links || {}, merchantQr: names[p.merchant_id]?.qr_url || "" }));
       drawShop();
+      if (window.productPageDataReady) window.productPageDataReady();
     }
     const storeViewed = new Set();
     function logStoreEvent(mid, pid, kind) {
@@ -3791,7 +3793,7 @@ async function showDisputeDetail(id, box) {
       try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, "", path + window.location.search + window.location.hash); } catch (e) {}
     }
     var navDepth = 0, navRestoring = false;
-    function navPush() { if (navRestoring) return; try { const st = JSON.stringify(appState); const cur = history.state; if (cur && cur.st === st) return; navDepth += 1; const path = ROUTE_PATHS[appState.route]; history.pushState({ st, d: navDepth }, "", (path || window.location.pathname) + window.location.search + window.location.hash); } catch (e) {} }
+    function navPush() { if (navRestoring) return; try { const st = JSON.stringify(appState); const cur = history.state; if (cur && cur.st === st) return; navDepth += 1; const path = ROUTE_PATHS[appState.route]; const query = window.productPageQuery ? window.productPageQuery(appState) : window.location.search; history.pushState({ st, d: navDepth }, "", (path || window.location.pathname) + query + window.location.hash); } catch (e) {} }
     window.addEventListener("popstate", ev => { const s = ev.state; if (!s || !s.st) return; try { navDepth = s.d || 0; const o = JSON.parse(s.st); try { closeModal(); } catch (e) {} navRestoring = true; navigate(o.route, o); navRestoring = false; } catch (e) { navRestoring = false; } });
     try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, ""); } catch (e) {}
     // G46: usage tracking (page names and click counts only, no content) + presence heartbeat. Logged-in users only.
@@ -7150,6 +7152,7 @@ async function showDisputeDetail(id, box) {
       else if (appState.route === "privacy") main.innerHTML = renderPrivacy();
       else if (appState.route === "terms") main.innerHTML = renderTerms();
       else if (appState.route === "messages") main.innerHTML = '<div id="msgPage" class="max-w-3xl mx-auto"></div>';
+      if (appState.route === "shop" && window.productPageRouteHook) window.productPageRouteHook();
       if (appState.route !== "home") { main.insertAdjacentHTML("afterbegin", '<div class="max-w-7xl mx-auto px-4 pt-3"><button type="button" id="navBackBtn" class="px-3 py-1.5 rounded-xl bg-white border border-[#E8DACA] text-sm font-bold text-[#4A332A]">→ رجوع</button></div>'); const nb = document.getElementById("navBackBtn"); if (nb) nb.onclick = () => { if (navDepth > 0) history.back(); else navigate("home"); }; }
       bindEvents();
       if (appState.route === "shop") void loadShop();
@@ -8411,5 +8414,6 @@ async function showDisputeDetail(id, box) {
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(check, 1500); });
 })();
 </script>
+<script src="assets/js/product-page.js"></script>
 </body>
 </html>
