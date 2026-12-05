@@ -6139,11 +6139,12 @@ async function showDisputeDetail(id, box) {
       });
     }
 
-    function showRegisterModal(presetRole = "client") {
+    function showRegisterModal(presetRole = "") {
       openModal(`
         <h2 class="text-xl font-extrabold text-[#4A332A] mb-4">إنشاء حساب جديد في لَمْسَة</h2>
-        <form id="regForm" class="space-y-3">
-          <select name="role" id="regRoleSelect" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm font-bold">
+        <form id="regForm" novalidate class="space-y-3">
+          <select name="role" id="regRoleSelect" required class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm font-bold">
+            <option value="" disabled selected>اختاري نوع الحساب</option>
             <option value="client">حساب عميلة تبحث عن خدمات التجميل</option>
             <option value="provider">حساب مقدمة خدمة (حنانة، مكياج، شعر، رموش...)</option>
             <option value="merchant">حساب تاجرة / صاحبة بازار (بخور، كابيه، شعاري، إكسسوارات، ثياب)</option>
@@ -6190,9 +6191,14 @@ async function showDisputeDetail(id, box) {
         e.preventDefault();
         const form = e.target;
         const fd = new FormData(form);
+        const role = String(fd.get("role") || "");
+        if (!["client", "provider", "merchant"].includes(role)) {
+          showToast("اختاري نوع الحساب أولاً (عميلة أو مقدمة خدمة أو تاجرة)", "error");
+          document.getElementById("regRoleSelect")?.focus();
+          return;
+        }
         const email = readEmail(fd.get("email"));
         const password = String(fd.get("password") || "");
-        const role = String(fd.get("role") || "client");
         if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
         const referredBy = localStorage.getItem("st_referrer") || null;
         const registrationSource = referredBy ? "referral" : "direct";
