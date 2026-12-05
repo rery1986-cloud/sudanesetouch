@@ -1,0 +1,101 @@
+/* G108: mobile-only bottom navigation. */
+.bottom-nav {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  :root {
+    --bottom-nav-height: 64px;
+  }
+
+  /* Keep the existing mobile header nav in the document, but hide it visually. */
+  header.sticky > .md\:hidden {
+    display: none !important;
+  }
+
+  body {
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+  }
+
+  footer {
+    padding-bottom: calc(2rem + var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .bottom-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 45;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    min-height: var(--bottom-nav-height);
+    padding: 6px 8px env(safe-area-inset-bottom, 0px);
+    direction: rtl;
+    background: rgba(251, 247, 242, 0.98);
+    border-top: 1px solid rgba(200, 157, 84, 0.35);
+    box-shadow: 0 -8px 24px rgba(74, 51, 42, 0.12);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .bottom-nav-item {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 52px;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    flex-direction: column;
+    color: #735447;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.15;
+    text-decoration: none;
+    border-radius: 14px;
+    transition: color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .bottom-nav-item:active {
+    transform: scale(0.96);
+  }
+
+  .bottom-nav-icon {
+    display: inline-flex;
+    height: 23px;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+    line-height: 1;
+  }
+
+  .bottom-nav-item.bottom-nav-active {
+    color: #4A332A;
+    background: #EFE0C3;
+  }
+
+  .bottom-nav-item.bottom-nav-active .bottom-nav-icon {
+    color: #B3746E;
+  }
+
+  body.bottom-nav-messages .bottom-nav,
+  body.bottom-nav-modal-open .bottom-nav,
+  .bottom-nav[hidden] {
+    display: none !important;
+  }
+
+  #toastContainer {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 12px) !important;
+  }
+
+  body > .fixed.bottom-4:not(#bottomNav),
+  body > [class*="fixed"][class*="bottom-4"]:not(#bottomNav) {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 12px) !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .bottom-nav {
+    display: none !important;
+  }
+}
