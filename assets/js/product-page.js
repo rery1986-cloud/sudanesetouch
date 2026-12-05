@@ -97,8 +97,8 @@
       '<h1 class="text-2xl font-extrabold text-[#4A332A]">' + escValue(product.name) + '</h1>' +
       '<div class="flex flex-wrap items-center gap-2"><span class="text-xl font-extrabold text-[#6D1A36]">' + escValue(product.price) + ' ' + escValue(product.currency) + '</span><span class="px-2 py-1 rounded-full text-xs font-bold ' + (sold ? 'bg-[#EFE0C3] text-[#735447]' : 'bg-emerald-100 text-emerald-800') + '">' + (sold ? 'تم البيع' : 'متاح') + '</span></div>' +
       ratingHtml + '<p class="text-sm leading-relaxed text-[#4A332A] whitespace-pre-wrap">' + escValue(product.description || 'لا يوجد وصف لهذا المنتج.') + '</p>' +
-      '<div class="p-3 rounded-xl bg-white border border-[#E8DACA]"><button type="button" id="productMerchantBtn" class="font-extrabold text-[#4A332A] underline">' + escValue(product.merchantName || 'التاجرة') + '</button>' + (product.merchantCity ? '<div class="text-xs text-[#735447] mt-1">📍 ' + escValue(product.merchantCity) + '</div>' : '') + '</div>' +
-      (sold ? '<div class="py-2 rounded-xl text-center text-sm font-bold bg-[#EFE0C3] text-[#735447]">هذا المنتج تم بيعه</div>' : '<button type="button" id="productContactBtn" class="btn-primary w-full py-2.5 rounded-xl font-bold text-sm">📞 تواصلي مع التاجرة</button>') +
+      '<div class="p-3 rounded-xl bg-white border border-[#E8DACA]"><button type="button" id="productMerchantBtn" class="font-extrabold text-[#4A332A] underline">' + escValue(product.merchantName || 'البائع') + '</button>' + (product.merchantCity ? '<div class="text-xs text-[#735447] mt-1">📍 ' + escValue(product.merchantCity) + '</div>' : '') + '</div>' +
+      (sold ? '<div class="py-2 rounded-xl text-center text-sm font-bold bg-[#EFE0C3] text-[#735447]">هذا المنتج تم بيعه</div>' : '<button type="button" id="productContactBtn" class="btn-primary w-full py-2.5 rounded-xl font-bold text-sm">📞 تواصل مع البائع</button>') +
       '</div></article>' +
       (others.length ? '<section><h2 class="text-lg font-extrabold text-[#4A332A] mb-3">منتجات أخرى من نفس المتجر</h2><div class="grid grid-cols-2 sm:grid-cols-4 gap-3">' + others.map(productCard).join('') + '</div></section>' : '') +
       '</section>';
@@ -116,7 +116,7 @@
     var merchant = document.getElementById("productMerchantBtn");
     if (merchant) merchant.onclick = function () { routeToStore(product.merchant_id); };
     var contact = document.getElementById("productContactBtn");
-    if (contact) contact.onclick = function () { if (typeof showMerchantContact === "function") showMerchantContact(product.merchant_id, product.merchantName || "التاجرة", { id: product.id, name: product.name, price: product.price, currency: product.currency }); };
+    if (contact) contact.onclick = function () { if (typeof showMerchantContact === "function") showMerchantContact(product.merchant_id, product.merchantName || "البائع", { id: product.id, name: product.name, price: product.price, currency: product.currency }); };
     bindCards(main);
     void loadRating(product, document.getElementById("productRating"));
   }
