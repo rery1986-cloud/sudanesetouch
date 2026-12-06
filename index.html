@@ -4050,7 +4050,7 @@ async function showDisputeDetail(id, box) {
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               ${nearbyProviders.map(renderProviderCard).join("")}
             </div>
-          ` : `<p class="text-center py-8 text-[#735447] font-semibold">لا يوجد مقدمو خدمات مسجلون في ${db.selectedCity} حالياً — جرّب اختيار مدينة أخرى أو تصفح الكل.</p>`}
+          ` : `<p class="text-center py-8 text-[#735447] font-semibold">نضيف المزيد من مقدمي الخدمات قريباً. تصفح المتجر والعروض في الأثناء. <span class="block mt-3"><a href="/store" data-nav="shop" class="nav-btn inline-block px-4 py-2 rounded-xl bg-[#6D1A36] text-white font-bold ml-2">المتجر</a><a href="/offers" data-nav="offers" class="nav-btn inline-block px-4 py-2 rounded-xl border border-[#6D1A36] text-[#6D1A36] font-bold">العروض</a></span></p>`}
         </section>
 
         <!-- Latest Works Portfolio -->
@@ -4244,7 +4244,7 @@ async function showDisputeDetail(id, box) {
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]">لا توجد نتائج مطابقة للفلاتر المختارة.</div>`}
+            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]">نضيف المزيد من مقدمي الخدمات قريباً. تصفح المتجر والعروض في الأثناء. <span class="block mt-3"><a href="/store" data-nav="shop" class="nav-btn inline-block px-4 py-2 rounded-xl bg-[#6D1A36] text-white font-bold ml-2">المتجر</a><a href="/offers" data-nav="offers" class="nav-btn inline-block px-4 py-2 rounded-xl border border-[#6D1A36] text-[#6D1A36] font-bold">العروض</a></span></div>`}
           </div>
         </section>
       `;
@@ -6097,7 +6097,7 @@ async function showDisputeDetail(id, box) {
           <select name="role" id="regRoleSelect" required class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm font-bold">
             <option value="" disabled selected>اختر نوع الحساب</option>
             <option value="client">حساب عميل  </option>
-            <option value="provider">حساب مقدم خدمة   (حناء، مكياج، شعر، رموش...)</option>
+            <option value="provider">حساب مقدمة خدمة (نساء)   (حناء، مكياج، شعر، رموش...)</option>
             <option value="merchant">حساب تاجر أو صاحب بازار   (بخور، كابيه، شعاري، إكسسوارات، ثياب)</option>
           </select>
           <input name="full_name" required placeholder="الاسم الكامل" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
@@ -8347,6 +8347,7 @@ async function showDisputeDetail(id, box) {
   <script src="assets/js/legal-text.js"></script>
   <script src="assets/js/terms-consent.js"></script>
   <script src="assets/js/support-tickets.js"></script>
+  <script src="assets/js/private-section.js"></script>
   <script src="assets/js/bottom-nav.js"></script>
 </body>
 </html>
