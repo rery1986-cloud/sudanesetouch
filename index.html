@@ -682,7 +682,10 @@
           { id: 7, slug: "waxing", name_ar: "إزالة الشعر وشيل الجسم", icon: "🌸", is_active: true },
           { id: 8, slug: "skincare", name_ar: "العناية بالبشرة والجسم", icon: "🧴", is_active: true },
           { id: 9, slug: "bridal", name_ar: "تجهيز العرائس والمناسبات", icon: "👑", is_active: true },
-          { id: 10, slug: "medical", name_ar: "طب وتجميل", icon: "🩺", is_active: true }
+          { id: 10, slug: "medical", name_ar: "طب وتجميل", icon: "🩺", is_active: true },
+          { id: 11, slug: "mens-hair-beard", name_ar: "حلاقة ولحية", icon: "💈", is_active: true },
+          { id: 12, slug: "grooming", name_ar: "تجهيز العريس", icon: "🤵", is_active: true },
+          { id: 13, slug: "mens-skincare", name_ar: "عناية رجالية", icon: "🧴", is_active: true }
         ],
         users: [
           { id: 1, full_name: "إدارة منصة لمسة", email: "admin@lamsa.sa", phone_private: "+966500000001", password: null, role: "admin", city: "الرياض", is_active: true, is_demo: true },
@@ -918,8 +921,8 @@
     const MERCHANT_STATUS = { pending: "قيد المراجعة", approved: "معتمدة", rejected: "مرفوضة" };
     let shopData = [];
     let shopCat = "";
-    const SHOP_CATS = ["أزياء وعبايات", "الثوب السوداني", "باقات العروس والجرتق", "مكياج", "براندات", "عطور وبخور", "عناية بالبشرة والجسم", "شعر", "أكل وأسر منتجة", "هدايا ومناسبات", "هاند ميد", "أواني منزلية", "أخرى"];
-    const SHOP_CAT_ICON = { "أزياء وعبايات": "👗", "الثوب السوداني": "👘", "باقات العروس والجرتق": "👑", "مكياج": "💄", "براندات": "🏷️", "عطور وبخور": "🌸", "عناية بالبشرة والجسم": "🧴", "شعر": "💇", "أكل وأسر منتجة": "🍲", "هدايا ومناسبات": "🎁", "هاند ميد": "🧶", "أواني منزلية": "🍽️", "أخرى": "✨" };
+    const SHOP_CATS = ["أزياء وعبايات", "الثوب السوداني", "باقات العروس والجرتق", "مكياج", "براندات", "عطور وبخور", "عناية بالبشرة والجسم", "شعر", "أكل وأسر منتجة", "هدايا ومناسبات", "هاند ميد", "أواني منزلية", "ثوب وعمة ومركوب", "حلاقة ولحية", "عطور وعود رجالي", "تجهيز العريس", "ساعات وإكسسوارات", "عناية رجالية بالبشرة", "أخرى"];
+    const SHOP_CAT_ICON = { "أزياء وعبايات": "👗", "الثوب السوداني": "👘", "باقات العروس والجرتق": "👑", "مكياج": "💄", "براندات": "🏷️", "عطور وبخور": "🌸", "عناية بالبشرة والجسم": "🧴", "شعر": "💇", "أكل وأسر منتجة": "🍲", "هدايا ومناسبات": "🎁", "هاند ميد": "🧶", "أواني منزلية": "🍽️", "ثوب وعمة ومركوب": "👘", "حلاقة ولحية": "💈", "عطور وعود رجالي": "🪔", "تجهيز العريس": "🤵", "ساعات وإكسسوارات": "⌚", "عناية رجالية بالبشرة": "🧴", "أخرى": "✨" };
     const catLbl = c => (SHOP_CAT_ICON[c] ? SHOP_CAT_ICON[c] + " " : "") + c;
     const shopCatOf = p => (SHOP_CATS.includes(p && p.category) ? p.category : "أخرى");
     async function loadMyProducts() {
@@ -930,7 +933,7 @@
       if (!mr.data) mr = await supabaseClient.rpc("ensure_my_merchant", { p_business_name: user.store_name || user.full_name || "", p_city: user.city || "" });
       const m = Array.isArray(mr.data) ? mr.data[0] : mr.data;
       if (mr.error || !m) { box.textContent = "تعذر تجهيز حساب التاجر: " + (mr.error ? mr.error.message : ""); return; }
-      const pr = await supabaseClient.from("products").select("id, name, description, category, price, currency, image_url, status").eq("merchant_id", m.id).order("created_at", { ascending: false }).limit(200);
+      const pr = await supabaseClient.from("products").select("id, name, description, category, audience, price, currency, image_url, status").eq("merchant_id", m.id).order("created_at", { ascending: false }).limit(200);
       if (pr.error) { box.textContent = "تعذر تحميل المنتجات: " + pr.error.message; return; }
       const curs = Array.from(new Set(Object.values(CURRENCY_BY_COUNTRY)));
       const defCur = CURRENCY_BY_COUNTRY[user.country] || "SAR";
@@ -964,6 +967,7 @@
         <form id="prodAddForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA] text-xs">
           <input name="name" required maxlength="150" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم المنتج" />
           <select name="category" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border">${SHOP_CATS.map(c => `<option value="${c}"${c === "أخرى" ? " selected" : ""}>${catLbl(c)}</option>`).join("")}</select>
+          <select name="audience" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border"><option value="all" selected>موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select>
           <input name="price" type="number" min="0" step="0.01" required class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="السعر" />
           <select name="currency" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold">${curs.map(c => `<option value="${c}"${c === defCur ? " selected" : ""}>${c}</option>`).join("")}</select>
           <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="sm:col-span-2 text-[11px]" />
@@ -974,7 +978,7 @@
           ${pr.data.map(p => `
             <div class="p-3 rounded-2xl bg-white border space-y-2 ${p.status !== "published" ? "opacity-60" : ""}">
               ${p.image_url ? `<img src="${esc(p.image_url)}" class="w-full h-36 object-cover rounded-xl" />` : ""}
-              <div class="font-extrabold text-sm text-[#4A332A]">${esc(p.name)}${p.status === "sold" ? ' <span class="text-[11px] text-emerald-700">✅ تم البيع</span>' : ""}</div>
+              <div class="font-extrabold text-sm text-[#4A332A]">${esc(p.name)} ${window.audienceBadgeHtml ? window.audienceBadgeHtml(p) : ""}${p.status === "sold" ? ' <span class="text-[11px] text-emerald-700">✅ تم البيع</span>' : ""}</div>
               <select data-prod-cat="${esc(p.id)}" class="prod-cat-sel text-xs px-2 py-1 rounded-lg bg-white border">${SHOP_CATS.map(c => `<option value="${c}"${c === shopCatOf(p) ? " selected" : ""}>${catLbl(c)}</option>`).join("")}</select>
               <div class="text-sm font-bold text-[#6D1A36]">${esc(p.price)} ${esc(p.currency)}</div>
               <div class="flex gap-2 text-[11px] font-bold">
@@ -998,7 +1002,7 @@
           if (up.error) { btn.disabled = false; return showToast("تعذر رفع الصورة: " + up.error.message, "error"); }
           imageUrl = supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl;
         }
-        const ins = await supabaseClient.from("products").insert({ merchant_id: m.id, name: String(fd.get("name")).trim(), description: String(fd.get("description") || ""), category: String(fd.get("category") || ""), price: Number(fd.get("price")), currency: fd.get("currency"), image_url: imageUrl, status: "published" });
+        const ins = await supabaseClient.from("products").insert({ merchant_id: m.id, name: String(fd.get("name")).trim(), description: String(fd.get("description") || ""), category: String(fd.get("category") || ""), price: Number(fd.get("price")), currency: fd.get("currency"), image_url: imageUrl, status: "published", audience: String(fd.get("audience") || "all") });
         btn.disabled = false;
         if (ins.error) return showToast("تعذر حفظ المنتج: " + ins.error.message, "error");
         showToast(approved ? "تمت إضافة المنتج" : "تمت إضافة المنتج، وسيظهر بعد اعتماد الإدارة");
@@ -1051,17 +1055,18 @@
           + '<input name="p_name" required maxlength="150" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم المنتج" />'
           + '<div class="grid grid-cols-2 gap-2"><input name="p_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><select name="p_cur" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"></select></div>'
           + '<textarea name="p_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea>'
+          + '<select name="p_audience" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select>'
           + '<label class="block text-xs font-bold">صورة المنتج (اختر صورة لتغييرها)<input name="p_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
           + '<div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="p-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>';
         document.body.appendChild(ov);
         const fm = ov.querySelector("form"); const sel = fm.elements.p_cur; const cl = curs.includes(p.currency) ? curs : curs.concat([p.currency]);
         cl.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
-        fm.elements.p_name.value = p.name || ""; fm.elements.p_price.value = p.price; sel.value = p.currency; fm.elements.p_desc.value = p.description || "";
+        fm.elements.p_name.value = p.name || ""; fm.elements.p_price.value = p.price; sel.value = p.currency; fm.elements.p_desc.value = p.description || ""; fm.elements.p_audience.value = p.audience || "all";
         ov.querySelector(".p-edit-cancel").onclick = () => ov.remove();
         fm.onsubmit = async e => {
           e.preventDefault(); const btn = fm.querySelector("button[type=submit]"); if (btn.disabled) return; btn.disabled = true;
           try {
-            const fd = new FormData(fm); const upd = { name: String(fd.get("p_name") || "").trim(), price: Number(fd.get("p_price")), currency: fd.get("p_cur"), description: String(fd.get("p_desc") || "") };
+            const fd = new FormData(fm); const upd = { name: String(fd.get("p_name") || "").trim(), price: Number(fd.get("p_price")), currency: fd.get("p_cur"), description: String(fd.get("p_desc") || ""), audience: String(fd.get("p_audience") || "all") };
             if (!upd.name || !(upd.price >= 0)) throw new Error("بيانات غير صحيحة");
             const file = fd.get("p_img");
             if (file && file.size) {
@@ -1495,7 +1500,7 @@ function purgeDemoProv() {
     }
     async function drawHomeShop() {
       const box = document.getElementById("homeShopGrid"); if (!box || !supabaseClient) return;
-      const pr = await supabaseClient.from("products").select("id, merchant_id, name, price, currency, image_url, created_at, status").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(150);
+      const pr = await supabaseClient.from("products").select("id, merchant_id, name, price, currency, image_url, created_at, status, audience").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(150);
       if (pr.error || !(pr.data || []).length) { const sec = document.getElementById("homeShopSec"); if (sec) sec.classList.add("hidden"); return; }
       const ids = Array.from(new Set(pr.data.map(p => p.merchant_id)));
       const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, city, is_featured, featured_until, cover_url, avatar_url").in("id", ids);
@@ -1507,7 +1512,7 @@ function purgeDemoProv() {
       const sorted = pr.data.map((p, i) => [p, i]).sort((a, b) => ((a[0].status === "sold" ? 1 : 0) - (b[0].status === "sold" ? 1 : 0)) || ((isFeat(ms[b[0].merchant_id] || {}) ? 1 : 0) - (isFeat(ms[a[0].merchant_id] || {}) ? 1 : 0)) || (rk(b[0]) - rk(a[0])) || (rc(b[0]) - rc(a[0])) || (score(b[0]) - score(a[0])) || (a[1] - b[1])).map(x => x[0]);
       const per = {}; const pick = [];
       for (const p of sorted) { per[p.merchant_id] = (per[p.merchant_id] || 0) + 1; if (per[p.merchant_id] <= 1) pick.push(p); if (pick.length >= 8) break; }
-      box.innerHTML = pick.map(p => { const m = ms[p.merchant_id] || {}; return '<button type="button" data-home-store="' + esc(p.merchant_id) + '" class="glass-card rounded-2xl overflow-hidden text-right flex flex-col hover:-translate-y-0.5 transition' + (p.status === "sold" ? " opacity-60" : "") + '">' +
+      box.innerHTML = pick.map(p => { const m = ms[p.merchant_id] || {}; return '<button type="button" data-home-store="' + esc(p.merchant_id) + '" data-home-audience="' + esc(p.audience || "all") + '" class="glass-card rounded-2xl overflow-hidden text-right flex flex-col hover:-translate-y-0.5 transition' + (p.status === "sold" ? " opacity-60" : "") + '">' +
         ((m.cover_url || p.image_url || m.avatar_url) ? '<img src="' + esc(m.cover_url || p.image_url || m.avatar_url) + '" alt="' + esc(m.business_name || m.display_name || "") + '" loading="lazy" class="w-full h-36 object-cover" />' : '<div class="w-full h-36 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-4xl">🛍️</div>') +
         '<div class="p-3 space-y-1"><div class="font-extrabold text-sm text-[#4A332A] truncate">' + (isFeat(m) ? "⭐ " : "") + esc(m.business_name || m.display_name || "") + '</div><div class="text-[11px] text-[#735447] truncate">' + esc(m.city || "") + '</div><div>' + rtChip(rs[p.merchant_id]) + "</div></div></button>"; }).join("");
       box.querySelectorAll("[data-home-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.homeStore }); window.scrollTo(0, 0); }; });
@@ -1528,7 +1533,7 @@ function purgeDemoProv() {
     async function loadShop() {
       const search = document.getElementById("shopSearch"); if (search) { search.oninput = drawShop; search.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); drawShop(); search.blur(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); } }; } const shopBtn = document.getElementById("shopSearchBtn"); if (shopBtn) shopBtn.onclick = () => { drawShop(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); }; const shopSel = document.getElementById("shopCountry"); if (shopSel) shopSel.onchange = drawShop;
       if (!supabaseClient) return;
-      const pr = await supabaseClient.from("products").select("id, merchant_id, name, description, category, price, currency, image_url, status").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(200);
+      const pr = await supabaseClient.from("products").select("id, merchant_id, name, description, category, audience, price, currency, image_url, status").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(200);
       const grid = document.getElementById("shopGrid");
       if (pr.error) { if (grid) grid.textContent = "تعذر تحميل المتجر: " + pr.error.message; return; }
       const ids = Array.from(new Set(pr.data.map(p => p.merchant_id)));
@@ -2782,7 +2787,7 @@ async function showDisputeDetail(id, box) {
             let local = db.services.find(x => x.supabase_id === row.id);
             if (!local) { local = { id: db.services.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1 }; db.services.push(local); }
             const cat = (db.categories || []).find(c => c.slug === row.category);
-            Object.assign(local, { supabase_id: row.id, provider_id: provider.id, category_id: cat ? cat.id : (local.category_id || null), title: row.title, description: row.description || "", price_sar: Number(row.price || 0), currency: row.currency || "SAR", duration_min: Number(row.duration_minutes || 60), image_url: row.image_url || local.image_url || "", discount_percent: Number(row.discount_percent || 0), offer_ends_at: row.ends_at || null, home_service: true, salon_service: true, is_active: true, is_demo: false });
+            Object.assign(local, { supabase_id: row.id, audience: row.audience || "all", provider_id: provider.id, category_id: cat ? cat.id : (local.category_id || null), title: row.title, description: row.description || "", price_sar: Number(row.price || 0), currency: row.currency || "SAR", duration_min: Number(row.duration_minutes || 60), image_url: row.image_url || local.image_url || "", discount_percent: Number(row.discount_percent || 0), offer_ends_at: row.ends_at || null, home_service: true, salon_service: true, is_active: true, is_demo: false });
           });
           (remoteWorks || []).forEach(row => {
             const provider = db.providerProfiles.find(x => x.supabase_id === row.provider_id);
@@ -2889,18 +2894,19 @@ async function showDisputeDetail(id, box) {
         + '<input name="svc_title" required maxlength="150" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم الخدمة" />'
         + '<div class="grid grid-cols-2 gap-2"><input name="svc_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><input name="svc_dur" type="number" min="5" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="المدة بالدقائق" /></div>'
         + '<textarea name="svc_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea>'
+        + '<select name="svc_audience" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select>'
         + '<label class="block text-xs font-bold">صورة الخدمة (اختر صورة لتغييرها)<input name="svc_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
         + '<div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="svc-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>';
       document.body.appendChild(ov);
-      const fm = ov.querySelector("form"); fm.elements.svc_title.value = s.title || ""; fm.elements.svc_price.value = s.price_sar || 0; fm.elements.svc_dur.value = s.duration_min || 60; fm.elements.svc_desc.value = s.description || "";
+      const fm = ov.querySelector("form"); fm.elements.svc_title.value = s.title || ""; fm.elements.svc_price.value = s.price_sar || 0; fm.elements.svc_dur.value = s.duration_min || 60; fm.elements.svc_desc.value = s.description || ""; fm.elements.svc_audience.value = s.audience || "all";
       ov.querySelector(".svc-edit-cancel").onclick = () => ov.remove();
       fm.onsubmit = async e => {
         e.preventDefault(); const btn = fm.querySelector("button[type=submit]"); if (btn.disabled) return; btn.disabled = true;
         const fd = new FormData(fm); const t = String(fd.get("svc_title") || "").trim(); const pr = Number(fd.get("svc_price")); const du = Number(fd.get("svc_dur"));
         if (!t || !(pr >= 0) || !(du >= 5)) { btn.disabled = false; showToast("بيانات غير صحيحة", "error"); return; }
-        const bak = { title: s.title, price_sar: s.price_sar, duration_min: s.duration_min, description: s.description, image_url: s.image_url };
+        const bak = { title: s.title, price_sar: s.price_sar, duration_min: s.duration_min, description: s.description, image_url: s.image_url, audience: s.audience };
         const im = fd.get("svc_img"); if (im && im.size) { const u = await uploadServiceImage(im); if (!u) { btn.disabled = false; return; } s.image_url = u; }
-        s.title = t; s.price_sar = pr; s.duration_min = du; s.description = String(fd.get("svc_desc") || "");
+        s.title = t; s.price_sar = pr; s.duration_min = du; s.description = String(fd.get("svc_desc") || ""); s.audience = String(fd.get("svc_audience") || "all");
         const ok = await persistServiceToSupabase(s, p0);
         if (!ok) { Object.assign(s, bak); btn.disabled = false; return; }
         ov.remove(); saveDB(); renderMain(); showToast("✓ تم حفظ التعديل");
@@ -2911,7 +2917,7 @@ async function showDisputeDetail(id, box) {
       if (!providerProfile.supabase_id) await ensureProviderRow(providerProfile, user.auth_user_id);
       if (!providerProfile.supabase_id) { service.sync_error = "تعذر حفظ ملفك المهني على الخادم."; return false; }
       const cat = (db.categories || []).find(c => c.id === service.category_id);
-      const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), status: "published" }; if (service.image_url) payload.image_url = service.image_url;
+      const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), status: "published", audience: service.audience || "all" }; if (service.image_url) payload.image_url = service.image_url;
       const result = service.supabase_id ? await supabaseClient.from("service_offers").update((({ provider_id, ...rest }) => rest)(payload)).eq("id", service.supabase_id).select("id").maybeSingle() : await supabaseClient.from("service_offers").insert(payload).select("id").single();
       if (result.error) { console.warn("Supabase service save failed:", result.error.message); service.sync_error = result.error.message; showToast("تعذر حفظ الخدمة على الخادم: " + result.error.message, "error"); return false; }
       if (result.data?.id) service.supabase_id = result.data.id;
@@ -4091,7 +4097,7 @@ async function showDisputeDetail(id, box) {
     }
 
     function renderProviderCard(p) {
-      const svcs = db.services.filter(s => s.provider_id === p.id);
+      const svcs = db.services.filter(s => s.provider_id === p.id && (!window.audienceMatches || window.audienceMatches(s)));
       const minPrice = svcs.length ? Math.min(...svcs.map(s => s.price_sar)) : null;
       const isFav = db.favorites.includes(p.id);
       return `
@@ -4198,7 +4204,8 @@ async function showDisputeDetail(id, box) {
         if (f.city && p.city !== f.city) return false;
         if (f.district && normDistrict(p.district) !== f.district) return false;
         if (f.minRating && p.avg_rating < Number(f.minRating)) return false;
-        const svcs = db.services.filter(s => s.provider_id === p.id);
+        const svcs = db.services.filter(s => s.provider_id === p.id && (!window.audienceMatches || window.audienceMatches(s)));
+        if (window.stAudience && window.stAudience() !== "all" && !svcs.length) return false;
         if (f.categoryId && !svcs.some(s => s.category_id === Number(f.categoryId))) return false;
         if (f.maxPrice && !svcs.some(s => s.price_sar <= Number(f.maxPrice))) return false;
         if (f.q) {
@@ -6479,7 +6486,7 @@ async function showDisputeDetail(id, box) {
       const box = document.getElementById("admStoreBox"); if (!box) return;
       const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, description, city, district, avatar_url, cover_url, store_email, social_links, qr_url, verification_status, user_id, is_featured, featured_until").eq("id", mid).maybeSingle();
       if (mr.error || !mr.data) { box.textContent = "تعذر التحميل: " + (mr.error ? mr.error.message : "المتجر غير موجود"); return; }
-      const pr = await supabaseClient.from("products").select("id, name, description, category, price, currency, image_url, status").eq("merchant_id", mid).order("created_at", { ascending: false }).limit(300);
+      const pr = await supabaseClient.from("products").select("id, name, description, category, audience, price, currency, image_url, status").eq("merchant_id", mid).order("created_at", { ascending: false }).limit(300);
       const m = mr.data, sl = m.social_links || {}, prods = pr.data || [];
       const phr = await supabaseClient.rpc("get_merchant_contact", { p_merchant_id: mid }); const phone = phr.data || "";
       const pa = await supabaseClient.rpc("admin_product_activity", { p_merchant_id: mid }); const pact = {}; (pa.data || []).forEach(a => { pact[a.product_id] = a.contacts; });
@@ -6501,7 +6508,7 @@ async function showDisputeDetail(id, box) {
         '<form id="admProdNew" class="grid grid-cols-1 sm:grid-cols-6 gap-2 p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA]"><p class="sm:col-span-6 font-extrabold">➕ إضافة منتج</p>' +
         '<input name="name" required maxlength="150" placeholder="اسم المنتج" class="sm:col-span-3 px-2 py-1.5 rounded-lg bg-white border" />' +
         '<input name="price" type="number" min="0" step="0.01" required placeholder="السعر" class="sm:col-span-1 px-2 py-1.5 rounded-lg bg-white border" />' +
-        '<select name="category" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border">' + SHOP_CATS.map(c => '<option value="' + c + '">' + catLbl(c) + "</option>").join("") + "</select>" +
+        '<select name="category" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border">' + SHOP_CATS.map(c => '<option value="' + c + '">' + catLbl(c) + "</option>").join("") + "</select>" + '<select name="audience" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select>' +
         '<textarea name="description" rows="2" maxlength="1000" placeholder="وصف المنتج" class="sm:col-span-6 px-2 py-1.5 rounded-lg bg-white border"></textarea>' +
         '<label class="sm:col-span-4 text-[11px] font-bold">صورة المنتج<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>' +
         '<button type="submit" class="sm:col-span-2 btn-primary py-1.5 rounded-lg font-bold">إضافة</button></form>' +
@@ -6511,6 +6518,7 @@ async function showDisputeDetail(id, box) {
           '<input name="name" required maxlength="150" value="' + esc(p.name) + '" class="sm:col-span-3 px-2 py-1.5 rounded-lg bg-white border font-bold" />' +
           '<input name="price" type="number" min="0" step="0.01" required value="' + esc(p.price) + '" class="sm:col-span-1 px-2 py-1.5 rounded-lg bg-white border" />' +
           '<select name="category" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border">' + SHOP_CATS.map(c => '<option value="' + c + '"' + (c === shopCatOf(p) ? " selected" : "") + ">" + catLbl(c) + "</option>").join("") + "</select>" +
+          '<select name="audience" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border"><option value="all"' + (!p.audience || p.audience === "all" ? " selected" : "") + '>موجّه إلى: الكل</option><option value="women"' + (p.audience === "women" ? " selected" : "") + '>موجّه إلى: نساء</option><option value="men"' + (p.audience === "men" ? " selected" : "") + '>موجّه إلى: رجال</option></select>' +
           '<textarea name="description" rows="2" maxlength="1000" class="sm:col-span-6 px-2 py-1.5 rounded-lg bg-white border">' + esc(p.description || "") + "</textarea>" +
           '<label class="sm:col-span-3 text-[11px] font-bold">صورة جديدة (اختياري)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>' +
           '<button type="submit" class="sm:col-span-2 btn-primary py-1.5 rounded-lg font-bold">حفظ المنتج</button>' +
@@ -6561,7 +6569,7 @@ async function showDisputeDetail(id, box) {
         e.preventDefault();
         const fd = new FormData(pn); const btn = pn.querySelector("button[type=submit]"); btn.disabled = true;
         try {
-          const u = { name: String(fd.get("name") || "").trim(), price: Number(fd.get("price")), category: String(fd.get("category") || ""), description: String(fd.get("description") || "") };
+          const u = { name: String(fd.get("name") || "").trim(), price: Number(fd.get("price")), category: String(fd.get("category") || ""), description: String(fd.get("description") || ""), audience: String(fd.get("audience") || "all") };
           if (!u.name || !(u.price >= 0)) throw new Error("الاسم والسعر مطلوبان");
           const ph = await admUpImg(fd.get("photo"), "p"); if (ph) u.image_url = ph;
           const r = await supabaseClient.rpc("admin_add_product", { p_merchant_id: mid, p_fields: u });
@@ -6573,7 +6581,7 @@ async function showDisputeDetail(id, box) {
         e.preventDefault();
         const fd = new FormData(pf); const btn = pf.querySelector("button[type=submit]"); btn.disabled = true;
         try {
-          const u = { name: String(fd.get("name") || "").trim(), price: Number(fd.get("price")), category: String(fd.get("category") || ""), description: String(fd.get("description") || "") };
+          const u = { name: String(fd.get("name") || "").trim(), price: Number(fd.get("price")), category: String(fd.get("category") || ""), description: String(fd.get("description") || ""), audience: String(fd.get("audience") || "all") };
           if (!u.name || !(u.price >= 0)) throw new Error("الاسم والسعر مطلوبان");
           const ph = await admUpImg(fd.get("photo"), "p"); if (ph) u.image_url = ph;
           const r = await supabaseClient.from("products").update(u).eq("id", pf.dataset.prodForm).select("id");
@@ -8343,6 +8351,7 @@ async function showDisputeDetail(id, box) {
 })();
 </script>
 <script src="assets/js/product-page.js"></script>
+<script src="assets/js/audience.js"></script>
   <link rel="stylesheet" href="assets/css/bottom-nav.css" />
   <script src="assets/js/legal-text.js"></script>
   <script src="assets/js/terms-consent.js"></script>

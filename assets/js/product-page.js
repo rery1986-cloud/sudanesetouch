@@ -81,7 +81,7 @@
   function productCard(product) {
     return '<button type="button" data-product-id="' + escValue(product.id) + '" class="text-right glass-card rounded-2xl overflow-hidden hover:-translate-y-0.5 transition">' +
       (product.image_url ? '<img src="' + escValue(product.image_url) + '" alt="' + escValue(product.name) + '" loading="lazy" class="w-full h-32 object-cover" />' : '<div class="w-full h-32 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-3xl">🛍️</div>') +
-      '<div class="p-3"><div class="font-extrabold text-sm text-[#4A332A]">' + escValue(product.name) + '</div><div class="text-xs text-[#6D1A36] font-bold mt-1">' + escValue(product.price) + ' ' + escValue(product.currency) + '</div></div></button>';
+      '<div class="p-3"><div class="font-extrabold text-sm text-[#4A332A]">' + escValue(product.name) + '</div>' + (typeof window.audienceBadgeHtml === "function" ? window.audienceBadgeHtml(product) : "") + '<div class="text-xs text-[#6D1A36] font-bold mt-1">' + escValue(product.price) + ' ' + escValue(product.currency) + '</div></div></button>';
   }
 
   function renderProduct(product) {
@@ -94,7 +94,7 @@
     main.innerHTML = '<section class="max-w-4xl mx-auto px-4 py-6 space-y-5">' +
       '<div class="flex flex-wrap items-center justify-between gap-2"><button type="button" id="productBackBtn" class="px-3 py-2 rounded-xl bg-white border border-[#E8DACA] text-sm font-bold text-[#4A332A]">← رجوع</button><button type="button" id="productShareBtn" class="px-3 py-2 rounded-xl bg-white border border-[#E8DACA] text-sm font-bold text-[#4A332A]">مشاركة</button></div>' +
       '<article class="glass-card rounded-2xl overflow-hidden"><div class="p-3 sm:p-5">' + image + '</div><div class="p-4 sm:p-6 space-y-3">' +
-      '<h1 class="text-2xl font-extrabold text-[#4A332A]">' + escValue(product.name) + '</h1>' +
+      '<h1 class="text-2xl font-extrabold text-[#4A332A]">' + escValue(product.name) + '</h1>' + (typeof window.audienceBadgeHtml === "function" ? window.audienceBadgeHtml(product) : "") +
       '<div class="flex flex-wrap items-center gap-2"><span class="text-xl font-extrabold text-[#6D1A36]">' + escValue(product.price) + ' ' + escValue(product.currency) + '</span><span class="px-2 py-1 rounded-full text-xs font-bold ' + (sold ? 'bg-[#EFE0C3] text-[#735447]' : 'bg-emerald-100 text-emerald-800') + '">' + (sold ? 'تم البيع' : 'متاح') + '</span></div>' +
       ratingHtml + '<p class="text-sm leading-relaxed text-[#4A332A] whitespace-pre-wrap">' + escValue(product.description || 'لا يوجد وصف لهذا المنتج.') + '</p>' +
       '<div class="p-3 rounded-xl bg-white border border-[#E8DACA]"><button type="button" id="productMerchantBtn" class="font-extrabold text-[#4A332A] underline">' + escValue(product.merchantName || 'البائع') + '</button>' + (product.merchantCity ? '<div class="text-xs text-[#735447] mt-1">📍 ' + escValue(product.merchantCity) + '</div>' : '') + '</div>' +
