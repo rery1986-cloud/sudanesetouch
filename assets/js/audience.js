@@ -4,7 +4,7 @@
 
   var KEY = "st_audience";
   var VALUES = ["all", "women", "men"];
-  var LABELS = { all: "الكل", women: "نساء", men: "رجال" };
+  var LABELS = { all: "الكل", women: "نسائي", men: "رجالي" };
   var CAT_MEN = ["ثوب وعمة ومركوب", "حلاقة ولحية", "عطور وعود رجالي", "تجهيز العريس", "ساعات وإكسسوارات", "عناية رجالية بالبشرة"];
   var drawing = false;
 
