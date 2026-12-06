@@ -81,11 +81,11 @@
   function newPanel() {
     return '<form id="stNewForm" class="space-y-3">'
       + '<label class="block text-sm font-bold text-[#4A332A]">التصنيف<select name="category" required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-white border border-[#D9C3A5]">'
-      + '<option value="" selected disabled>اختاري التصنيف</option>' + categoryOptions("") + '</select></label>'
+      + '<option value="" selected disabled>اختر التصنيف</option>' + categoryOptions("") + '</select></label>'
       + '<label class="block text-sm font-bold text-[#4A332A]">عنوان التذكرة<input name="subject" minlength="3" maxlength="120" required class="mt-1 w-full px-3 py-2.5 rounded-xl bg-white border border-[#D9C3A5]" /></label>'
       + '<label class="block text-sm font-bold text-[#4A332A]">التفاصيل<textarea name="details" minlength="10" maxlength="2000" required rows="6" class="mt-1 w-full px-3 py-2.5 rounded-xl bg-white border border-[#D9C3A5]"></textarea></label>'
       + '<button id="stSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-[#6E4E42] text-white font-bold">إرسال التذكرة</button>'
-      + '<p class="text-xs text-[#735447]">اكتبي بين 10 و2000 حرف في التفاصيل.</p></form>';
+      + '<p class="text-xs text-[#735447]">اكتب بين 10 و2000 حرف في التفاصيل.</p></form>';
   }
 
   function noticeHtml() {
@@ -125,7 +125,7 @@
     var c = client();
     if (!c) { host.innerHTML = '<p class="text-sm text-rose-700">خدمة الدعم غير متاحة حالياً.</p>'; return; }
     var result = await c.from("support_tickets").select("ticket_no,category,subject,status,admin_reply,replied_at,created_at").order("created_at", { ascending: false }).limit(50);
-    if (result.error) { host.innerHTML = '<p class="text-sm text-rose-700">تعذر تحميل تذاكرك حالياً. حاولي مرة أخرى لاحقاً.</p>'; return; }
+    if (result.error) { host.innerHTML = '<p class="text-sm text-rose-700">تعذر تحميل تذاكرك حالياً. حاول مرة أخرى لاحقاً.</p>'; return; }
     var rows = Array.isArray(result.data) ? result.data : [];
     host.innerHTML = noticeHtml() + (rows.length ? rows.map(function (row) { return ticketCard(row, false); }).join("") : '<p class="text-sm text-[#735447] text-center py-6">لا توجد تذاكر بعد</p>');
     bindCopy();
@@ -138,7 +138,7 @@
     var c = client();
     if (!c) { host.innerHTML = '<p class="text-sm text-rose-700">خدمة الدعم غير متاحة حالياً.</p>'; return; }
     var result = await c.from("support_tickets").select("id,ticket_no,user_id,category,subject,details,status,admin_reply,replied_at,created_at,updated_at").order("created_at", { ascending: false }).limit(50);
-    if (result.error) { host.innerHTML = '<p class="text-sm text-rose-700">تعذر تحميل كل التذاكر. تأكدي من صلاحية حساب الإدارة.</p>'; return; }
+    if (result.error) { host.innerHTML = '<p class="text-sm text-rose-700">تعذر تحميل كل التذاكر. تأكد من صلاحية حساب الإدارة.</p>'; return; }
     var rows = Array.isArray(result.data) ? result.data : [];
     var filterRows = rows.filter(function (row) { return (!state.filter || row.status === state.filter) && (!state.search || String(row.ticket_no || "").toLowerCase().includes(state.search.toLowerCase())); });
     host.querySelector("#stAdminFilter").onchange = function (e) { state.filter = e.target.value; loadAll(); };
@@ -209,14 +209,14 @@
     var category = String(data.get("category") || "");
     var subject = String(data.get("subject") || "").trim();
     var details = String(data.get("details") || "").trim();
-    if (!CATEGORIES[category]) return toast("اختاري تصنيف التذكرة", "error");
+    if (!CATEGORIES[category]) return toast("اختر تصنيف التذكرة", "error");
     if (subject.length < 3 || subject.length > 120) return toast("عنوان التذكرة يجب أن يكون بين 3 و120 حرفاً", "error");
     if (details.length < 10 || details.length > 2000) return toast("تفاصيل التذكرة يجب أن تكون بين 10 و2000 حرف", "error");
     if (!client()) return toast("خدمة الدعم غير متاحة حالياً", "error");
     button.disabled = true;
     var result = await client().from("support_tickets").insert({ category: category, subject: subject, details: details }).select("ticket_no,status").single();
     button.disabled = false;
-    if (result.error || !result.data) return toast("تعذر إرسال التذكرة حالياً. حاولي مرة أخرى لاحقاً.", "error");
+    if (result.error || !result.data) return toast("تعذر إرسال التذكرة حالياً. حاول مرة أخرى لاحقاً.", "error");
     state.noticeTicket = String(result.data.ticket_no || "");
     state.notice = "تم استلام تذكرتك، رقمها " + state.noticeTicket;
     state.tab = "mine";
@@ -225,7 +225,7 @@
 
   function openSupport() {
     var u = user();
-    if (!u) { toast("سجّلي الدخول لفتح تذكرة دعم", "error"); try { if (typeof window.showLoginModal === "function") window.showLoginModal(); } catch (e) {} return; }
+    if (!u) { toast("سجّل الدخول لفتح تذكرة دعم", "error"); try { if (typeof window.showLoginModal === "function") window.showLoginModal(); } catch (e) {} return; }
     state.tab = "new";
     state.notice = "";
     state.noticeTicket = "";
