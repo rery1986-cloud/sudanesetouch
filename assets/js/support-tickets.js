@@ -66,7 +66,7 @@
       + (admin ? '<button type="button" id="stTabAll" class="st-tab px-3 py-2 rounded-xl text-sm font-bold">كل التذاكر</button>' : "")
       + '</div><div id="stPanel"></div>';
     return '<div dir="rtl" class="text-right"><h2 class="text-xl font-extrabold text-[#4A332A] mb-1">🎫 دعم لمسة</h2>'
-      + '<p class="text-xs text-[#735447] mb-4">تابعي طلبات الدعم وأرسلي تفاصيل المشكلة للإدارة.</p>' + tabs + '</div>';
+      + '<p class="text-xs text-[#735447] mb-4">تابعي طلبات الدعم وأرسل تفاصيل المشكلة للإدارة.</p>' + tabs + '</div>';
   }
 
   function styleTabs() {

@@ -925,7 +925,7 @@
     async function loadMyProducts() {
       const box = document.getElementById("myProductsBox"); const user = currentUser();
       if (!box) return;
-      if (!supabaseClient || !user?.auth_user_id) { box.textContent = "سجّلي الدخول بحسابكِ الحقيقي لإدارة منتجاتك."; return; }
+      if (!supabaseClient || !user?.auth_user_id) { box.textContent = "سجّل الدخول بحسابك الحقيقي لإدارة منتجاتك."; return; }
       let mr = await supabaseClient.from("merchants").select("id, business_name, verification_status, is_available").eq("user_id", user.auth_user_id).maybeSingle();
       if (!mr.data) mr = await supabaseClient.rpc("ensure_my_merchant", { p_business_name: user.store_name || user.full_name || "", p_city: user.city || "" });
       const m = Array.isArray(mr.data) ? mr.data[0] : mr.data;
@@ -956,9 +956,9 @@
           <input name="x" maxlength="200" value="${esc((prof.social_links || {}).x || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="X: @اسم_الحساب أو رابط" />
           <input name="website" maxlength="200" value="${esc((prof.social_links || {}).website || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="الموقع: رابط https://" />
           <textarea name="description" rows="3" maxlength="600" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="نبذة عن المتجر: ماذا يبيع وما يميزه">${esc(prof.description || "")}</textarea>
-          <label class="sm:col-span-3 text-[11px] font-bold">الشعار ${prof.avatar_url ? "(يوجد شعار، اختاري صورة لتغييره)" : ""}<input name="logo" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
-          <label class="sm:col-span-6 text-[11px] font-bold">رمز QR لحسابكِ (مثل تيك توك أو انستغرام، اختياري) ${prof.qr_url ? "(يوجد رمز، اختاري صورة لتغييره)" : ""}<input name="qr" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
-          <label class="sm:col-span-3 text-[11px] font-bold">صورة الغلاف ${prof.cover_url ? "(يوجد غلاف، اختاري صورة لتغييره)" : ""}<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
+          <label class="sm:col-span-3 text-[11px] font-bold">الشعار ${prof.avatar_url ? "(يوجد شعار، اختر صورة لتغييره)" : ""}<input name="logo" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
+          <label class="sm:col-span-6 text-[11px] font-bold">رمز QR لحسابك (مثل تيك توك أو انستغرام، اختياري) ${prof.qr_url ? "(يوجد رمز، اختر صورة لتغييره)" : ""}<input name="qr" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
+          <label class="sm:col-span-3 text-[11px] font-bold">صورة الغلاف ${prof.cover_url ? "(يوجد غلاف، اختر صورة لتغييره)" : ""}<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
           <button type="submit" class="sm:col-span-6 btn-primary py-2 rounded-xl text-xs font-extrabold">حفظ ملف المتجر</button>
         </form>
         <form id="prodAddForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA] text-xs">
@@ -1051,7 +1051,7 @@
           + '<input name="p_name" required maxlength="150" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم المنتج" />'
           + '<div class="grid grid-cols-2 gap-2"><input name="p_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><select name="p_cur" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"></select></div>'
           + '<textarea name="p_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea>'
-          + '<label class="block text-xs font-bold">صورة المنتج (اختاري صورة لتغييرها)<input name="p_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
+          + '<label class="block text-xs font-bold">صورة المنتج (اختر صورة لتغييرها)<input name="p_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
           + '<div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="p-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>';
         document.body.appendChild(ov);
         const fm = ov.querySelector("form"); const sel = fm.elements.p_cur; const cl = curs.includes(p.currency) ? curs : curs.concat([p.currency]);
@@ -1325,12 +1325,12 @@ async function adminNoticeInject() {
   }
 }
 const ADMIN_WA_TEMPLATES = [
-  ["welcome", "ترحيب بمستخدمة جديدة"],
+  ["welcome", "ترحيب بمستخدم جديدة"],
   ["incomplete_store", "تنبيه متجر ناقص البيانات"],
   ["incomplete_profile", "تنبيه ملف ناقص البيانات"],
   ["booking_complaint", "متابعة مشكلة حجز أو شكوى"],
   ["ad_followup", "متابعة طلب إعلان"],
-  ["moderator_welcome", "ترحيب ومهام المشرفة"],
+  ["moderator_welcome", "ترحيب ومهام المشرف"],
   ["general", "رسالة عامة"]
 ];
 function adminWaText(template, values) {
@@ -1347,7 +1347,7 @@ function adminWaText(template, values) {
     ad_followup: greeting + "، نتابع معك طلب الإعلان" + (title ? " بعنوان: " + title : "") + ". سنراجع الطلب ونوافيك بالتحديثات اللازمة عبر المنصة.",
     moderator_welcome: [
       (name ? "السلام عليك ورحمة الله، " + name : "السلام عليك ورحمة الله،"),
-      "بقبولك دور المشرفة أصبحتِ جزءاً من فريق Sudanese Touch، وشريكةً لنا في نجاح هذه المنصة. يسعدنا بك، وهذه مهامك ومسؤولياتك في الفريق.",
+      "بقبولك دور المشرف أصبحت جزءاً من فريق Sudanese Touch، وشريكةً لنا في نجاح هذه المنصة. يسعدنا بك، وهذه مهامك ومسؤولياتك في الفريق.",
       "",
       "أولاً: مهمتك الأساسية",
       "إضافة أكبر عدد ممكن من الحسابات من منطقتك، وبحسب نوع الحساب:",
@@ -1357,7 +1357,7 @@ function adminWaText(template, values) {
       "تتم الإضافة بدعوتهن للتسجيل عبر رابطك الشخصي الموضح أدناه وفي لوحتك، ومساعدتهن على إكمال ملفاتهن ومتاجرهن." + (v.link ? "\nرابطك الشخصي: " + v.link : ""),
       "",
       "ثانياً: مسؤوليتك عن منطقتك",
-      "أنت المسؤولة عن متابعة المنطقة التي حددتها لك الإدارة (الدولة والمنطقة الظاهرة في حسابك). نرجو العناية بالجودة: أن تكون كل مقدم خدمة وكل متجر حقيقيين ومعلوماتهم صحيحة وكاملة، ومتابعة من تنقصهن بيانات أو صور لإكمال ملفاتهن.",
+      "أنت المسؤول عن متابعة المنطقة التي حددتها لك الإدارة (الدولة والمنطقة الظاهرة في حسابك). نرجو العناية بالجودة: أن تكون كل مقدم خدمة وكل متجر حقيقيين ومعلوماتهم صحيحة وكاملة، ومتابعة من تنقصهن بيانات أو صور لإكمال ملفاتهن.",
       "",
       "ثالثاً: متابعة الطلبات والاستفسارات",
       "1. مراجعة طلبات التسجيل والملفات التي تدخل ضمن الصلاحيات الممنوحة لك فقط، وعرض أي حالة غير واضحة على الإدارة قبل القرار.",
@@ -1369,13 +1369,13 @@ function adminWaText(template, values) {
       "",
       "خامساً: الالتزام والسلوك",
       "1. أنت تمثلين المنصة، فنرجو الاحترام واللباقة في كل تواصل، وعدم الإساءة أو التمييز لأي سبب.",
-      "2. سرية البيانات: لا تشاركي بيانات أي مستخدمة (الاسم، الهاتف، البريد، أي بيانات خاصة) خارج المنصة، ولا تستعملها لغير عمل المنصة.",
+      "2. سرية البيانات: لا تشارك بيانات أي مستخدم (الاسم، الهاتف، البريد، أي بيانات خاصة) خارج المنصة، ولا تستعملها لغير عمل المنصة.",
       "3. لا تقدمي وعوداً أو مزايا أو أسعاراً أو أرباحاً باسم المنصة بدون موافقة الإدارة.",
-      "4. استعملي حسابك أنت فقط، ولا تشاركي بيانات دخولك مع أحد.",
+      "4. استعملي حسابك أنت فقط، ولا تشارك بيانات دخولك مع أحد.",
       "5. لا تتخذ قراراً خارج صلاحياتك، وإن لم تكون متأكدة فاسألي الإدارة أولاً.",
       "",
       "سادساً: التواصل مع الإدارة",
-      "أي مشكلة أو حالة صعبة أو فكرة لتحسين العمل أرسليها للإدارة مباشرة. نحن بجانبك ونرحب بملاحظاتك.",
+      "أي مشكلة أو حالة صعبة أو فكرة لتحسين العمل أرسلها للإدارة مباشرة. نحن بجانبك ونرحب بملاحظاتك.",
       "",
       "شكراً لثقتك وانضمامك، ونتطلع إلى نجاحنا معاً."
     ].join("\n"),
@@ -1731,7 +1731,7 @@ function purgeDemoProv() {
         + (m.owner_name ? '<p class="text-xs text-[#735447] mb-3">من: <strong>' + esc(m.owner_name) + "</strong></p>" : "")
         + '<div class="flex flex-wrap justify-center gap-2">' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">التفاصيل</a>' : "")
         + (shop ? '<button type="button" id="adPopShop" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">زيارة المتجر</button>' : "")
-        + (m.owner_kind === "provider" && m.owner_ref ? '<button type="button" id="adPopProv" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">عرض صفحة الخبيرة</button>' : "")
+        + (m.owner_kind === "provider" && m.owner_ref ? '<button type="button" id="adPopProv" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">عرض صفحة مقدم الخدمة</button>' : "")
         + '<button type="button" id="adPopClose" class="px-4 py-2 rounded-xl bg-[#EFE0C3] text-xs font-bold">إغلاق</button></div></div>');
       const c = document.getElementById("adPopClose"); if (c) c.onclick = () => closeModal();
       const pb = document.getElementById("adPopProv"); if (pb) pb.onclick = () => { closeModal(); const pv = db.providerProfiles.find(p => p.supabase_id === m.owner_ref); if (pv) { navigate("provider", { selectedProviderId: pv.id }); window.scrollTo(0, 0); } };
@@ -1831,7 +1831,7 @@ function purgeDemoProv() {
     document.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("#admAdSet")) void admAdSettings(); });
     async function openAdRequestModal() {
       const me = adMe();
-      if (!me || !["provider", "merchant"].includes(me.role)) { showToast("طلب الإعلان متاح لمقدمات الخدمة والتاجرات بعد تسجيل الدخول", "warn"); return; }
+      if (!me || !["provider", "merchant"].includes(me.role)) { showToast("طلب الإعلان متاح لمقدمي الخدمة والتجار بعد تسجيل الدخول", "warn"); return; }
       openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-3">📢 طلب إعلان</h2><div id="adReqBody" class="text-sm">جاري التحميل...</div>');
       const tbl = me.role === "merchant" ? "merchants" : "service_providers";
       const st = await supabaseClient.from(tbl).select("id, verification_status").eq("user_id", me.auth_user_id).limit(1);
@@ -2014,7 +2014,7 @@ function purgeDemoProv() {
       wa.addEventListener("click", () => setTimeout(() => pop.remove(), 300));
       document.body.appendChild(pop);
     });
-    const AOV_TABS = [["summary", "📊 ملخص"], ["clients", "العملاء"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفات"], ["incomplete", "⏳ غير المكتملات"]];
+    const AOV_TABS = [["summary", "📊 ملخص"], ["clients", "العملاء"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
     const AOV_COLS = {
       clients: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الجوال", x => aovLtr(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحجوزات", x => aovN(x.bookings_as_client)], ["التسجيل", x => aovD(x.created_at)], ["آخر دخول", x => aovD(x.last_sign_in_at || x.last_login_at)], ["الحالة", x => aovSt(x.account_status)]],
       providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovMail(x.email)], ["الجوال", x => aovTel(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التقييم", x => aovN(x.rating)], ["الحجوزات", x => aovN(x.bookings_as_provider)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("provider", x.provider_id, x.provider_status)]],
@@ -2022,8 +2022,8 @@ function purgeDemoProv() {
       bookings: [["رقم", x => "#" + esc(x.booking_number)], ["العميل", x => esc(x.client_name || "-")], ["مقدم الخدمة", x => esc(x.provider_name || "-")], ["الخدمة", x => esc(x.service || "-")], ["الموعد", x => aovD(x.scheduled_at)], ["المبلغ", x => aovN(x.total_amount) + " " + esc(x.currency || "")], ["الحالة", x => aovSt(x.status)]],
       revenue: [["الحجز", x => "#" + esc(x.booking_number || "-")], ["مقدم الخدمة", x => esc(x.provider_name || "-")], ["الإجمالي", x => aovN(x.gross_amount) + " " + esc(x.currency || "")], ["عمولة المنصة", x => aovN(x.platform_commission)], ["الصافي", x => aovN(x.provider_net_amount)], ["الدفع", x => aovSt(x.payment_status)], ["الطريقة", x => esc(x.payment_method || "-")], ["التاريخ", x => aovD(x.paid_at || x.created_at)]],
       ads: [["العنوان", x => esc(x.title || "-")], ["المعلن", x => esc(x.advertiser_name || "-")], ["الموضع", x => esc(x.placement || "-")], ["الميزانية", x => aovN(x.budget)], ["المشاهدات", x => aovN(x.impressions)], ["النقرات", x => aovN(x.clicks)], ["الحالة", x => aovSt(x.status)], ["التاريخ", x => aovD(x.created_at)], ["إجراء", x => '<button type="button" data-adopen2="' + esc(x.id) + '" class="px-2 py-1 rounded font-bold bg-[#6D1A36] text-white">تفاصيل</button> ' + aovAct("ad", x.id, x.status)]],
-      reviews: [["التاريخ", x => aovD(x.created_at)], ["مقدمة الخدمة", x => esc(x.provider_name || "-")], ["العميلة", x => esc(x.client_name || "-")], ["التقييم", x => aovN(x.rating) + " ★"], ["التعليق", x => esc(x.comment || "")], ["الحالة", x => x.status === "hidden" ? "مخفي" : "منشور"], ["إجراء", x => '<button type="button" class="adm-rev-toggle px-2 py-1 rounded bg-[#EFE0C3] font-bold" data-id="' + esc(x.id) + '" data-s="' + (x.status === "hidden" ? "published" : "hidden") + '">' + (x.status === "hidden" ? "إظهار" : "إخفاء") + '</button>']],
-      discounts: [["الكود", x => aovLtr(x.code)], ["النسبة", x => aovN(x.percent) + "%"], ["العميلة", x => esc(x.client_name || x.client_email || "-")], ["ينتهي", x => aovD(x.valid_to)], ["استُخدم", x => x.used_at ? aovD(x.used_at) : "لا"], ["الحالة", x => x.is_active ? "فعّال" : "معطّل"], ["إجراء", x => '<button type="button" class="adm-disc-toggle px-2 py-1 rounded bg-[#EFE0C3] font-bold" data-id="' + esc(x.id) + '" data-a="' + (x.is_active ? "0" : "1") + '">' + (x.is_active ? "تعطيل" : "تفعيل") + '</button>']],
+      reviews: [["التاريخ", x => aovD(x.created_at)], ["مقدم الخدمة", x => esc(x.provider_name || "-")], ["العميل", x => esc(x.client_name || "-")], ["التقييم", x => aovN(x.rating) + " ★"], ["التعليق", x => esc(x.comment || "")], ["الحالة", x => x.status === "hidden" ? "مخفي" : "منشور"], ["إجراء", x => '<button type="button" class="adm-rev-toggle px-2 py-1 rounded bg-[#EFE0C3] font-bold" data-id="' + esc(x.id) + '" data-s="' + (x.status === "hidden" ? "published" : "hidden") + '">' + (x.status === "hidden" ? "إظهار" : "إخفاء") + '</button>']],
+      discounts: [["الكود", x => aovLtr(x.code)], ["النسبة", x => aovN(x.percent) + "%"], ["العميل", x => esc(x.client_name || x.client_email || "-")], ["ينتهي", x => aovD(x.valid_to)], ["استُخدم", x => x.used_at ? aovD(x.used_at) : "لا"], ["الحالة", x => x.is_active ? "فعّال" : "معطّل"], ["إجراء", x => '<button type="button" class="adm-disc-toggle px-2 py-1 rounded bg-[#EFE0C3] font-bold" data-id="' + esc(x.id) + '" data-a="' + (x.is_active ? "0" : "1") + '">' + (x.is_active ? "تعطيل" : "تفعيل") + '</button>']],
       bazaars: [["الاسم", x => esc(x.name || "-")], ["المنظِّمة", x => esc(x.organizer_name || "-")], ["المكان", x => esc((x.venue || "-") + " / " + (x.city || "-"))], ["من", x => aovD(x.starts_at)], ["إلى", x => aovD(x.ends_at)], ["الحالة", x => aovSt(x.status)]]
     };
     const AOV_RPC = { clients: ["admin_list_users", { p_type: "client" }], providers: ["admin_list_users", { p_type: "service_provider" }], merchants: ["admin_list_users", { p_type: "merchant" }], bookings: ["admin_list_bookings", {}], revenue: ["admin_list_revenues", {}], ads: ["admin_list_ads", {}], bazaars: ["admin_list_bazaars", {}], discounts: ["admin_list_discount_codes", {}], reviews: ["admin_list_reviews", {}] };
@@ -2097,17 +2097,17 @@ function purgeDemoProv() {
       const comm = (o.commission_by_currency || []).map(x => aovN(x.commission) + " " + esc(x.currency)).join(" + ") || "0";
       const days = o.signups_daily || [], mx = Math.max(1, ...days.map(d => Number(d.n)));
       return '<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">'
-        + card("إجمالي المسجلين", aovN(o.users_total)) + card("العملاء", aovN(o.clients_total)) + card("مقدمي الخدمة", aovN(o.providers_total), "text-[#B3746E]") + card("التجار", aovN(o.merchants_total))
+        + card("إجمالي المسجّلن", aovN(o.users_total)) + card("العملاء", aovN(o.clients_total)) + card("مقدمي الخدمة", aovN(o.providers_total), "text-[#B3746E]") + card("التجار", aovN(o.merchants_total))
         + card("متصلون الآن (آخر 15 دقيقة)", aovN(o.online_15m), "text-emerald-700") + card("نشطون آخر 24 ساعة", aovN(o.active_24h))
         + card("تسجيلات آخر 24 ساعة", aovN(o.signups_24h)) + card("تسجيلات آخر 7 أيام", aovN(o.signups_7d)) + card("تسجيلات آخر 30 يوماً", aovN(o.signups_30d))
         + card("إجمالي الحجوزات", aovN(o.bookings_total)) + card("حجوزات مكتملة", aovN(bs.completed), "text-emerald-700") + card("حجوزات معلقة", aovN(bs.pending), "text-amber-700")
-        + card("حجوزات ملغاة", aovN(bs.cancelled), "text-rose-700") + card("مقدمات بانتظار الموافقة", aovN(o.providers_pending), "text-amber-700") + card("تاجرات بانتظار الموافقة", aovN(o.merchants_pending), "text-amber-700")
+        + card("حجوزات ملغاة", aovN(bs.cancelled), "text-rose-700") + card("مقدمو خدمة بانتظار الموافقة", aovN(o.providers_pending), "text-amber-700") + card("تجار بانتظار الموافقة", aovN(o.merchants_pending), "text-amber-700")
         + card("إعلانات نشطة", aovN(ad.active)) + card("إعلانات بانتظار الموافقة", aovN(ad.pending), "text-amber-700") + card("بازارات", aovN(Object.values(bz).reduce((a, b) => a + Number(b), 0)))
         + '</div><div class="grid sm:grid-cols-2 gap-2.5 mt-3">'
         + '<div class="p-3 rounded-2xl bg-white border border-[#E8DACA]"><strong class="text-sm">💰 الدخل (قيمة الحجوزات المكتملة)</strong><p class="text-lg font-extrabold mt-1">' + money + '</p><p class="text-[11px] mt-1">عمولة المنصة المسجلة: ' + comm + ' (المنصة لا تأخذ عمولة حالياً)</p></div>'
         + '<div class="p-3 rounded-2xl bg-white border border-[#E8DACA]"><strong class="text-sm">📌 مصدر الدخل حسب الخدمة</strong>' + ((o.income_by_category || []).map(x => '<div class="flex justify-between text-[11px] py-1 border-t border-[#E8DACA]"><span>' + esc(x.category) + ' (' + aovN(x.count) + ')</span><span>' + aovN(x.total) + ' ' + esc(x.currency) + '</span></div>').join("") || '<p class="text-[11px] mt-1">لا توجد حجوزات مكتملة بعد.</p>') + '</div></div>'
         + '<div class="p-3 rounded-2xl bg-white border border-[#E8DACA] mt-3"><strong class="text-sm">📈 التسجيلات آخر 14 يوماً</strong><div class="flex items-end gap-1 h-24 mt-2">' + (days.map(d => '<div class="flex-1 text-center text-[9px]"><div class="bg-[#B3746E] rounded-t" style="height:' + Math.max(4, Math.round(70 * Number(d.n) / mx)) + 'px"></div>' + aovN(d.n) + '<br>' + esc(String(d.day).slice(5)) + '</div>').join("") || '<p class="text-[11px]">لا توجد تسجيلات.</p>') + '</div></div>'
-        + '<p class="mt-2 text-[10px]">ملاحظة: "متصلون الآن" تقدير يعتمد على آخر تسجيل دخول خلال 15 دقيقة، ولا يعكس الزوار غير المسجلين.</p>'
+        + '<p class="mt-2 text-[10px]">ملاحظة: "متصلون الآن" تقدير يعتمد على آخر تسجيل دخول خلال 15 دقيقة، ولا يعكس الزوار غير المسجّلن.</p>'
         + '<div id="adminReferralLeaderboard" class="p-3 rounded-2xl bg-white border border-[#E8DACA] mt-3"><strong class="text-sm">🔗 أعلى الداعيات</strong><p class="text-xs text-[#735447] mt-1">جاري تحميل ترتيب الداعيات...</p></div>';
     }
     let aovBusy = false, aovPending = false;
@@ -2141,7 +2141,7 @@ function purgeDemoProv() {
       const usage = Array.isArray(ru.data) ? ru.data : [];
       const roleName = r => ({ client: "عميل", service_provider: "مقدم خدمة", merchant: "تاجر" }[r] || esc(r || "-"));
       let h = '<h3 class="font-bold text-[#4A332A] mb-2">🟢 المتصلون الآن (آخر 5 دقائق): ' + online.length + '</h3>';
-      h += '<p class="text-[10px] text-[#735447] mb-2">يعتمد على نبض النشاط للمسجلات دخولهن فقط، ولا يشمل الزوار غير المسجلين.</p>';
+      h += '<p class="text-[10px] text-[#735447] mb-2">يعتمد على نبض النشاط للمسجلات دخولهن فقط، ولا يشمل الزوار غير المسجّلن.</p>';
       h += online.length ? '<div class="space-y-1 mb-4">' + online.map(o => '<div class="p-2 rounded-xl bg-[#FBF7F2] border border-[#E8DACA] text-xs flex flex-wrap justify-between gap-2"><span><strong>' + esc(o.full_name) + '</strong> · ' + roleName(o.role) + '</span><span class="text-[#735447]">' + esc(o.email) + ' · ' + when(o.last_seen_at) + '</span></div>').join("") + '</div>' : '<p class="text-xs text-[#735447] mb-4">لا أحد متصل الآن.</p>';
       h += '<h3 class="font-bold text-[#4A332A] mb-2">👥 الزوار والتسجيلات الجديدة آخر 7 أيام</h3>';
       if (rv.error) {
@@ -2150,23 +2150,23 @@ function purgeDemoProv() {
         const vdays = Array.isArray(rv.data) ? rv.data : [];
         const vmax = Math.max(1, ...vdays.map(x => Math.max(x.visitors || 0, x.signups || 0)));
         const vdow = s => { const d = new Date(s + "T00:00:00"); return isNaN(d) ? "" : d.toLocaleDateString("ar-SA-u-nu-latn", { weekday: "short" }); };
-        h += '<p class="text-[10px] text-[#735447] mb-2">الزوار الفريدون يوميا (بمن فيهم غير المسجلين، عبر معرّف متصفح عشوائي) مقابل التسجيلات الجديدة.</p>';
+        h += '<p class="text-[10px] text-[#735447] mb-2">الزوار الفريدون يوميا (بمن فيهم غير المسجّلن، عبر معرّف متصفح عشوائي) مقابل التسجيلات الجديدة.</p>';
         h += '<div class="mb-1 flex items-end gap-1" style="height:110px">' + vdays.map(x => '<div class="flex-1 flex flex-col items-center justify-end gap-0.5" title="' + esc(x.day) + ': ' + (x.visitors || 0) + ' زائر، ' + (x.signups || 0) + ' تسجيل"><div class="w-full max-w-[18px] rounded-t bg-[#6D1A36]" style="height:' + Math.round((x.visitors || 0) / vmax * 80) + 'px"></div><div class="w-full max-w-[18px] rounded-t bg-[#C8962E]" style="height:' + Math.round((x.signups || 0) / vmax * 80) + 'px"></div><span class="text-[9px] text-[#735447]">' + vdow(x.day) + '</span></div>').join("") + '</div>';
         h += '<div class="flex gap-4 text-[10px] mb-4"><span><span style="color:#6D1A36">■</span> <span class="text-[#735447]">الزوار</span></span><span><span style="color:#C8962E">■</span> <span class="text-[#735447]">التسجيلات الجديدة</span></span></div>';
       }
-      h += '<h3 class="font-bold text-[#4A332A] mb-2">📈 استخدام الصفحات آخر 7 أيام (المسجلين دخولهن فقط)</h3>';
+      h += '<h3 class="font-bold text-[#4A332A] mb-2">📈 استخدام الصفحات آخر 7 أيام (المسجّلن دخولهن فقط)</h3>';
       h += '<p class="text-[10px] text-[#735447] mb-2">عدد الزيارات والنقرات لكل صفحة فقط، بدون تسجيل محتوى أو فيديو.</p>';
       h += usage.length ? '<div class="overflow-x-auto"><table class="w-full text-[11px] text-right"><thead><tr class="bg-[#EFE0C3]"><th class="p-2">المستخدم</th><th class="p-2">البريد</th><th class="p-2">الصفحة</th><th class="p-2">زيارات</th><th class="p-2">نقرات</th><th class="p-2">آخر نشاط</th></tr></thead><tbody>' + usage.map(x => '<tr class="border-b border-[#E8DACA]"><td class="p-2">' + esc(x.full_name) + '</td><td class="p-2">' + esc(x.email) + '</td><td class="p-2">' + esc(x.page) + '</td><td class="p-2">' + (x.views || 0) + '</td><td class="p-2">' + (x.clicks || 0) + '</td><td class="p-2">' + when(x.last_active) + '</td></tr>').join("") + '</tbody></table></div>' : '<p class="text-xs text-[#735447]">لا يوجد نشاط مسجل بعد.</p>';
       body.innerHTML = h;
     }
     const COMPLAINT_TYPE_NAMES = { report: "بلاغ عن حساب أو محتوى", technical: "مشكلة تقنية", suggestion: "اقتراح أو ملاحظة", other: "أخرى" };
     const COMPLAINT_STATUS_NAMES = { open: "مفتوحة", in_review: "قيد المراجعة", resolved: "محلولة" };
-    const COMPLAINT_ROLE_NAMES = { client: "عميل", provider: "مقدم خدمة", service_provider: "مقدم خدمة", merchant: "تاجر", admin: "إدارة", moderator: "مشرفة" };
+    const COMPLAINT_ROLE_NAMES = { client: "عميل", provider: "مقدم خدمة", service_provider: "مقدم خدمة", merchant: "تاجر", admin: "إدارة", moderator: "مشرف" };
     async function renderAdmComplaints(body) {
       const r = await supabaseClient.rpc("admin_list_complaints");
       if (r.error) { body.textContent = "تعذر تحميل الشكاوى: " + r.error.message; return; }
       const rows = Array.isArray(r.data) ? r.data : [];
-      body.innerHTML = rows.length ? '<div class="space-y-3">' + rows.map(x => '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(COMPLAINT_TYPE_NAMES[x.type] || x.type || "أخرى") + '</strong><span class="px-2 py-1 rounded-full bg-[#EFE0C3] font-bold">' + esc(COMPLAINT_STATUS_NAMES[x.status] || x.status || "-") + '</span></div><p class="whitespace-pre-wrap break-words text-[#4A332A]">' + esc(x.details || "") + '</p><div class="flex flex-wrap gap-x-3 gap-y-1 text-[#735447]"><span>المستخدمة: ' + esc(x.user_name || "-") + '</span><span>الدور: ' + esc(COMPLAINT_ROLE_NAMES[x.user_role] || x.user_role || "-") + '</span>' + (x.user_email ? '<span dir="ltr">البريد: ' + esc(x.user_email) + '</span>' : '') + '<span>التاريخ: ' + esc(aovD(x.created_at)) + '</span></div>' + (x.resolution ? '<div class="p-2 rounded-xl bg-[#FBF7F2]">المعالجة: ' + esc(x.resolution) + '</div>' : '') + (x.status === "open" ? '<div class="flex flex-wrap gap-2 pt-1"><button type="button" data-complaint-id="' + esc(x.id) + '" data-complaint-status="in_review" class="adm-complaint-status px-3 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">قيد المراجعة</button><button type="button" data-complaint-id="' + esc(x.id) + '" data-complaint-status="resolved" class="adm-complaint-status px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 font-bold">تم الحل</button></div>' : '') + '</article>').join('') + '</div>' : '<p class="text-xs text-[#735447]">لا توجد شكاوى حتى الآن.</p>';
+      body.innerHTML = rows.length ? '<div class="space-y-3">' + rows.map(x => '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(COMPLAINT_TYPE_NAMES[x.type] || x.type || "أخرى") + '</strong><span class="px-2 py-1 rounded-full bg-[#EFE0C3] font-bold">' + esc(COMPLAINT_STATUS_NAMES[x.status] || x.status || "-") + '</span></div><p class="whitespace-pre-wrap break-words text-[#4A332A]">' + esc(x.details || "") + '</p><div class="flex flex-wrap gap-x-3 gap-y-1 text-[#735447]"><span>المستخدم: ' + esc(x.user_name || "-") + '</span><span>الدور: ' + esc(COMPLAINT_ROLE_NAMES[x.user_role] || x.user_role || "-") + '</span>' + (x.user_email ? '<span dir="ltr">البريد: ' + esc(x.user_email) + '</span>' : '') + '<span>التاريخ: ' + esc(aovD(x.created_at)) + '</span></div>' + (x.resolution ? '<div class="p-2 rounded-xl bg-[#FBF7F2]">المعالجة: ' + esc(x.resolution) + '</div>' : '') + (x.status === "open" ? '<div class="flex flex-wrap gap-2 pt-1"><button type="button" data-complaint-id="' + esc(x.id) + '" data-complaint-status="in_review" class="adm-complaint-status px-3 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">قيد المراجعة</button><button type="button" data-complaint-id="' + esc(x.id) + '" data-complaint-status="resolved" class="adm-complaint-status px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 font-bold">تم الحل</button></div>' : '') + '</article>').join('') + '</div>' : '<p class="text-xs text-[#735447]">لا توجد شكاوى حتى الآن.</p>';
       body.onclick = async ev => {
         const b = ev.target.closest(".adm-complaint-status"); if (!b) return;
         b.disabled = true;
@@ -2200,7 +2200,7 @@ function purgeDemoProv() {
       let r;
       try { r = await supabaseClient.rpc("admin_list_moderator_details"); }
       catch (e) { r = { error: { message: e.message || String(e) } }; }
-      const errorText = r.error ? '<p class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800">تعذر تحميل المشرفات: ' + esc(r.error.message || "تعذر الاتصال بالخادم") + '</p>' : "";
+      const errorText = r.error ? '<p class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800">تعذر تحميل المشرفين: ' + esc(r.error.message || "تعذر الاتصال بالخادم") + '</p>' : "";
       const moderators = !r.error && Array.isArray(r.data) ? r.data.map(m => {
         const rawCountry = String(m.scope_country || m.country_name || "").trim();
         const countryObj = typeof COUNTRIES_DATA !== "undefined" && COUNTRIES_DATA[rawCountry] ? getCountryObj(rawCountry) : null;
@@ -2214,10 +2214,10 @@ function purgeDemoProv() {
         return moderators.map(({ m, country, countryLabel, area }) => {
           const heading = country !== lastCountry ? '<h3 class="pt-2 text-sm font-extrabold text-[#4A332A]">' + esc(countryLabel) + '</h3>' : "";
           lastCountry = country;
-          return heading + '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(m.full_name || "-") + '</strong><span class="px-2 py-1 rounded-full ' + (m.is_active ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800") + ' font-bold">' + (m.is_active ? "نشطة" : "معطلة") + '</span></div><div class="text-sm font-bold text-[#735447]">منطقة الإشراف: ' + esc(country) + '، ' + esc(area) + '</div><div class="text-xs text-[#735447]">الرابط الشخصي: <span dir="ltr">' + esc(moderatorLink(m.id)) + '</span> <button type="button" data-copy-moderator-link="' + esc(moderatorLink(m.id)) + '" class="px-2 py-1 rounded-lg bg-[#EFE0C3] text-[#4A332A] font-bold">نسخ</button></div><div class="text-xs text-[#735447]">البريد: ' + (m.email ? aovMail(m.email) : "-") + '</div><div class="text-xs text-[#735447]">الجوال: ' + (m.phone ? aovTel(m.phone, "moderator_welcome", moderatorLink(m.id)) : "-") + '</div><div data-mod-work="' + esc(m.id) + '" data-mod-work-compact="1" class="text-[11px] text-[#735447]">جاري تحميل العدّاد...</div><button type="button" data-mod-staff-chat-id="' + esc(m.id) + '" data-mod-staff-chat-name="' + esc(m.full_name || "مشرفة") + '" class="mod-staff-chat-btn px-3 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">💬 مراسلة عبر المنصة</button></article>';
+          return heading + '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(m.full_name || "-") + '</strong><span class="px-2 py-1 rounded-full ' + (m.is_active ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800") + ' font-bold">' + (m.is_active ? "نشطة" : "معطلة") + '</span></div><div class="text-sm font-bold text-[#735447]">منطقة الإشراف: ' + esc(country) + '، ' + esc(area) + '</div><div class="text-xs text-[#735447]">الرابط الشخصي: <span dir="ltr">' + esc(moderatorLink(m.id)) + '</span> <button type="button" data-copy-moderator-link="' + esc(moderatorLink(m.id)) + '" class="px-2 py-1 rounded-lg bg-[#EFE0C3] text-[#4A332A] font-bold">نسخ</button></div><div class="text-xs text-[#735447]">البريد: ' + (m.email ? aovMail(m.email) : "-") + '</div><div class="text-xs text-[#735447]">الجوال: ' + (m.phone ? aovTel(m.phone, "moderator_welcome", moderatorLink(m.id)) : "-") + '</div><div data-mod-work="' + esc(m.id) + '" data-mod-work-compact="1" class="text-[11px] text-[#735447]">جاري تحميل العدّاد...</div><button type="button" data-mod-staff-chat-id="' + esc(m.id) + '" data-mod-staff-chat-name="' + esc(m.full_name || "مشرف") + '" class="mod-staff-chat-btn px-3 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">💬 مراسلة عبر المنصة</button></article>';
         }).join("");
       })() : (r.error ? "" : '<p class="text-xs text-[#735447]">لا توجد مشرفات حالياً.</p>');
-      body.innerHTML = '<div class="space-y-3 mb-5"><h2 class="text-lg font-extrabold text-[#4A332A]">🛡️ تفاصيل المشرفات</h2>' + errorText + cards + '</div><div id="staffChatBox" class="text-xs">جاري التحميل...</div>';
+      body.innerHTML = '<div class="space-y-3 mb-5"><h2 class="text-lg font-extrabold text-[#4A332A]">🛡️ تفاصيل المشرفين</h2>' + errorText + cards + '</div><div id="staffChatBox" class="text-xs">جاري التحميل...</div>';
       if (!r.error && moderators.length) {
         void loadModeratorWorkCounts();
         body.querySelectorAll(".mod-staff-chat-btn").forEach(b => { b.onclick = () => void openStaffChat(b.dataset.modStaffChatId, b.dataset.modStaffChatName); });
@@ -2287,7 +2287,7 @@ function purgeDemoProv() {
       const r = await supabaseClient.rpc("admin_get_discount_settings");
       if (r.error) { el.textContent = "تعذر تحميل إعدادات الخصم: " + r.error.message; return; }
       const s = r.data || {};
-      el.innerHTML = '<strong class="text-sm">⚙️ إعدادات كود الخصم الذي يُمنح بعد كل حجز مكتمل</strong><p class="mt-1">الخصم يُحسب من دخل مقدم الخدمة. الحد الأقصى 20%. الكود لمرة واحدة ولصاحبة الحجز فقط.</p><div class="flex flex-wrap items-center gap-3 mt-2"><label class="flex items-center gap-1"><input id="dsEnabled" type="checkbox" ' + (s.issue_enabled ? "checked" : "") + '> تفعيل الإصدار</label><label>النسبة % <input id="dsPercent" type="number" min="1" max="20" step="0.5" value="' + esc(String(s.issue_percent)) + '" class="w-16 px-2 py-1 rounded border"></label><label>الصلاحية (أيام) <input id="dsDays" type="number" min="1" max="365" value="' + esc(String(s.validity_days)) + '" class="w-16 px-2 py-1 rounded border"></label><button type="button" id="dsSave" class="px-3 py-1 rounded-lg bg-[#4A332A] text-white font-bold">حفظ</button></div>';
+      el.innerHTML = '<strong class="text-sm">⚙️ إعدادات كود الخصم الذي يُمنح بعد كل حجز مكتمل</strong><p class="mt-1">الخصم يُحسب من دخل مقدم الخدمة. الحد الأقصى 20%. الكود لمرة واحدة ولصاحب الحجز فقط.</p><div class="flex flex-wrap items-center gap-3 mt-2"><label class="flex items-center gap-1"><input id="dsEnabled" type="checkbox" ' + (s.issue_enabled ? "checked" : "") + '> تفعيل الإصدار</label><label>النسبة % <input id="dsPercent" type="number" min="1" max="20" step="0.5" value="' + esc(String(s.issue_percent)) + '" class="w-16 px-2 py-1 rounded border"></label><label>الصلاحية (أيام) <input id="dsDays" type="number" min="1" max="365" value="' + esc(String(s.validity_days)) + '" class="w-16 px-2 py-1 rounded border"></label><button type="button" id="dsSave" class="px-3 py-1 rounded-lg bg-[#4A332A] text-white font-bold">حفظ</button></div>';
       document.getElementById("dsSave").onclick = async () => {
         const rr = await supabaseClient.rpc("admin_set_discount_settings", { p_enabled: document.getElementById("dsEnabled").checked, p_percent: Number(document.getElementById("dsPercent").value), p_days: Number(document.getElementById("dsDays").value) });
         if (rr.error) return showToast("تعذر الحفظ: " + rr.error.message, "error");
@@ -2424,7 +2424,7 @@ async function showAdminUserDetail(uid) {
   const box = document.getElementById("admUserDetail"); if (!box) return;
   if (r.error || !r.data) { box.textContent = "تعذر التحميل: " + (r.error ? r.error.message : "غير موجود"); return; }
   const x = r.data;
-  const TYPES = { client: "عميل", service_provider: "مقدم خدمة", merchant: "تاجر", moderator: "مشرفة", admin: "الإدارة" };
+  const TYPES = { client: "عميل", service_provider: "مقدم خدمة", merchant: "تاجر", moderator: "مشرف", admin: "الإدارة" };
   const row = (k, v) => '<div class="flex justify-between gap-3 py-1.5 border-t border-[#E8DACA]"><span class="text-[#735447]">' + k + '</span><strong class="text-right">' + v + "</strong></div>";
   const dt = v => v ? esc(new Date(v).toLocaleString("ar")) : "-";
   let acts = "";
@@ -2437,7 +2437,7 @@ async function showAdminUserDetail(uid) {
     + row("الدولة / المدينة / الحي", esc((x.country_name || "-") + " / " + (x.city || "-") + " / " + (x.district || "-")))
     + row("التخصص", esc(x.specialty || "-")) + row("حالة الحساب", aovSt(x.account_status || x.approval_status))
     + row("مصدر التسجيل", esc(x.registration_source || "-")) + row("تاريخ التسجيل", dt(x.created_at))
-    + row("آخر دخول", dt(x.last_sign_in_at || x.last_login_at)) + row("الحجوزات كعميلة / كمقدمة", aovN(x.bookings_as_client) + " / " + aovN(x.bookings_as_provider))
+    + row("آخر دخول", dt(x.last_sign_in_at || x.last_login_at)) + row("الحجوزات كعميل / كمقدم", aovN(x.bookings_as_client) + " / " + aovN(x.bookings_as_provider))
     + acts + admDel + '<button type="button" id="admDetailBack" class="mt-4 px-3 py-1.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">← رجوع للإشعارات</button>';
   document.getElementById("admDetailBack").onclick = () => void showAdminNotifModal();
   const admDelBtn = document.getElementById("admDeleteUserBtn");
@@ -2556,7 +2556,7 @@ async function showAdminUserDetail(uid) {
     async function openSubscribeModal() {
       const r = await supabaseClient.rpc("get_subscription_plans");
       if (r.error) return showToast("تعذر تحميل الباقات: " + r.error.message, "error");
-      openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-1">باقات الاشتراك</h2><p class="text-xs text-[#735447] mb-2">اختر الباقة المناسبة، وحوّلي المبلغ وارفعي الإيصال.</p><div id="subPanel"></div>');
+      openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-1">باقات الاشتراك</h2><p class="text-xs text-[#735447] mb-2">اختر الباقة المناسبة، وحوّلي المبلغ وارفع الإيصال.</p><div id="subPanel"></div>');
       renderSubPanel(document.getElementById("subPanel"), r.data || {});
     }
     function hidePausedOverlay() { const o = document.getElementById("pausedOverlay"); if (o) o.remove(); }
@@ -2627,12 +2627,12 @@ async function showAdminUserDetail(uid) {
             + "<div>فتحها (" + (d.opener_role === "client" ? "العميل" : "مقدم الخدمة") + "): " + esc(d.opener_name || "-") + " • ضد: " + esc(d.against_name || "-") + " • حالة الحجز: " + esc(d.booking_status || "-") + (isModUser() ? "" : " • المبلغ: " + esc(String(Number(d.total_amount || 0))) + " " + esc(d.currency || "")) + "</div>"
             + '<p class="text-[#4A332A] bg-[#FBF7F2] rounded-lg p-2">' + esc(d.details) + "</p><div class=\"text-[10px] text-[#B3746E]\">اضغط على البطاقة لعرض التفاصيل الكاملة والمحادثة ثم اتخاذ الإجراء</div>"
             + (d.review_id ? '<div class="text-[#735447]">التقييم المرتبط: ' + esc(String(d.review_rating)) + "★ «" + esc(d.review_comment || "") + "» (" + (d.review_status === "hidden" ? "مخفي" : "منشور") + ")" + (done ? "" : " 🔒 مقفل حتى حسم النزاع") + "</div>" : "")
-            + "<div>المشرفة المسؤولة: <b>" + esc(d.assigned_name || "لم تُسند بعد") + "</b></div>"
+            + "<div>المشرف المسؤول: <b>" + esc(d.assigned_name || "لم تُسند بعد") + "</b></div>"
             + (d.escalation_note ? '<div class="text-rose-800">سبب التصعيد: ' + esc(d.escalation_note) + "</div>" : "")
             + (d.resolution ? '<div class="text-emerald-800 font-bold">القرار: ' + esc(d.resolution) + "</div>" : "")
             + (true ? "" : '<div class="flex flex-wrap items-center gap-1.5 pt-1">'
               + (!d.assigned_to ? '<button type="button" class="dsp-take px-2 py-1 rounded bg-blue-700 text-white font-bold">استلام النزاع</button>' : "")
-              + (isAdm ? '<select class="dsp-mod px-2 py-1 rounded border"><option value="">اختر مشرفة...</option>' + mods.map(x => '<option value="' + esc(x.id) + '">' + esc(x.full_name || x.email) + " (" + Number(x.active_disputes) + ")</option>").join("") + '</select><button type="button" class="dsp-assign px-2 py-1 rounded bg-[#4A332A] text-white font-bold">إسناد</button>' : "")
+              + (isAdm ? '<select class="dsp-mod px-2 py-1 rounded border"><option value="">اختر مشرف...</option>' + mods.map(x => '<option value="' + esc(x.id) + '">' + esc(x.full_name || x.email) + " (" + Number(x.active_disputes) + ")</option>").join("") + '</select><button type="button" class="dsp-assign px-2 py-1 rounded bg-[#4A332A] text-white font-bold">إسناد</button>' : "")
               + (!isAdm && d.is_mine && d.status === "in_review" ? '<button type="button" class="dsp-esc px-2 py-1 rounded bg-rose-700 text-white font-bold">تصعيد للإدارة</button>' : "")
               + ((isAdm || (d.is_mine && d.status === "in_review")) ? '<button type="button" class="dsp-resolve px-2 py-1 rounded bg-emerald-700 text-white font-bold">حسم النزاع</button>' : "") + "</div>")
             + "</div>"; }).join("") || '<p class="text-[#735447]">لا توجد نزاعات حالياً.</p>') + "</div>";
@@ -2644,9 +2644,9 @@ async function showAdminUserDetail(uid) {
         if (!t.closest("button,select,input,textarea")) { if (card.id !== "dspModal") void showDisputeDetail(id, box); return; }
         let rr = null;
         if (t.classList.contains("dsp-take")) rr = await supabaseClient.rpc("staff_take_dispute", { p_id: id });
-        else if (t.classList.contains("dsp-assign")) { const mid = card.querySelector(".dsp-mod").value; if (!mid) return showToast("اختاري المشرفة أولاً", "error"); rr = await supabaseClient.rpc("admin_assign_dispute", { p_id: id, p_moderator: mid }); }
-        else if (t.classList.contains("dsp-esc")) { const note = prompt("اكتبي سبب التصعيد للإدارة:"); if (!note) return; rr = await supabaseClient.rpc("staff_escalate_dispute", { p_id: id, p_note: note }); }
-        else if (t.classList.contains("dsp-resolve")) { const res = prompt("اكتبي قرار الحسم (يراه الطرفان):"); if (!res) return; const hide = card.dataset.hasrev ? confirm("هل تريدين إخفاء التقييم المرتبط بهذا الحجز؟ (إلغاء = إبقاؤه منشوراً)") : false; rr = await supabaseClient.rpc("staff_resolve_dispute", { p_id: id, p_resolution: res, p_review_action: hide ? "hide" : "keep" }); }
+        else if (t.classList.contains("dsp-assign")) { const mid = card.querySelector(".dsp-mod").value; if (!mid) return showToast("اختر المشرف أولاً", "error"); rr = await supabaseClient.rpc("admin_assign_dispute", { p_id: id, p_moderator: mid }); }
+        else if (t.classList.contains("dsp-esc")) { const note = prompt("اكتب سبب التصعيد للإدارة:"); if (!note) return; rr = await supabaseClient.rpc("staff_escalate_dispute", { p_id: id, p_note: note }); }
+        else if (t.classList.contains("dsp-resolve")) { const res = prompt("اكتب قرار الحسم (يراه الطرفان):"); if (!res) return; const hide = card.dataset.hasrev ? confirm("هل تريدين إخفاء التقييم المرتبط بهذا الحجز؟ (إلغاء = إبقاؤه منشوراً)") : false; rr = await supabaseClient.rpc("staff_resolve_dispute", { p_id: id, p_resolution: res, p_review_action: hide ? "hide" : "keep" }); }
         else return;
         if (rr.error) return showToast("تعذر التنفيذ: " + rr.error.message, "error");
         showToast("تم"); closeModal(); void renderDisputesStaff(box);
@@ -2672,12 +2672,12 @@ async function showDisputeDetail(id, box) {
     + row("حالة الحجز", aovSt(d.booking_status)) + row("تاريخ فتح النزاع", dt(d.created_at))
     + (c.customer_notes ? row("ملاحظات العميل على الحجز", esc(c.customer_notes)) : "") + (c.provider_notes ? row("ملاحظات مقدم الخدمة", esc(c.provider_notes)) : "")
     + (d.review_id ? row("التقييم المرتبط", esc(String(d.review_rating)) + "★ «" + esc(d.review_comment || "") + "»") : "")
-    + row("المشرفة المسؤولة", esc(d.assigned_name || "لم تُسند بعد")) + (d.escalation_note ? row("سبب التصعيد", esc(d.escalation_note)) : "") + (d.resolution ? row("القرار", esc(d.resolution)) : "")
+    + row("المشرف المسؤول", esc(d.assigned_name || "لم تُسند بعد")) + (d.escalation_note ? row("سبب التصعيد", esc(d.escalation_note)) : "") + (d.resolution ? row("القرار", esc(d.resolution)) : "")
     + '<div class="mt-3"><div class="text-[11px] font-bold text-[#4A332A] mb-1">المحادثة بين الطرفين (آخر ' + msgs.length + " رسالة)</div><div class=\"max-h-48 overflow-y-auto space-y-1.5 p-2 rounded-xl bg-white border\">"
     + (msgs.map(m => '<div class="text-[11px] p-2 rounded-lg ' + (m.role === "client" ? "bg-[#F3EAE0]" : "bg-[#EFE0C3]") + '"><b>' + (m.role === "client" ? "العميل" : "مقدم الخدمة") + "</b> • " + dt(m.created_at) + '<div style="white-space:pre-wrap">' + esc(m.body) + "</div></div>").join("") || '<p class="text-[11px] text-[#735447]">لا توجد رسائل بين الطرفين.</p>') + "</div></div>"
     + (done ? "" : '<div class="flex flex-wrap items-center gap-1.5 pt-3 border-t border-[#E8DACA] mt-3 text-[11px]">'
       + (!d.assigned_to ? '<button type="button" class="dsp-take px-2 py-1 rounded bg-blue-700 text-white font-bold">استلام النزاع</button>' : "")
-      + (isAdm ? '<select class="dsp-mod px-2 py-1 rounded border"><option value="">اختر مشرفة...</option>' + dspMods.map(x => '<option value="' + esc(x.id) + '">' + esc(x.full_name || x.email) + " (" + Number(x.active_disputes) + ")</option>").join("") + '</select><button type="button" class="dsp-assign px-2 py-1 rounded bg-[#4A332A] text-white font-bold">إسناد</button>' : "")
+      + (isAdm ? '<select class="dsp-mod px-2 py-1 rounded border"><option value="">اختر مشرف...</option>' + dspMods.map(x => '<option value="' + esc(x.id) + '">' + esc(x.full_name || x.email) + " (" + Number(x.active_disputes) + ")</option>").join("") + '</select><button type="button" class="dsp-assign px-2 py-1 rounded bg-[#4A332A] text-white font-bold">إسناد</button>' : "")
       + (!isAdm && d.is_mine && d.status === "in_review" ? '<button type="button" class="dsp-esc px-2 py-1 rounded bg-rose-700 text-white font-bold">تصعيد للإدارة</button>' : "")
       + ((isAdm || (d.is_mine && d.status === "in_review")) ? '<button type="button" class="dsp-resolve px-2 py-1 rounded bg-emerald-700 text-white font-bold">حسم النزاع</button>' : "") + "</div>");
   el.onclick = ev => dspHandle(ev, box);
@@ -2692,7 +2692,7 @@ async function showDisputeDetail(id, box) {
         + '<div class="flex flex-wrap gap-2 items-center"><label>أشهر التجربة ' + inp("ssTrial", st.trial_months, "3", "w-14") + "</label>" + inp("ssBank", st.bank_name, "اسم البنك") + inp("ssHolder", st.bank_holder, "اسم صاحب الحساب") + inp("ssIban", st.bank_iban, "IBAN / رقم الحساب", "w-56") + inp("ssNote", st.bank_note, "ملاحظة تظهر مع بيانات التحويل", "w-64") + "</div>"
         + '<div class="flex flex-wrap gap-3 items-center"><label class="flex items-center gap-1"><input id="ssCommOn" type="checkbox" ' + (st.commission_enabled ? "checked" : "") + '> تفعيل العمولة (للتسجيل فقط حالياً)</label><label>نسبة العمولة % ' + inp("ssComm", st.commission_percent, "0", "w-14") + '</label><button type="button" id="ssSave" class="px-3 py-1 rounded-lg bg-[#4A332A] text-white font-bold">حفظ</button></div></div>'
         + '<div class="p-3 rounded-2xl bg-white border border-[#E8DACA] text-[11px] mb-3"><strong class="text-sm">📦 الباقات (الأسعار والمزايا قابلة للتعديل)</strong>'
-        + plans.map(p => '<div class="py-2 border-t border-[#E8DACA] flex flex-wrap gap-2 items-start" data-plan-row="' + esc(p.id) + '"><span class="font-bold w-40">' + (p.audience === "provider" ? "مقدمات الخدمة" : "التاجرات") + " — " + esc(p.name_ar) + "</span>"
+        + plans.map(p => '<div class="py-2 border-t border-[#E8DACA] flex flex-wrap gap-2 items-start" data-plan-row="' + esc(p.id) + '"><span class="font-bold w-40">' + (p.audience === "provider" ? "مقدمي الخدمة" : "التجار") + " — " + esc(p.name_ar) + "</span>"
           + '<label>السعر <input class="pl-price w-20 px-2 py-1 rounded border" value="' + esc(String(Number(p.price))) + '"> ' + esc(p.currency) + '</label><label>الشارة <input class="pl-badge w-28 px-2 py-1 rounded border" value="' + esc(p.badge || "") + '"></label>'
           + '<label class="flex items-center gap-1"><input type="checkbox" class="pl-active" ' + (p.is_active ? "checked" : "") + '> فعّالة</label>'
           + '<textarea class="pl-features w-full sm:w-80 px-2 py-1 rounded border" rows="4" placeholder="ميزة في كل سطر">' + esc((p.features || []).join("\n")) + '</textarea><button type="button" class="pl-save px-3 py-1 rounded-lg bg-[#EFE0C3] font-bold">حفظ الباقة</button></div>').join("") + "</div>"
@@ -2826,7 +2826,7 @@ async function showDisputeDetail(id, box) {
     const CURRENCY_BY_COUNTRY = { SA: "SAR", EG: "EGP", AE: "AED", SD: "SDG", KW: "KWD", QA: "QAR", BH: "BHD", OM: "OMR", JO: "JOD", LY: "LYD", US: "USD", CA: "CAD", GB: "GBP", FR: "EUR", DE: "EUR", AU: "AUD", NL: "EUR", SE: "SEK", NO: "NOK", TR: "TRY" };
     async function uploadPortfolioImage(file, profile) {
       const user = currentUser();
-      if (!supabaseClient || !user?.auth_user_id) { showToast("سجّلي الدخول أولاً", "error"); return null; }
+      if (!supabaseClient || !user?.auth_user_id) { showToast("سجّل الدخول أولاً", "error"); return null; }
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { showToast("الصيغ المسموحة: JPG أو PNG أو WEBP فقط", "error"); return null; }
       if (file.size > 25 * 1024 * 1024) { showToast("حجم الصورة أكبر من 25 ميغابايت", "error"); return null; }
       if (!profile.supabase_id) await ensureProviderRow(profile, user.auth_user_id);
@@ -2889,7 +2889,7 @@ async function showDisputeDetail(id, box) {
         + '<input name="svc_title" required maxlength="150" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم الخدمة" />'
         + '<div class="grid grid-cols-2 gap-2"><input name="svc_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><input name="svc_dur" type="number" min="5" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="المدة بالدقائق" /></div>'
         + '<textarea name="svc_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea>'
-        + '<label class="block text-xs font-bold">صورة الخدمة (اختاري صورة لتغييرها)<input name="svc_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
+        + '<label class="block text-xs font-bold">صورة الخدمة (اختر صورة لتغييرها)<input name="svc_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
         + '<div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="svc-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>';
       document.body.appendChild(ov);
       const fm = ov.querySelector("form"); fm.elements.svc_title.value = s.title || ""; fm.elements.svc_price.value = s.price_sar || 0; fm.elements.svc_dur.value = s.duration_min || 60; fm.elements.svc_desc.value = s.description || "";
@@ -2907,7 +2907,7 @@ async function showDisputeDetail(id, box) {
       };
     }
     async function persistServiceToSupabase(service, providerProfile) {
-      const user = currentUser(); if (!supabaseClient || !user?.auth_user_id || !service || !providerProfile) { if (service) service.sync_error = "لم يتم التعرف على حسابكِ، سجّلي الخروج ثم الدخول وحاولي مجدداً."; return false; }
+      const user = currentUser(); if (!supabaseClient || !user?.auth_user_id || !service || !providerProfile) { if (service) service.sync_error = "لم يتم التعرف على حسابك، سجّل الخروج ثم الدخول وحاولي مجدداً."; return false; }
       if (!providerProfile.supabase_id) await ensureProviderRow(providerProfile, user.auth_user_id);
       if (!providerProfile.supabase_id) { service.sync_error = "تعذر حفظ ملفك المهني على الخادم."; return false; }
       const cat = (db.categories || []).find(c => c.id === service.category_id);
@@ -2920,7 +2920,7 @@ async function showDisputeDetail(id, box) {
     }
     async function createBookingOnServer(service, fd) {
       const user = currentUser();
-      if (!supabaseClient || !user?.auth_user_id) { showToast("سجّلي الدخول أولاً", "error"); return null; }
+      if (!supabaseClient || !user?.auth_user_id) { showToast("سجّل الدخول أولاً", "error"); return null; }
       let cust = await supabaseClient.from("customers").select("id").eq("user_id", user.auth_user_id).maybeSingle();
       if (!cust.data?.id) cust = await supabaseClient.from("customers").insert({ user_id: user.auth_user_id }).select("id").maybeSingle();
       if (cust.error || !cust.data?.id) { showToast("تعذر تجهيز حساب العميل: " + (cust.error?.message || ""), "error"); return null; }
@@ -3159,7 +3159,7 @@ async function showDisputeDetail(id, box) {
       return [...roles].filter(role => ["client", "provider", "merchant", "moderator", "admin"].includes(role));
     }
     function showRoleChooser(appUser, roles) {
-      const names = { client: "عميل", provider: "مقدم خدمة", merchant: "تاجر", moderator: "مشرفة", admin: "الإدارة" };
+      const names = { client: "عميل", provider: "مقدم خدمة", merchant: "تاجر", moderator: "مشرف", admin: "الإدارة" };
       const last = localStorage.getItem("st_last_role");
       openModal(`<h2 class="text-lg font-extrabold text-[#4A332A] mb-3">الدخول كـ:</h2><div class="space-y-2">${roles.map(role => `<button type="button" data-effective-role="${role}" class="w-full px-4 py-2.5 rounded-xl font-bold text-sm ${role === last ? "btn-primary" : "bg-[#EFE0C3] text-[#4A332A]"}">${names[role] || role}</button>`).join("")}</div>`);
       document.querySelectorAll("[data-effective-role]").forEach(button => {
@@ -3263,13 +3263,13 @@ async function showDisputeDetail(id, box) {
       if (!isNewGoogleClient) return false;
       openModal(`
         <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">كيف تريدين استخدام لمسة؟</h2>
-        <p class="text-xs text-[#735447] mb-4">اختر نوع الاستخدام وأدخلي رقم جوالك لإكمال إعداد الحساب.</p>
+        <p class="text-xs text-[#735447] mb-4">اختر نوع الاستخدام وأدخل رقم جوالك لإكمال إعداد الحساب.</p>
         <form id="googleRoleForm" class="space-y-3">
           <input name="phone" required minlength="6" inputmode="tel" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm" placeholder="رقم الجوال" />
           <div class="grid grid-cols-1 gap-2">
-            <button type="button" data-google-role="client" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">عميلة</button>
-            <button type="button" data-google-role="provider" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">مقدمة خدمة</button>
-            <button type="button" data-google-role="merchant" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">تاجرة</button>
+            <button type="button" data-google-role="client" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">عميل</button>
+            <button type="button" data-google-role="provider" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">مقدم خدمة</button>
+            <button type="button" data-google-role="merchant" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">تاجر</button>
           </div>
         </form>
       `);
@@ -3454,7 +3454,7 @@ async function showDisputeDetail(id, box) {
         if (r.error) {
           btn.disabled = false;
           const m = String(r.error.message || "");
-          return showToast(m.includes("active_bookings") ? "لديكِ حجوزات نشطة. أكملي أو ألغي حجوزاتك أولاً ثم حاولي مجدداً." : m.includes("protected") ? "هذا الحساب لا يمكن حذفه من هنا." : "تعذر الحذف: " + m, "error");
+          return showToast(m.includes("active_bookings") ? "لديك حجوزات نشطة. أكمل أو ألغي حجوزاتك أولاً ثم حاولي مجدداً." : m.includes("protected") ? "هذا الحساب لا يمكن حذفه من هنا." : "تعذر الحذف: " + m, "error");
         }
         closeModal();
         cfg.onDone();
@@ -3499,7 +3499,7 @@ async function showDisputeDetail(id, box) {
     function showAcceptInviteModal(token) {
       if (!supabaseClient) return showToast("خدمة المصادقة غير متاحة حالياً", "error");
       openModal(`
-        <h2 class="text-xl font-extrabold text-[#4A332A] mb-1">🛡️ قبول دعوة المشرفة الإقليمية</h2>
+        <h2 class="text-xl font-extrabold text-[#4A332A] mb-1">🛡️ قبول دعوة المشرف الإقليمية</h2>
         <p class="text-xs text-[#735447] mb-4">أدخل البريد الذي استلم الدعوة وأنشئي كلمة مرور لحساب Supabase. لن تُحفظ كلمة المرور في المتصفح.</p>
         <form id="acceptInviteForm" class="space-y-3">
           <input name="email" type="text" inputmode="email" autocomplete="email" dir="ltr" required class="w-full px-3 py-2 rounded-xl bg-white border text-sm" placeholder="البريد الإلكتروني المدعو" />
@@ -3525,9 +3525,9 @@ async function showDisputeDetail(id, box) {
             else { const signIn = await supabaseClient.auth.signInWithPassword({ email, password: pwd }); if (signIn.error) throw signIn.error; authUser = signIn.data.user; }
           }
           const { error } = await supabaseClient.rpc("accept_moderator_invitation", { p_token: token }); if (error) throw error;
-          const appUser = await activateSupabaseUser(authUser); if (!appUser || appUser.role !== "moderator") throw new Error("تعذر تحميل ملف المشرفة بعد قبول الدعوة");
+          const appUser = await activateSupabaseUser(authUser); if (!appUser || appUser.role !== "moderator") throw new Error("تعذر تحميل ملف المشرف بعد قبول الدعوة");
           closeModal(); try { if (window.location.hash.startsWith("#invite=")) history.replaceState(null, "", window.location.pathname + window.location.search); } catch (err) {}
-          renderHeader(); renderMain(); showToast("تم تفعيل حساب المشرفة وتسجيل الدخول عبر Supabase بنجاح 🛡️");
+          renderHeader(); renderMain(); showToast("تم تفعيل حساب المشرف وتسجيل الدخول عبر Supabase بنجاح 🛡️");
         } catch (error) { console.error("Moderator invitation acceptance failed:", error); showToast(error.message || "تعذر قبول الدعوة. تحققي من البريد وصلاحية الرابط.", "error"); }
         finally { submit.disabled = false; }
       };
@@ -3536,9 +3536,9 @@ async function showDisputeDetail(id, box) {
     function showOpenInviteModal(token) {
       if (!supabaseClient) return showToast("خدمة المصادقة غير متاحة حالياً", "error");
       openModal(`
-        <h2 class="text-xl font-extrabold text-[#4A332A] mb-1">🛡️ دعوة للانضمام كمشرفة في لمسة</h2>
+        <h2 class="text-xl font-extrabold text-[#4A332A] mb-1">🛡️ دعوة للانضمام كمشرف في لمسة</h2>
         <div id="openInviteWelcome" class="mb-4 p-4 rounded-2xl bg-[#EFE0C3]/60 border border-[#C89D54]/60 text-center space-y-1">
-          <div class="text-base font-extrabold text-[#6D1A36]">نتشرف بدعوتك كمشرفة في لمسة 🌿</div>
+          <div class="text-base font-extrabold text-[#6D1A36]">نتشرف بدعوتك كمشرف في لمسة 🌿</div>
           <div id="openInviteScope" class="text-xs font-bold text-[#4A332A]">انضمي إلى فريق الإشراف على المنصة</div>
           <div id="openInvitePerms" class="text-[11px] text-[#735447]"></div>
           <div class="text-[11px] text-[#735447]">أكمل بياناتك أدناه لقبول الدعوة. الرابط يعمل لمرة واحدة فقط.</div>
@@ -3563,7 +3563,7 @@ async function showDisputeDetail(id, box) {
           if (!d.valid) { sc.textContent = "هذا الرابط غير صالح أو منتهٍ أو سبق استخدامه. اطلبي رابطاً جديداً من الإدارة."; sc.className = "text-xs font-bold text-rose-700"; if (btn) btn.disabled = true; return; }
           if (d.scope_region || d.scope_country) {
             const cn = d.scope_country ? getCountryObj(d.scope_country).name : "";
-            sc.textContent = "نتشرف بدعوتك كمشرفة لمنطقة " + [d.scope_region, cn].filter(Boolean).join(" - ");
+            sc.textContent = "نتشرف بدعوتك كمشرف لمنطقة " + [d.scope_region, cn].filter(Boolean).join(" - ");
           }
           const PL = { manage_ads: "إدارة الإعلانات والبازارات", manage_providers: "مراجعة مقدمي الخدمة", manage_reports: "معالجة البلاغات", manage_categories: "إدارة التصنيفات", manage_merchants: "مراجعة التجار والمتاجر" };
           const pl = (d.permissions || []).map(p => PL[p]).filter(Boolean);
@@ -3586,9 +3586,9 @@ async function showDisputeDetail(id, box) {
             else { const signIn = await supabaseClient.auth.signInWithPassword({ email, password: pwd }); if (signIn.error) throw signIn.error; authUser = signIn.data.user; }
           }
           const { error } = await supabaseClient.rpc("accept_open_moderator_invitation", { p_token: token, p_full_name: fullName, p_phone: phone }); if (error) throw error;
-          const appUser = await activateSupabaseUser(authUser); if (!appUser || appUser.role !== "moderator") throw new Error("تعذر تحميل ملف المشرفة بعد قبول الدعوة");
+          const appUser = await activateSupabaseUser(authUser); if (!appUser || appUser.role !== "moderator") throw new Error("تعذر تحميل ملف المشرف بعد قبول الدعوة");
           closeModal(); try { if (window.location.hash.startsWith("#open_invite=")) history.replaceState(null, "", window.location.pathname + window.location.search); } catch (err) {}
-          renderHeader(); renderMain(); showToast("تم تفعيل حساب المشرفة بنجاح 🛡️");
+          renderHeader(); renderMain(); showToast("تم تفعيل حساب المشرف بنجاح 🛡️");
         } catch (error) { console.error("Open moderator invitation failed:", error); showToast(error.message || "تعذر قبول الدعوة. الرابط قد يكون منتهياً أو مستخدماً.", "error"); }
         finally { submit.disabled = false; }
       };
@@ -3645,7 +3645,7 @@ async function showDisputeDetail(id, box) {
         dashBtn.classList.remove("hidden");
         mobDashBtn.classList.remove("hidden");
         const unreadNotifs = db.notifications.filter(n => n.user_id === user.id && !n.is_read).length;
-        const roleLabel = ({ admin: "الإدارة", moderator: "مشرفة", provider: "مقدم خدمة", merchant: "تاجر" })[user.role] || "عميل";
+        const roleLabel = ({ admin: "الإدارة", moderator: "مشرف", provider: "مقدم خدمة", merchant: "تاجر" })[user.role] || "عميل";
         const headerFullName = String(user.full_name || "").trim();
         const headerName = headerFullName.length > 24 ? headerFullName.slice(0, 23).trimEnd() + "..." : headerFullName;
         actions.innerHTML = `
@@ -3703,7 +3703,7 @@ async function showDisputeDetail(id, box) {
       terms: { title: "شروط الاستخدام | سودانيز تاتش", description: "اطلع على شروط استخدام منصة سودانيز تاتش ودور المنصة بين العميل أو العميل ومقدم أو مقدم الخدمة أو البائع." },
       dashboard: { title: "لوحة التحكم | سودانيز تاتش", description: "لوحة التحكم الخاصة بحسابك في سودانيز تاتش." },
       messages: { title: "الرسائل | سودانيز تاتش", description: "الرسائل والمحادثات داخل منصة سودانيز تاتش." },
-      provider: { title: "ملف الخبيرة | سودانيز تاتش", description: "تفاصيل ملف مقدم الخدمة في منصة سودانيز تاتش." }
+      provider: { title: "ملف مقدم الخدمة | سودانيز تاتش", description: "تفاصيل ملف مقدم الخدمة في منصة سودانيز تاتش." }
     };
     function routeMetaEl(selector, tag, attrs) {
       let el = document.querySelector(selector);
@@ -4148,7 +4148,7 @@ async function showDisputeDetail(id, box) {
             + '<h3 class="font-extrabold text-[#4A332A]">' + esc(sv.title) + '</h3>'
             + '<p class="text-xs text-[#735447]">مع ' + esc(p.display_name) + ' • ' + esc(p.city || "") + '</p>'
             + '<p class="text-sm"><span class="line-through text-[#735447]">' + oldP + '</span> <strong class="text-[#6D1A36]">' + newP + ' ' + esc(cur) + '</strong></p>'
-            + '<button type="button" data-provider="' + p.id + '" class="view-provider-btn w-full py-2 rounded-xl btn-primary text-xs font-bold">عرض صفحة الخبيرة والحجز</button></div>';
+            + '<button type="button" data-provider="' + p.id + '" class="view-provider-btn w-full py-2 rounded-xl btn-primary text-xs font-bold">عرض صفحة مقدم الخدمة والحجز</button></div>';
         });
         h += '</div>';
       }
@@ -4265,7 +4265,7 @@ async function showDisputeDetail(id, box) {
       const ad = getVisualAds().find(x => String(x.id) === String(adId));
       const user = currentUser();
       if (!ad || !canEditAd(ad, user)) {
-        showToast("صلاحية تعديل صورة وتفاصيل البازار مخصصة للإدارة وصاحبة الإعلان فقط.", "error");
+        showToast("صلاحية تعديل صورة وتفاصيل البازار مخصصة للإدارة وصاحب الإعلان فقط.", "error");
         return;
       }
       openModal(`
@@ -4312,11 +4312,11 @@ async function showDisputeDetail(id, box) {
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA]">
             <div>
-              <label class="font-bold text-[#4A332A] block mb-1">👩🏽‍💼 اسم صاحبة البازار / التاجرة</label>
+              <label class="font-bold text-[#4A332A] block mb-1">👩🏽‍💼 اسم صاحب البازار / التاجر</label>
               <input name="owner_name" value="${esc(ad.owner_name || '')}" class="w-full px-3 py-2 rounded-xl bg-white border" placeholder="مثال: أميرة الفكي — متجر عبق" />
             </div>
             <div>
-              <label class="font-bold text-[#4A332A] block mb-1">📸 صورة صاحبة البازار:</label>
+              <label class="font-bold text-[#4A332A] block mb-1">📸 صورة صاحب البازار:</label>
               <input name="owner_avatar_file" type="file" accept="image/*" class="w-full text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-[#EFE0C3] file:text-[#4A332A] file:font-bold" />
             </div>
           </div>
@@ -4406,9 +4406,9 @@ async function showDisputeDetail(id, box) {
 
               <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA]">
                 <div class="flex items-center gap-2.5">
-                  <img src="${esc(ad.owner_avatar || ASSETS.logo)}" alt="${esc(ad.owner_name || 'صاحبة البازار')}" class="w-11 h-11 rounded-2xl object-cover border border-[#C89D54]/60 bg-white" />
+                  <img src="${esc(ad.owner_avatar || ASSETS.logo)}" alt="${esc(ad.owner_name || 'صاحب البازار')}" class="w-11 h-11 rounded-2xl object-cover border border-[#C89D54]/60 bg-white" />
                   <div>
-                    <div class="text-[10px] font-bold text-[#735447]">صاحبة البازار / التاجرة</div>
+                    <div class="text-[10px] font-bold text-[#735447]">صاحب البازار / التاجر</div>
                     <div class="text-xs font-extrabold text-[#4A332A]">${esc(ad.owner_name || "إدارة منصة لمسة")}</div>
                   </div>
                 </div>
@@ -4469,13 +4469,13 @@ async function showDisputeDetail(id, box) {
                         <p class="text-xs text-[#735447] leading-relaxed">${esc(it.description || '')}</p>
                       </div>
                       <div class="flex gap-2">
-                        <button data-ad-order-item="${esc(it.name)}" data-ad-order-vendor="${esc(it.vendor_name || ad.owner_name || 'التاجرة')}" data-ad-order-prov="${it.provider_id || 1}" class="ad-order-item-btn flex-1 btn-primary py-2 rounded-xl text-xs font-bold">اطلبي / احجزي الآن</button>
+                        <button data-ad-order-item="${esc(it.name)}" data-ad-order-vendor="${esc(it.vendor_name || ad.owner_name || 'التاجر')}" data-ad-order-prov="${it.provider_id || 1}" class="ad-order-item-btn flex-1 btn-primary py-2 rounded-xl text-xs font-bold">اطلبي / احجزي الآن</button>
                       </div>
                     </div>
                   </div>
                 `).join("")}
               </div>
-            ` : `<div class="glass-card p-6 rounded-2xl text-center text-sm text-[#735447]">لم تُضف منتجات تفصيلية بعد — يمكن للإدارة أو التاجرة صاحبة الإعلان إضافتها من لوحة التحكم.</div>`}
+            ` : `<div class="glass-card p-6 rounded-2xl text-center text-sm text-[#735447]">لم تُضف منتجات تفصيلية بعد — يمكن للإدارة أو التاجر صاحب الإعلان إضافتها من لوحة التحكم.</div>`}
           </div>
         </section>
       `;
@@ -4515,7 +4515,7 @@ async function showDisputeDetail(id, box) {
     }
     function renderProviderDetail() {
       const p = db.providerProfiles.find(x => x.id === appState.selectedProviderId);
-      if (!p) return `<div class="p-8 text-center">لم يتم العثور على مقدمة الخدمة.</div>`;
+      if (!p) return `<div class="p-8 text-center">لم يتم العثور على مقدم الخدمة.</div>`;
       const svcs = db.services.filter(s => s.provider_id === p.id);
       const works = db.portfolio.filter(w => w.provider_id === p.id);
       const revs = db.reviews.filter(r => r.provider_id === p.id && !r.is_hidden);
@@ -4585,7 +4585,7 @@ async function showDisputeDetail(id, box) {
                     <div class="text-xs text-[#735447]">${w.caption}</div>
                   </div>
                 </div>
-              `).join("") : `<p class="text-sm text-[#735447]">لم تضف الخبيرة أعمالاً بعد.</p>`}
+              `).join("") : `<p class="text-sm text-[#735447]">لم تضف مقدم الخدمة أعمالاً بعد.</p>`}
             </div>
           </div>
 
@@ -4609,7 +4609,7 @@ async function showDisputeDetail(id, box) {
                 return `
                   <div class="glass-card p-4 rounded-2xl space-y-2">
                     <div class="flex items-center justify-between">
-                      <span class="font-bold text-sm">${esc(cl ? cl.full_name : (r.reviewer_name || "عميلة لمسة"))}</span>
+                      <span class="font-bold text-sm">${esc(cl ? cl.full_name : (r.reviewer_name || "عميل لمسة"))}</span>
                       <span class="text-amber-500 text-sm font-bold">${r.rating} ${"★".repeat(stars)}${"☆".repeat(5 - stars)}</span>
                     </div>
                     <p class="text-sm text-[#4A332A] font-medium">«${esc(r.comment)}»</p>
@@ -4681,7 +4681,7 @@ async function showDisputeDetail(id, box) {
       paint();
       row.onclick = ev => { const b = ev.target.closest("[data-pr-star]"); if (!b) return; rating = Number(b.dataset.prStar); paint(); };
       document.getElementById("prSaveBtn").onclick = async () => {
-        if (!rating) return showToast("اختاري عدد النجوم أولاً", "warn");
+        if (!rating) return showToast("اختر عدد النجوم أولاً", "warn");
         const btn = document.getElementById("prSaveBtn"); btn.disabled = true;
         const r = await supabaseClient.rpc("save_platform_review", { p_rating: rating, p_comment: ta.value });
         if (r.error) { btn.disabled = false; return showToast("تعذر حفظ التقييم: " + r.error.message, "error"); }
@@ -4721,7 +4721,7 @@ async function showDisputeDetail(id, box) {
         + '<img src="assets/logo.jpg" alt="Sudanese Touch" class="w-40 h-40 mx-auto rounded-3xl object-cover shadow-md mb-4" />'
         + '<p class="text-xs font-extrabold tracking-[0.25em] text-[#B3746E] mb-1">SUDANESE TOUCH</p>'
         + '<h1 class="text-3xl font-extrabold text-[#4A332A] mb-3">سودانيز تاتش</h1>'
-        + '<p class="text-lg font-extrabold text-[#6D1A36] mb-3">لأنكِ قوية... وموهبتكِ تستحق أن تُرى.</p>'
+        + '<p class="text-lg font-extrabold text-[#6D1A36] mb-3">لأنك قوية... وموهبتك تستحق أن تُرى.</p>'
         + '<p class="text-sm text-[#735447] leading-relaxed mb-4">جمعنا نساء السودان حول العالم، في مكان واحد يجمع الجمال، والموهبة، والرزق.</p>'
         + '<p class="text-sm font-bold text-[#4A332A] border-t border-[#C89D54]/40 pt-3 mb-4">من نساء السودان... إلى كل امرأة.</p>'
         + '<button type="button" id="welcomeStartBtn" class="btn-primary w-full py-3 rounded-xl font-extrabold">ابدئي</button>'
@@ -4747,7 +4747,7 @@ async function showDisputeDetail(id, box) {
         if (r.error || (r.data && r.data.session)) return true;
         db.currentUserId = null; verifiedAdminUserId = null; saveDB();
         renderHeader(); renderMain();
-        showToast("انتهت جلستك. سجّلي الدخول من جديد.", "warn");
+        showToast("انتهت جلستك. سجّل الدخول من جديد.", "warn");
         setTimeout(() => { try { showLoginModal(); } catch (e) {} }, 400);
         return false;
       } catch (e) { return true; } finally { sessionCheckBusy = false; }
@@ -4767,14 +4767,14 @@ async function showDisputeDetail(id, box) {
     }
 
     function renderAccountSummary(user) {
-      const roleNames = { client: "عميلة", provider: "مقدمة خدمة", merchant: "تاجرة / صاحبة بازار", moderator: "مشرفة", admin: "الإدارة" };
+      const roleNames = { client: "عميل", provider: "مقدم خدمة", merchant: "تاجر / صاحب بازار", moderator: "مشرف", admin: "الإدارة" };
       const roleName = roleNames[user.role] || user.role || "مستخدم";
       const __pp = user.role === "provider" ? db.providerProfiles.find(x => x.user_id === user.id) : null;
       const shownName = (__pp && __pp.display_name) || user.full_name;
       const countryName = user.country ? getCountryObj(user.country).name : "غير محددة";
       const __dist = String(user.district || (__pp && __pp.district) || "").trim(); const __cd = [user.city, __dist ? (/^حي\s/.test(__dist) ? __dist : "حي " + __dist) : ""].filter(Boolean).join("، "); const location = [user.country ? countryName : "", __cd].filter(Boolean).join(" • ") || "غير محدد";
       const extraLabel = user.role === "provider" ? "التخصص" : user.role === "merchant" ? "المتجر / البازار" : "نوع الحساب";
-      const extraValue = user.role === "provider" ? (user.specialty || "لم يُحدد بعد") : user.role === "merchant" ? (user.store_name || "لم يُحدد بعد") : "حساب عميلة";
+      const extraValue = user.role === "provider" ? (user.specialty || "لم يُحدد بعد") : user.role === "merchant" ? (user.store_name || "لم يُحدد بعد") : "حساب عميل";
       const status = user.is_active === false
         ? { text: "الحساب معطل", cls: "bg-rose-100 text-rose-800 border-rose-200" }
         : { text: "الحساب نشط", cls: "bg-emerald-100 text-emerald-800 border-emerald-200" };
@@ -4785,7 +4785,7 @@ async function showDisputeDetail(id, box) {
               <div class="w-14 h-14 rounded-2xl bg-[#6D1A36] text-white flex items-center justify-center text-2xl font-extrabold">${esc((shownName || "م").trim().charAt(0) || "م")}</div>
               <div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <h2 class="text-lg font-extrabold text-[#4A332A]">بيانات حسابكِ</h2>
+                  <h2 class="text-lg font-extrabold text-[#4A332A]">بيانات حسابك</h2>
                   <span class="px-2.5 py-1 rounded-full border text-[11px] font-bold ${status.cls}">${status.text}</span>
                 </div>
                 <p class="text-sm font-bold text-[#735447] mt-1">${esc(shownName || "مستخدم لمسة")} • ${esc(roleName)}</p>
@@ -4832,7 +4832,7 @@ async function showDisputeDetail(id, box) {
                 const svc = db.services.find(s => s.id === b.service_id);
                 const prov = db.providerProfiles.find(p => p.id === b.provider_id);
                 const st = statusMap[b.status] || statusMap.pending;
-                return `<div class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] flex flex-wrap items-center justify-between gap-2 text-xs"><div><div class="font-bold text-[#4A332A]">${esc(svc?.title || "طلب خدمة")}</div><div class="text-[#735447] mt-1">${esc(prov?.display_name || "مقدمة خدمة")} • ${esc(b.booking_date || "موعد غير محدد")} ${esc(b.booking_time || "")}</div></div><span class="px-2.5 py-1 rounded-full font-bold ${st.cls}">${st.label}</span></div>`;
+                return `<div class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] flex flex-wrap items-center justify-between gap-2 text-xs"><div><div class="font-bold text-[#4A332A]">${esc(svc?.title || "طلب خدمة")}</div><div class="text-[#735447] mt-1">${esc(prov?.display_name || "مقدم خدمة")} • ${esc(b.booking_date || "موعد غير محدد")} ${esc(b.booking_time || "")}</div></div><span class="px-2.5 py-1 rounded-full font-bold ${st.cls}">${st.label}</span></div>`;
               }).join("") || `<p class="text-xs text-[#735447]">لا توجد طلبات بعد. ابدئي باختيار خدمة من الاستكشاف.</p>`}
             </div>
           </div>
@@ -4844,7 +4844,7 @@ async function showDisputeDetail(id, box) {
         const bookings = profile ? db.bookings.filter(b => b.provider_id === profile.id).slice().reverse() : [];
         return `
           <div class="glass-card p-5 rounded-3xl space-y-4 border border-[#E8DACA]">
-            <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-lg font-extrabold text-[#4A332A]">إدارة خدماتي وطلبات العميلات</h2><p class="text-xs text-[#735447] mt-1">راجعي الخدمات المنشورة والطلبات الواردة من العميلات.</p><button type="button" data-adreq class="px-3 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">📢 طلب إعلان / إعلاناتي</button></div><span class="px-3 py-1.5 rounded-full bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">${services.length} خدمات • ${bookings.length} طلبات</span></div>
+            <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-lg font-extrabold text-[#4A332A]">إدارة خدماتي وطلبات العملاء</h2><p class="text-xs text-[#735447] mt-1">راجع الخدمات المنشورة والطلبات الواردة من العملاء.</p><button type="button" data-adreq class="px-3 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">📢 طلب إعلان / إعلاناتي</button></div><span class="px-3 py-1.5 rounded-full bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">${services.length} خدمات • ${bookings.length} طلبات</span></div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div class="rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] p-4 space-y-2"><h3 class="font-bold text-sm text-[#4A332A]">الخدمات المنشورة</h3>${services.slice(0, 4).map(s => `<div class="flex items-center justify-between gap-2 text-xs"><span class="font-semibold">${esc(s.title)}</span><span class="text-[#B3746E] font-bold">${esc(String(s.price_sar || 0))} ${curOfProv(s.provider_id)}</span></div>`).join("") || `<p class="text-xs text-[#735447]">لم تضيفي خدمات بعد.</p>`}</div>
               <div class="rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] p-4 space-y-2"><h3 class="font-bold text-sm text-[#4A332A]">أحدث الطلبات</h3>${bookings.slice(0, 4).map(b => { const st = statusMap[b.status] || statusMap.pending; return `<div class="flex items-center justify-between gap-2 text-xs"><span class="font-semibold">${esc(b.booking_date || "طلب خدمة")} • ${esc(b.booking_time || "")}</span><span class="px-2 py-0.5 rounded-full font-bold ${st.cls}">${st.label}</span></div>`; }).join("") || `<p class="text-xs text-[#735447]">لا توجد طلبات واردة بعد.</p>`}</div>
@@ -4858,7 +4858,7 @@ async function showDisputeDetail(id, box) {
         const activeAds = ads.filter(ad => ad.is_active !== false);
         return `
           <div class="glass-card p-5 rounded-3xl space-y-4 border border-[#E8DACA]">
-            <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-lg font-extrabold text-[#4A332A]">إدارة إعلاناتي وبازاراتي</h2><p class="text-xs text-[#735447] mt-1">راجعي الإعلانات الخاصة بمتجرك وتابعي حالتها.</p></div><span class="px-3 py-1.5 rounded-full bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">${activeAds.length} نشطة من ${ads.length}</span></div>
+            <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-lg font-extrabold text-[#4A332A]">إدارة إعلاناتي وبازاراتي</h2><p class="text-xs text-[#735447] mt-1">راجع الإعلانات الخاصة بمتجرك وتابعي حالتها.</p></div><span class="px-3 py-1.5 rounded-full bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">${activeAds.length} نشطة من ${ads.length}</span></div>
             <div class="space-y-2">${ads.slice().reverse().slice(0, 4).map(ad => `<div class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] flex flex-wrap items-center justify-between gap-2 text-xs"><div><div class="font-bold text-[#4A332A]">${esc(ad.title || "إعلان بدون عنوان")}</div><div class="text-[#735447] mt-1">${esc(ad.ad_type === "bazaar" ? "بازار / فعالية" : ad.ad_type === "product" ? "منتجات" : "إعلان عام")} • ${esc(ad.city || "كل المدن")}</div></div><span class="px-2.5 py-1 rounded-full font-bold ${ad.is_active === false ? "bg-stone-200 text-stone-700" : "bg-emerald-100 text-emerald-800"}">${ad.is_active === false ? "مخفي" : "نشط"}</span></div>`).join("") || `<p class="text-xs text-[#735447]">لم تنشري إعلانات أو بازارات بعد.</p>`}</div>
             <p class="text-[11px] text-[#735447]">يمكنك إضافة إعلان أو تعديل إعلاناتك من نموذج إدارة الإعلانات أسفل البطاقة.</p><button type="button" data-adreq class="px-3 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">📢 طلب إعلان (يظهر بعد الاعتماد)</button>
           </div>
@@ -4878,7 +4878,7 @@ async function showDisputeDetail(id, box) {
           <div class="glass-card p-6 rounded-3xl flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 class="text-2xl font-extrabold text-[#4A332A]">مرحباً ${esc(user.full_name)} 🌷</h1>
-              <p class="text-sm text-[#735447]">حساب عميلة • ${esc(user.city)} • ${myBookings.length} حجوزات</p>
+              <p class="text-sm text-[#735447]">حساب عميل • ${esc(user.city)} • ${myBookings.length} حجوزات</p>
             </div>
             <a href="/experts" data-nav="explore" class="nav-btn btn-rose px-4 py-2 rounded-xl text-sm font-bold">+ حجز خدمة جديدة</a>
           </div>
@@ -4901,9 +4901,9 @@ async function showDisputeDetail(id, box) {
                         <span class="font-bold text-[#4A332A]">${esc(svc ? svc.title : "خدمة")}</span>
                         <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${st.cls}">${st.label}</span>
                       </div>
-                      <p class="text-xs text-[#735447]">الخبيرة: ${esc(prov ? prov.display_name : "")} • 📅 ${b.booking_date} الساعة ${b.booking_time}</p>
+                      <p class="text-xs text-[#735447]">مقدم الخدمة: ${esc(prov ? prov.display_name : "")} • 📅 ${b.booking_date} الساعة ${b.booking_time}</p>
                       <p class="text-xs text-[#735447]">المكان: ${lamsaBookingPlace(b, prov)} • السعر: <strong>${b.total_price_sar} ${curOfProv(b.provider_id)}</strong></p>
-                      ${(b.status === "confirmed" || b.status === "completed") ? `<p class="text-xs font-bold text-emerald-800" data-bk-phone="${b.id}">📞 جاري جلب رقم الخبيرة...</p>` : (b.status === "pending" ? `<p class="text-[11px] text-[#735447]">🔒 يظهر رقم الخبيرة بعد قبولها للحجز</p>` : "")}
+                      ${(b.status === "confirmed" || b.status === "completed") ? `<p class="text-xs font-bold text-emerald-800" data-bk-phone="${b.id}">📞 جاري جلب رقم مقدم الخدمة...</p>` : (b.status === "pending" ? `<p class="text-[11px] text-[#735447]">🔒 يظهر رقم مقدم الخدمة بعد قبولها للحجز</p>` : "")}
                     </div>
                     <div class="flex flex-wrap gap-2">
                       <button data-msg-prov="${prov && prov.supabase_id ? prov.supabase_id : ""}" class="msg-prov-bk-btn px-3 py-1.5 rounded-xl border border-[#4A332A] text-xs font-bold">💬 مراسلة مقدم الخدمة</button>
@@ -4995,13 +4995,13 @@ async function showDisputeDetail(id, box) {
     function renderReferralCard(user) {
       if (!user || !["provider", "service_provider", "merchant", "moderator"].includes(user.role) || !user.auth_user_id) return "";
       const link = user.role === "moderator" ? moderatorLink(user.auth_user_id) : SITE_URL.replace(/\/$/, "") + "/#ref=" + user.auth_user_id;
-      const cardTitle = user.role === "moderator" ? "🔗 رابطكِ الشخصي" : "🔗 ادعي صديقاتك واكسبي";
+      const cardTitle = user.role === "moderator" ? "🔗 رابطك الشخصي" : "🔗 ادعي صديقاتك واكسبي";
       return `<section class="glass-card p-5 rounded-3xl space-y-3" id="referralCard">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-lg font-extrabold text-[#4A332A]">${cardTitle}</h2>
           <span id="referralStats" class="text-xs font-bold text-[#735447]">جاري تحميل الإحصاءات...</span>
         </div>
-        <p class="text-xs text-[#735447]">شاركي رابطك الشخصي مع صديقاتك لتسجيلهن عبرك:</p>
+        <p class="text-xs text-[#735447]">شارك رابطك الشخصي مع صديقاتك لتسجيلهن عبرك:</p>
         <div class="flex flex-col sm:flex-row gap-2">
           <input id="referralLinkInput" readonly value="${esc(link)}" dir="ltr" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-[#E8DACA] text-xs font-bold" />
           <button type="button" id="copyReferralBtn" class="px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-extrabold">نسخ الرابط</button>
@@ -5060,7 +5060,7 @@ async function showDisputeDetail(id, box) {
               <div class="h-3 w-full rounded-full bg-[#F3EAE0] overflow-hidden" role="progressbar" aria-label="اكتمال الملف" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${providerProfileCompletion(p, mySvcs, myWorks)}">
                 <div class="h-full rounded-full bg-[#6D1A36] transition-all" style="width:${providerProfileCompletion(p, mySvcs, myWorks)}%"></div>
               </div>
-              <p class="text-xs text-[#735447]">أكملي الخطوات الثلاث ليظهر ملفك بصورة أوضح للعميلات.</p>
+              <p class="text-xs text-[#735447]">أكمل الخطوات الثلاث ليظهر ملفك بصورة أوضح للعميلات.</p>
             </div>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form id="provProfileForm" class="glass-card p-5 rounded-3xl space-y-3">
@@ -5073,7 +5073,7 @@ async function showDisputeDetail(id, box) {
                 <select id="provProfileCity" name="city" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm">
                   ${renderCityOptions(p.country || getCountryByCity(p.city), p.city, false)}
                 </select>
-                <input name="district" list="dlDistricts" autocomplete="off" value="${esc(p.district)}" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الحي (اختاري أو اكتبي)" />
+                <input name="district" list="dlDistricts" autocomplete="off" value="${esc(p.district)}" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الحي (اختر أو اكتب)" />
               </div>
               <input name="contact_phone" value="${esc(p.contact_phone || user.phone_private || "")}" dir="ltr" inputmode="tel" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="رقم التواصل / واتساب بصيغة دولية" />
               <input name="working_hours" value="${esc(p.working_hours || "")}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="أوقات العمل والمواعيد المتاحة" />
@@ -5084,7 +5084,7 @@ async function showDisputeDetail(id, box) {
                 </div>
               </div>
               <textarea name="bio" rows="2" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="نبذة عن خبرتك">${esc(p.bio)}</textarea>
-              <div class="flex items-center gap-3"><img id="provAvatarPreview" src="${esc(p.avatar_url || "")}" alt="" class="w-14 h-14 rounded-full object-cover border" /><label class="text-[11px] font-bold">صورة الملف الشخصي (اختاري صورة لتغييرها)<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp" class="block text-xs mt-1" /></label></div>
+              <div class="flex items-center gap-3"><img id="provAvatarPreview" src="${esc(p.avatar_url || "")}" alt="" class="w-14 h-14 rounded-full object-cover border" /><label class="text-[11px] font-bold">صورة الملف الشخصي (اختر صورة لتغييرها)<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp" class="block text-xs mt-1" /></label></div>
               <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm font-bold">حفظ بياناتي</button>
             </form>
 
@@ -5111,7 +5111,7 @@ async function showDisputeDetail(id, box) {
 
           <!-- Upload Portfolio -->
           <div class="glass-card p-6 rounded-3xl space-y-4">
-            <h2 class="text-lg font-extrabold text-[#4A332A]">3. معرض أعمالي</h2><p class="text-xs text-[#735447]">ارفعي صور أعمالك بصيغة JPG أو PNG أو WEBP حتى 5 ميغابايت.</p>
+            <h2 class="text-lg font-extrabold text-[#4A332A]">3. معرض أعمالي</h2><p class="text-xs text-[#735447]">ارفع صور أعمالك بصيغة JPG أو PNG أو WEBP حتى 5 ميغابايت.</p>
             <form id="addPortfolioForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
               <input name="title" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="عنوان العمل" required />
               <input name="caption" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="وصف مختصر" />
@@ -5181,7 +5181,7 @@ async function showDisputeDetail(id, box) {
 
                 <div class="glass-card p-5 rounded-3xl space-y-3 lg:col-span-2">
                   <div class="flex items-center justify-between">
-                    <h2 class="font-extrabold text-[#4A332A]">👑 باقات الاشتراك لمقدمات الخدمات</h2>
+                    <h2 class="font-extrabold text-[#4A332A]">👑 باقات الاشتراك لمقدمي الخدمات</h2>
                     <span class="text-xs text-[#735447]">باقتك الحالية: <strong>${plan.name}</strong></span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -5237,7 +5237,7 @@ async function showDisputeDetail(id, box) {
 
           <!-- Incoming Bookings -->
           <div class="glass-card p-6 rounded-3xl space-y-4">
-            <h2 class="text-xl font-bold">إدارة طلبات الحجز والعميلات</h2>
+            <h2 class="text-xl font-bold">إدارة طلبات الحجز والعملاء</h2>
             <div class="space-y-3">
               ${myBookings.length ? myBookings.map(b => {
                 const cl = db.users.find(u => u.id === b.client_id);
@@ -5250,7 +5250,7 @@ async function showDisputeDetail(id, box) {
                         <span class="font-bold text-sm">${esc(cl ? cl.full_name : "عميلة")} — ${esc(svc ? svc.title : "")}</span>
                         <span class="px-2 py-0.5 rounded-full text-xs font-bold ${st.cls}">${st.label}</span>
                       </div>
-                      <p class="text-xs text-[#735447]">📅 ${b.booking_date} (${b.booking_time}) • ${b.location_type === "home" ? "🏠 منزل العميلة" : "📍 مكان الخبيرة"}: ${esc(b.address)} • ${b.total_price_sar} ${curOfProv(b.provider_id)}</p>
+                      <p class="text-xs text-[#735447]">📅 ${b.booking_date} (${b.booking_time}) • ${b.location_type === "home" ? "🏠 منزل العميل" : "📍 مكان مقدم الخدمة"}: ${esc(b.address)} • ${b.total_price_sar} ${curOfProv(b.provider_id)}</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                       ${b.status === "pending" ? `
@@ -5290,12 +5290,12 @@ async function showDisputeDetail(id, box) {
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-[#F3EAE0]">
-                    <tr><td class="py-2 font-bold">اشتراك شهري</td><td>باقات اختيارية لمقدمات الخدمة</td><td>
+                    <tr><td class="py-2 font-bold">اشتراك شهري</td><td>باقات اختيارية لمقدمي الخدمة</td><td>
                       <select id="provTierSelect" class="px-2 py-1 rounded-lg bg-[#FBF7F2] border text-xs font-bold">
                         ${db.monetization.plans.map(pl => `<option value="${pl.tier}" ${p.subscription_tier === pl.tier ? "selected" : ""}>${pl.name} (${pl.price} ر.س)</option>`).join("")}
                       </select>
                     </td></tr>
-                    <tr><td class="py-2 font-bold">إعلانات مميزة</td><td>ظهور مقدمة الخدمة في النتائج الأولى</td><td><button id="toggleProvAdBtn" class="px-2.5 py-1 rounded-lg ${p.is_promoted ? "bg-emerald-100 text-emerald-800" : "bg-[#F3EAE0] text-[#4A332A]"} font-bold">${p.is_promoted ? "مفعل ✓" : "طلب تفعيل"}</button></td></tr>
+                    <tr><td class="py-2 font-bold">إعلانات مميزة</td><td>ظهور مقدم الخدمة في النتائج الأولى</td><td><button id="toggleProvAdBtn" class="px-2.5 py-1 rounded-lg ${p.is_promoted ? "bg-emerald-100 text-emerald-800" : "bg-[#F3EAE0] text-[#4A332A]"} font-bold">${p.is_promoted ? "مفعل ✓" : "طلب تفعيل"}</button></td></tr>
                     <tr><td class="py-2 font-bold">باقات الترويج</td><td>إبراز أعمالها في الصفحة الرئيسية</td><td><button id="promoteLatestWorkBtn" class="px-2.5 py-1 rounded-lg bg-[#EFE0C3] text-[#4A332A] font-bold">إبراز أحدث عمل</button></td></tr>
                   </tbody>
                 </table>
@@ -5319,10 +5319,10 @@ async function showDisputeDetail(id, box) {
           <div class="glass-card p-6 rounded-3xl flex flex-wrap items-center justify-between gap-4">
             <div>
               <div class="flex flex-wrap items-center gap-2 mb-1">
-                <h1 class="text-2xl font-extrabold text-[#4A332A]">لوحة تحكم التاجرة — ${esc(user.store_name || user.full_name)}</h1>
-                <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-[#EFE0C3] text-[#4A332A] border border-[#C89D54]">🛍️ حساب تاجرة / صاحبة بازار • ${esc(user.city || "عام")}</span>
+                <h1 class="text-2xl font-extrabold text-[#4A332A]">لوحة تحكم التاجر — ${esc(user.store_name || user.full_name)}</h1>
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-[#EFE0C3] text-[#4A332A] border border-[#C89D54]">🛍️ حساب تاجر / صاحب بازار • ${esc(user.city || "عام")}</span>
               </div>
-              <p class="text-xs text-[#735447]">أنشئي إعلاناتك وبازاراتكِ (بخور، كابيه، شعاري، إكسسوارات، ثياب، وكل شيء) وعدّلي صورها وتفاصيلها في أي وقت.</p>
+              <p class="text-xs text-[#735447]">أنشئي إعلاناتك وبازاراتك (بخور، كابيه، شعاري، إكسسوارات، ثياب، وكل شيء) وعدّلي صورها وتفاصيلها في أي وقت.</p>
             </div>
             <div class="text-center px-4 py-2 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA]">
               <div class="text-xl font-extrabold text-[#6D1A36]">${myAds.length}</div>
@@ -5343,7 +5343,7 @@ async function showDisputeDetail(id, box) {
               <input id="mAdTitle" class="sm:col-span-4 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم البازار أو الإعلان (مثال: بازار عبق للبخور والثياب)" required />
               <input id="mAdSubtitle" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="وصف مختصر يظهر في الشريط المتحرك (المكان، السعر، الموعد)" required />
               <textarea id="mAdDetails" rows="2" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="تفاصيل البازار الكاملة (الأقسام: بخور، كابيه، شعاري، إكسسوارات، ثياب، أوقات الزيارة...)"></textarea>
-              <input id="mAdOwnerName" value="${esc(user.full_name)}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم صاحبة البازار" required />
+              <input id="mAdOwnerName" value="${esc(user.full_name)}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم صاحب البازار" required />
               <div class="sm:col-span-2 flex flex-col gap-1">
                 <label class="text-[11px] font-bold text-[#4A332A]">صورة البازار / الإعلان:</label>
                 <input id="mAdFile" type="file" accept="image/*" class="text-[11px] file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:bg-[#EFE0C3] file:text-[#4A332A] file:font-bold" />
@@ -5353,7 +5353,7 @@ async function showDisputeDetail(id, box) {
                 <input id="mAdLogoFile" type="file" accept="image/*" class="text-[11px] file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:bg-[#EFE0C3] file:text-[#4A332A] file:font-bold" />
               </div>
               <div class="sm:col-span-3 flex flex-col gap-1">
-                <label class="text-[11px] font-bold text-[#4A332A]">صورة صاحبة البازار:</label>
+                <label class="text-[11px] font-bold text-[#4A332A]">صورة صاحب البازار:</label>
                 <input id="mAdOwnerAvatarFile" type="file" accept="image/*" class="text-[11px] file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:bg-[#EFE0C3] file:text-[#4A332A] file:font-bold" />
               </div>
               <input id="mAdCta" value="استكشفي البازار" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="نص زر الإعلان" />
@@ -5389,16 +5389,16 @@ async function showDisputeDetail(id, box) {
                     <div class="bg-white p-3 rounded-xl border border-[#E8DACA] space-y-2">
                       <div class="font-bold text-[#4A332A]">🛍️ المنتجات المعروضة داخل هذا البازار / الإعلان (${(ad.items || []).length})</div>
                       <div class="flex flex-wrap gap-1.5">
-                        ${(ad.items || []).map(it => `<span class="px-2 py-0.5 rounded-lg bg-[#FBF7F2] border border-[#E8DACA]">${esc(it.name)} (${it.price_sar} ر.س)</span>`).join("") || `<span class="text-[#735447]">أضيفي منتجاتك الآن (بخور، كابيه، شعاري، إكسسوارات، ثياب...)</span>`}
+                        ${(ad.items || []).map(it => `<span class="px-2 py-0.5 rounded-lg bg-[#FBF7F2] border border-[#E8DACA]">${esc(it.name)} (${it.price_sar} ر.س)</span>`).join("") || `<span class="text-[#735447]">أضف منتجاتك الآن (بخور، كابيه، شعاري، إكسسوارات، ثياب...)</span>`}
                       </div>
                       <form data-add-ad-item-form="${ad.id}" class="add-ad-item-form grid grid-cols-1 sm:grid-cols-5 gap-1.5 pt-1">
                         <input name="item_name" class="px-2 py-1.5 rounded-lg bg-[#FBF7F2] border text-[11px]" placeholder="اسم المنتج (بخور، ثوب، كابيه...)" required />
-                        <input name="vendor_name" value="${esc(ad.owner_name || user.full_name)}" class="px-2 py-1.5 rounded-lg bg-[#FBF7F2] border text-[11px]" placeholder="اسم التاجرة" required />
+                        <input name="vendor_name" value="${esc(ad.owner_name || user.full_name)}" class="px-2 py-1.5 rounded-lg bg-[#FBF7F2] border text-[11px]" placeholder="اسم التاجر" required />
                         <input name="price_sar" type="number" min="1" class="px-2 py-1.5 rounded-lg bg-[#FBF7F2] border text-[11px]" placeholder="السعر (ر.س)" required />
                         <input name="item_desc" class="px-2 py-1.5 rounded-lg bg-[#FBF7F2] border text-[11px]" placeholder="وصف مختصر" />
                         <div class="flex gap-1">
                           <input name="item_file" type="file" accept="image/*" class="w-24 text-[10px]" />
-                          <button type="submit" class="btn-primary px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0">+ أضيفي</button>
+                          <button type="submit" class="btn-primary px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0">+ أضف</button>
                         </div>
                       </form>
                     </div>
@@ -5424,8 +5424,8 @@ async function showDisputeDetail(id, box) {
         const x = byId.get(String(box.dataset.modWork)) || {};
         const compact = box.dataset.modWorkCompact === "1";
         box.textContent = compact
-          ? "المضافات عبر رابطها: " + Number(x.total || 0) + "، مقدمات خدمة: " + Number(x.providers || 0) + "، تاجرات: " + Number(x.merchants || 0) + "، عميلات: " + Number(x.clients || 0)
-          : "المضافات عبر رابطها: " + Number(x.total || 0) + "، مقدمات خدمة: " + Number(x.providers || 0) + "، تاجرات: " + Number(x.merchants || 0) + "، عميلات: " + Number(x.clients || 0) + "، المؤكدات: " + Number(x.confirmed || 0) + "، آخر 30 يوماً: " + Number(x.last_30_days || 0);
+          ? "المضافات عبر رابطها: " + Number(x.total || 0) + "، مقدمي خدمة: " + Number(x.providers || 0) + "، تاجرات: " + Number(x.merchants || 0) + "، عميلات: " + Number(x.clients || 0)
+          : "المضافات عبر رابطها: " + Number(x.total || 0) + "، مقدمي خدمة: " + Number(x.providers || 0) + "، تاجرات: " + Number(x.merchants || 0) + "، عميلات: " + Number(x.clients || 0) + "، المؤكدات: " + Number(x.confirmed || 0) + "، آخر 30 يوماً: " + Number(x.last_30_days || 0);
       });
     }
 
@@ -5436,8 +5436,8 @@ async function showDisputeDetail(id, box) {
       const hasPerm = (p) => isSuperAdmin || myPerms.includes(p);
       const PERM_LABELS = {
         manage_ads: "إدارة الإعلانات والبازارات",
-        manage_providers: "إدارة ومراجعة مقدمات الخدمة",
-        manage_merchants: "مراجعة التاجرات والمتاجر",
+        manage_providers: "إدارة ومراجعة مقدمي الخدمة",
+        manage_merchants: "مراجعة التجار والمتاجر",
         manage_reports: "معالجة البلاغات والنزاعات",
         manage_categories: "إدارة التصنيفات"
       };
@@ -5453,15 +5453,15 @@ async function showDisputeDetail(id, box) {
           <div class="glass-card p-6 rounded-3xl flex flex-wrap items-center justify-between gap-4">
             <div>
               <div class="flex flex-wrap items-center gap-2 mb-1">
-                <h1 class="text-2xl font-extrabold text-[#4A332A]">${isSuperAdmin ? "لوحة تحكم الإدارة" : "لوحة تحكم الأدمن (المشرفة)"}</h1>
+                <h1 class="text-2xl font-extrabold text-[#4A332A]">${isSuperAdmin ? "لوحة تحكم الإدارة" : "لوحة تحكم الأدمن (المشرف)"}</h1>
                 <span class="px-3 py-1 rounded-full text-xs font-extrabold ${isSuperAdmin ? "bg-[#6D1A36] text-[#EFE0C3]" : "bg-[#EFE0C3] text-[#4A332A] border border-[#C89D54]"}">
-                  ${isSuperAdmin ? "👑 صلاحيات كاملة" : "🛡️ مشرفة إقليمية • " + esc(me.country ? getCountryObj(me.country).name : "الدولة غير محددة") + " • " + esc(me.region || getRegionByCity(me.city) || "المنطقة غير محددة") + " • " + esc(me.city || "عام")}
+                  ${isSuperAdmin ? "👑 صلاحيات كاملة" : "🛡️ مشرف إقليمية • " + esc(me.country ? getCountryObj(me.country).name : "الدولة غير محددة") + " • " + esc(me.region || getRegionByCity(me.city) || "المنطقة غير محددة") + " • " + esc(me.city || "عام")}
                 </span>
               </div>
               <p class="text-xs text-[#735447]">
                 ${isSuperAdmin
-                  ? "التحكم الكامل بالمنصة، تعيين فريق الأدمنز بصلاحيات محددة، إدارة مقدمات الخدمة، الإعلانات، ونموذج الدخل"
-                  : "صلاحياتكِ الممنوحة من الإدارة: " + (myPerms.map(p => PERM_LABELS[p] || p).join(" • ") || "عرض فقط")}
+                  ? "التحكم الكامل بالمنصة، تعيين فريق الأدمنز بصلاحيات محددة، إدارة مقدمي الخدمة، الإعلانات، ونموذج الدخل"
+                  : "صلاحياتك الممنوحة من الإدارة: " + (myPerms.map(p => PERM_LABELS[p] || p).join(" • ") || "عرض فقط")}
               </p>
             </div>
           </div>
@@ -5475,7 +5475,7 @@ async function showDisputeDetail(id, box) {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-xl font-extrabold text-[#4A332A]">⚙️ تعديل بياناتي وتأكيد الهوية</h2>
-                <p class="text-xs text-[#735447]">${isSuperAdmin ? "عدّلي بياناتكِ وكلمة مرور الإدارة؛ يلزم تأكيد كلمة المرور الحالية قبل الحفظ. يمكنكِ استعادتها من شاشة الدخول إذا تعذّر تذكرها." : "عدّلي بياناتكِ الشخصية وكلمة المرور؛ يلزم إدخال كلمة المرور الحالية لتأكيد هويتكِ."}</p>
+                <p class="text-xs text-[#735447]">${isSuperAdmin ? "عدّلي بياناتك وكلمة مرور الإدارة؛ يلزم تأكيد كلمة المرور الحالية قبل الحفظ. يمكنك استعادتها من شاشة الدخول إذا تعذّر تذكرها." : "عدّلي بياناتك الشخصية وكلمة المرور؛ يلزم إدخال كلمة المرور الحالية لتأكيد هويتك."}</p>
               </div>
               <span class="px-3 py-1 rounded-full bg-[#F3EAE0] text-[#4A332A] text-xs font-bold">📧 ${esc(me.email)}</span>
             </div>
@@ -5510,7 +5510,7 @@ async function showDisputeDetail(id, box) {
               </div>
               <div class="sm:col-span-2">
                 <label class="block text-[11px] font-bold text-[#6D1A36] mb-1">تأكيد كلمة المرور الحالية (إلزامي) *</label>
-                <input id="myProfCurrentPwd" type="password" required class="w-full px-3 py-2 rounded-xl bg-white border border-[#C98E88] text-xs" placeholder="أدخلي كلمة المرور الحالية للتحقق" />
+                <input id="myProfCurrentPwd" type="password" required class="w-full px-3 py-2 rounded-xl bg-white border border-[#C98E88] text-xs" placeholder="أدخل كلمة المرور الحالية للتحقق" />
               </div>
               <div class="sm:col-span-3">
                 <label class="block text-[11px] font-bold text-[#4A332A] mb-1">كلمة المرور الجديدة (اختياري — اتركيها فارغة للإبقاء عليها)</label>
@@ -5529,13 +5529,13 @@ async function showDisputeDetail(id, box) {
           <div class="glass-card p-6 rounded-3xl space-y-4 border-2 border-[#C89D54]/50">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="text-xl font-extrabold text-[#4A332A]">🛡️ إدارة فريق الأدمنز / المشرفات (صلاحية حصرية للإدارة)</h2>
+                <h2 class="text-xl font-extrabold text-[#4A332A]">🛡️ إدارة فريق الأدمنز / المشرفين (صلاحية حصرية للإدارة)</h2>
                 <p class="text-xs text-[#735447]">الإدارة هي الوحيدة التي تملك صلاحية إضافة وحذف الأدمنز بإيميلاتهن وأرقام هواتفهن، أو إرسال رابط دعوة مباشر لهن للانضمام.</p>
               </div>
             </div>
 
             <form id="adminAddModForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA]">
-              <input id="modNameInput" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs font-bold" placeholder="اسم الأدمن / المشرفة الكامل" required />
+              <input id="modNameInput" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs font-bold" placeholder="اسم الأدمن / المشرف الكامل" required />
               <input id="modEmailInput" type="text" inputmode="email" autocomplete="email" dir="ltr" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs" placeholder="البريد الإلكتروني (مثال: mod@lamsa.sa)" required />
               <input id="modPhoneInput" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs" placeholder="رقم الجوال (مثال: +9665...)" required />
               <select id="modCountryInput" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs font-semibold">
@@ -5548,7 +5548,7 @@ async function showDisputeDetail(id, box) {
               <div class="sm:col-span-6 flex flex-wrap items-center gap-3 pt-1">
                 <span class="text-xs font-bold text-[#4A332A]">الصلاحيات الممنوحة:</span>
                 <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer"><input type="checkbox" name="mod_perm" value="manage_ads" checked class="accent-[#6D1A36]" /> إدارة الإعلانات والبازارات</label>
-                <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer"><input type="checkbox" name="mod_perm" value="manage_providers" checked class="accent-[#6D1A36]" /> مراجعة وتعديل مقدمات الخدمة</label>
+                <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer"><input type="checkbox" name="mod_perm" value="manage_providers" checked class="accent-[#6D1A36]" /> مراجعة وتعديل مقدمي الخدمة</label>
                 <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer"><input type="checkbox" name="mod_perm" value="manage_reports" checked class="accent-[#6D1A36]" /> معالجة البلاغات</label>
                 <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer"><input type="checkbox" name="mod_perm" value="manage_categories" class="accent-[#6D1A36]" /> إدارة التصنيفات</label>
               </div>
@@ -5557,7 +5557,7 @@ async function showDisputeDetail(id, box) {
 
             <div class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2">
               <div class="text-xs font-extrabold text-[#4A332A]">🔗 رابط دعوة مفتوح (بدون بريد أو بيانات): يستخدم لمرة واحدة وصالح 7 أيام</div>
-              <p class="text-[11px] text-[#735447]">اختاري الصلاحيات في الأعلى، ثم اضغطي الزر وأرسلي الرابط عبر واتساب. صاحبة الرابط تُدخل اسمها وبريدها وجوالها وكلمة مرورها بنفسها.</p>
+              <p class="text-[11px] text-[#735447]">اختر الصلاحيات في الأعلى، ثم اضغط الزر وأرسل الرابط عبر واتساب. صاحب الرابط تُدخل اسمها وبريدها وجوالها وكلمة مرورها بنفسها.</p>
               <label class="inline-flex items-center gap-1.5 text-xs cursor-pointer"><input type="checkbox" id="modOpenScope" class="accent-[#6D1A36]" /> تقييدها بالدولة والمنطقة المختارتين أعلاه</label>
               <button type="button" id="createOpenInviteBtn" class="block w-full btn-primary py-2.5 rounded-xl text-xs font-extrabold">🔗 توليد رابط دعوة مفتوح</button>
               <div id="adminOpenInvBox" class="text-[11px] text-[#735447]"></div>
@@ -5643,7 +5643,7 @@ async function showDisputeDetail(id, box) {
                           <span class="px-2 py-0.5 rounded-full font-bold ${d.status === "resolved" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">${d.status === "resolved" ? "تم الحل" : "مفتوح"}</span>
                         </div>
                         <p class="text-[#735447]">${d.details}</p>
-                        ${d.status === "open" ? `<div class="text-[10px] text-[#B3746E]">اضغطي لعرض التفاصيل ثم التسوية</div>` : `<div class="text-emerald-700 font-bold">التسوية: ${d.resolution}</div>`}
+                        ${d.status === "open" ? `<div class="text-[10px] text-[#B3746E]">اضغط لعرض التفاصيل ثم التسوية</div>` : `<div class="text-emerald-700 font-bold">التسوية: ${d.resolution}</div>`}
                       </div>
                     `).join("") || `<p class="text-xs text-[#735447]">لا توجد نزاعات حالياً.</p>`}
                   </div>
@@ -5657,14 +5657,14 @@ async function showDisputeDetail(id, box) {
           <div class="glass-card p-6 rounded-3xl space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="text-xl font-bold">إدارة مقدمات الخدمة (إضافة، تعديل الأسماء والصور، اعتماد، وحذف)</h2>
-                <p class="text-xs text-[#735447]">يمكنكِ استبدال أي صورة ذكاء اصطناعي بصورة حقيقية من جهازك، تعديل الاسم والتخصص، إضافة مقدمة خدمة جديدة، أو حذفها.</p>
+                <h2 class="text-xl font-bold">إدارة مقدمي الخدمة (إضافة، تعديل الأسماء والصور، اعتماد، وحذف)</h2>
+                <p class="text-xs text-[#735447]">يمكنك استبدال أي صورة ذكاء اصطناعي بصورة حقيقية من جهازك، تعديل الاسم والتخصص، إضافة مقدم خدمة جديدة، أو حذفها.</p>
               </div>
             </div>
 
             <!-- Add New Provider Form -->
             <form id="adminAddProviderForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA]">
-              <input id="admNewProvName" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs font-bold" placeholder="اسم مقدمة الخدمة أو الصالون" required />
+              <input id="admNewProvName" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs font-bold" placeholder="اسم مقدم الخدمة أو الصالون" required />
               <input id="admNewProvSpec" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border text-xs" placeholder="التخصص (مثال: حناء، دلكة، مكياج)" required />
               <select id="admNewProvCountry" class="sm:col-span-1 px-2 py-2 rounded-xl bg-white border text-xs font-semibold">
                 ${renderCountryOptions(db.selectedCountry || "SA", false)}
@@ -5681,12 +5681,12 @@ async function showDisputeDetail(id, box) {
                 <label class="text-[11px] font-bold text-[#4A332A]">أو رابط صورة (اختياري):</label>
                 <input id="admNewProvUrl" class="px-3 py-2 rounded-xl bg-white border text-xs" placeholder="https://..." />
               </div>
-              <button type="submit" class="sm:col-span-6 btn-primary py-2 rounded-xl text-xs font-extrabold">+ إضافة مقدمة خدمة جديدة</button>
+              <button type="submit" class="sm:col-span-6 btn-primary py-2 rounded-xl text-xs font-extrabold">+ إضافة مقدم خدمة جديدة</button>
             </form>
 
             <div id="adminNotifBox" class="p-4 rounded-2xl bg-[#FFF8E7] border border-[#C89D54]/40 text-xs text-[#735447]">جاري تحميل إشعارات التسجيل...</div>
             <div id="adminPlatformReviewsBox" class="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] text-xs text-[#735447]">جاري تحميل تقييمات المنصة...</div>
-            <div id="adminMerchantsBox" class="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] text-xs text-[#735447]">جاري تحميل التاجرات...</div>
+            <div id="adminMerchantsBox" class="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] text-xs text-[#735447]">جاري تحميل التجار...</div>
             <div id="adminPendingAdsBox" class="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] text-xs text-[#735447]">جاري تحميل الإعلانات المعلقة...</div>
             <div class="space-y-3">
               ${db.providerProfiles.map(p => {
@@ -5801,8 +5801,8 @@ async function showDisputeDetail(id, box) {
                       <button id="saveCommBtn" class="px-2.5 py-1 rounded-lg btn-primary text-[11px] font-bold">حفظ النسبة</button>
                     </td>
                   </tr>
-                  <tr><td class="py-2 font-bold">اشتراك شهري</td><td>باقات اختيارية لمقدمات الخدمة (أساسية / برو 149 ر.س / VIP 299 ر.س)</td><td class="text-[#735447]">بانتظار بوابة الدفع</td></tr>
-                  <tr><td class="py-2 font-bold">إعلانات مميزة</td><td>ظهور مقدمة الخدمة في النتائج الأولى</td><td class="text-[#735447]">تُدار من قائمة مقدمات الخدمة</td></tr>
+                  <tr><td class="py-2 font-bold">اشتراك شهري</td><td>باقات اختيارية لمقدمي الخدمة (أساسية / برو 149 ر.س / VIP 299 ر.س)</td><td class="text-[#735447]">بانتظار بوابة الدفع</td></tr>
+                  <tr><td class="py-2 font-bold">إعلانات مميزة</td><td>ظهور مقدم الخدمة في النتائج الأولى</td><td class="text-[#735447]">تُدار من قائمة مقدمي الخدمة</td></tr>
                   <tr><td class="py-2 font-bold">باقات الترويج</td><td>إبراز أعمالها في الصفحة الرئيسية</td><td class="text-[#735447]">مفعّلة ضمن أحدث الأعمال المنشورة</td></tr>
                 </tbody>
               </table>
@@ -5834,13 +5834,13 @@ async function showDisputeDetail(id, box) {
             <!-- Visual Ad Strip Management (Products, Providers, Bazaars, Any Ad with Images) -->
             <div class="bg-[#FBF7F2] rounded-2xl p-4 border border-[#E8DACA] space-y-4">
               <div>
-                <h4 class="font-extrabold text-[#4A332A] text-sm">📢 إدارة الشريط الإعلاني البصري بالصور (منتجات، مقدمات خدمة، بازارات، أي إعلان)</h4>
-                <p class="text-xs text-[#735447]">أضيفي إعلانات واضحة بالصور تظهر مباشرة في الشريط الإعلاني للمنصة، مع إمكانية رفع صورة من جهازك أو وضع رابط صورة.</p>
+                <h4 class="font-extrabold text-[#4A332A] text-sm">📢 إدارة الشريط الإعلاني البصري بالصور (منتجات، مقدمي خدمة، بازارات، أي إعلان)</h4>
+                <p class="text-xs text-[#735447]">أضف إعلانات واضحة بالصور تظهر مباشرة في الشريط الإعلاني للمنصة، مع إمكانية رفع صورة من جهازك أو وضع رابط صورة.</p>
               </div>
               <form id="adminAddVisualAdForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-white p-3.5 rounded-2xl border border-[#E8DACA]">
                 <select id="visAdType" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FBF7F2] border text-xs font-bold">
                   <option value="product">🛍️ منتج</option>
-                  <option value="provider">👑 مقدمة خدمة</option>
+                  <option value="provider">👑 مقدم خدمة</option>
                   <option value="bazaar">🎪 بازار / فعالية</option>
                   <option value="general">✨ عرض / إعلان عام</option>
                 </select>
@@ -5857,7 +5857,7 @@ async function showDisputeDetail(id, box) {
                 <input id="visAdCta" value="التفاصيل ←" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FBF7F2] border text-xs font-bold" placeholder="نص الزر" />
                 <select id="visAdTargetType" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#FBF7F2] border text-xs font-semibold">
                   <option value="explore">الانتقال إلى صفحة الاستكشاف</option>
-                  <option value="provider">الانتقال إلى ملف مقدمة خدمة</option>
+                  <option value="provider">الانتقال إلى ملف مقدم خدمة</option>
                   <option value="url">فتح رابط خارجي</option>
                   <option value="none">عرض تفاصيل الإعلان فقط</option>
                 </select>
@@ -5881,14 +5881,14 @@ async function showDisputeDetail(id, box) {
                         </div>
                       </div>
                       <div class="flex items-center gap-1.5 shrink-0">
-                        ${canEditAd(ad, me) ? `<button data-edit-ad-modal="${ad.id}" class="px-2.5 py-1 rounded-lg bg-[#C89D54] text-white font-bold">✏️ تعديل الصورة والتفاصيل</button>` : `<span class="px-2 py-1 rounded-lg bg-stone-100 text-stone-500 text-[10px] font-bold">عرض فقط (تعديل التاجرة/الإدارة)</span>`}
+                        ${canEditAd(ad, me) ? `<button data-edit-ad-modal="${ad.id}" class="px-2.5 py-1 rounded-lg bg-[#C89D54] text-white font-bold">✏️ تعديل الصورة والتفاصيل</button>` : `<span class="px-2 py-1 rounded-lg bg-stone-100 text-stone-500 text-[10px] font-bold">عرض فقط (تعديل التاجر/الإدارة)</span>`}
                         <button data-toggle-vis-ad="${ad.id}" class="toggle-vis-ad-btn px-2.5 py-1 rounded-lg font-bold ${ad.is_active !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-700'}">${ad.is_active !== false ? 'نشط ✓' : 'مخفي'}</button>
                         <button data-del-vis-ad="${ad.id}" class="del-vis-ad-btn px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold">حذف</button>
                       </div>
                       <form id="editVisAdForm-${ad.id}" data-edit-vis-ad-form="${ad.id}" class="edit-vis-ad-form hidden w-full grid grid-cols-1 sm:grid-cols-6 gap-2 bg-[#FBF7F2] p-3 rounded-xl border border-[#E8DACA] mt-1">
                         <select name="ad_type" class="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-white border text-xs font-bold">
                           <option value="product" ${ad.ad_type === 'product' ? 'selected' : ''}>🛍️ منتج</option>
-                          <option value="provider" ${ad.ad_type === 'provider' ? 'selected' : ''}>👑 مقدمة خدمة</option>
+                          <option value="provider" ${ad.ad_type === 'provider' ? 'selected' : ''}>👑 مقدم خدمة</option>
                           <option value="bazaar" ${ad.ad_type === 'bazaar' ? 'selected' : ''}>🎪 بازار / فعالية</option>
                           <option value="general" ${ad.ad_type === 'general' ? 'selected' : ''}>✨ عرض / إعلان عام</option>
                         </select>
@@ -5905,7 +5905,7 @@ async function showDisputeDetail(id, box) {
                         <input name="cta_text" value="${esc(ad.cta_text || '')}" class="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-white border text-xs font-bold" placeholder="نص الزر" />
                         <select name="target_type" class="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-white border text-xs">
                           <option value="explore" ${ad.target_type === 'explore' ? 'selected' : ''}>صفحة الاستكشاف</option>
-                          <option value="provider" ${ad.target_type === 'provider' ? 'selected' : ''}>ملف مقدمة خدمة</option>
+                          <option value="provider" ${ad.target_type === 'provider' ? 'selected' : ''}>ملف مقدم خدمة</option>
                           <option value="url" ${ad.target_type === 'url' ? 'selected' : ''}>رابط خارجي</option>
                           <option value="none" ${ad.target_type === 'none' ? 'selected' : ''}>تفاصيل فقط</option>
                         </select>
@@ -5999,7 +5999,7 @@ async function showDisputeDetail(id, box) {
       document.getElementById("publicForgotPasswordBtn").onclick = async () => {
         if (!supabaseClient) return showToast("خدمة إعادة تعيين كلمة المرور غير متاحة حالياً", "error");
         const email = readEmail(emailInput ? emailInput.value : "");
-        if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
+        if (!email) return showToast("تأكد من صيغة البريد الإلكتروني", "error");
         const button = document.getElementById("publicForgotPasswordBtn");
         button.disabled = true;
         try {
@@ -6013,7 +6013,7 @@ async function showDisputeDetail(id, box) {
       };
       const resendConfirmation = async (button, isAdmin = false) => {
         const email = isAdmin ? ADMIN_EMAIL : readEmail(emailInput ? emailInput.value : "");
-        if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
+        if (!email) return showToast("تأكد من صيغة البريد الإلكتروني", "error");
         if (!supabaseClient) return showToast("خدمة تأكيد البريد غير متاحة حالياً", "error");
         button.disabled = true;
         let remaining = 60;
@@ -6052,13 +6052,13 @@ async function showDisputeDetail(id, box) {
         const fd = new FormData(e.target);
         const email = readEmail(fd.get("email"));
         const pwd = String(fd.get("password") || "");
-        if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
+        if (!email) return showToast("تأكد من صيغة البريد الإلكتروني", "error");
         if (email === ADMIN_EMAIL) {
           if (!supabaseClient) return showToast("خدمة تسجيل الدخول غير متاحة حالياً", "error");
           const { error } = await supabaseClient.auth.signInWithPassword({ email: ADMIN_EMAIL, password: pwd });
           if (error) {
             console.error("Admin password sign-in failed:", error.message);
-            return showToast(/email not confirmed/i.test(error.message || "") ? "بريدك غير مؤكد بعد. افتحي رسالة التأكيد في بريدك" : "تعذر تسجيل الدخول. تحققي من كلمة المرور وتأكيد البريد؛ ويمكنكِ إعادة إرسال التأكيد أو طلب رابط استعادة.", "error");
+            return showToast(/email not confirmed/i.test(error.message || "") ? "بريدك غير مؤكد بعد. افتح رسالة التأكيد في بريدك" : "تعذر تسجيل الدخول. تحققي من كلمة المرور وتأكيد البريد؛ ويمكنك إعادة إرسال التأكيد أو طلب رابط استعادة.", "error");
           }
           return;
         }
@@ -6069,7 +6069,7 @@ async function showDisputeDetail(id, box) {
           return;
         }
         if (publicResult.code === "email_not_confirmed") {
-          showToast("بريدك غير مؤكد بعد. افتحي رسالة التأكيد في بريدك", "error");
+          showToast("بريدك غير مؤكد بعد. افتح رسالة التأكيد في بريدك", "error");
           document.getElementById("publicResendConfirmationBtn").classList.remove("hidden");
         } else if (publicResult.code === "profile_missing") {
           openModal(`<div class="text-center space-y-4"><p class="text-sm font-bold text-[#4A332A]">تم تسجيل دخولك لكن ملفك غير مكتمل. تواصل مع الدعم</p><button type="button" id="missingProfileSupportBtn" class="px-4 py-2.5 rounded-xl bg-[#4A332A] text-white font-bold text-sm">التواصل مع الدعم</button></div>`);
@@ -6112,7 +6112,7 @@ async function showDisputeDetail(id, box) {
             </select>
           </div>
           <div id="regProviderFields" class="hidden space-y-2">
-            <input name="district" list="dlDistricts" autocomplete="off" placeholder="الحي (اختاري من القائمة أو اكتبيه)" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
+            <input name="district" list="dlDistricts" autocomplete="off" placeholder="الحي (اختر من القائمة أو اكتبه)" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
             <input name="specialty" placeholder="التخصص الرئيسي (مثلاً: الحنة السودانية)" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           </div>
           <div id="regMerchantFields" class="hidden space-y-2">
@@ -6161,7 +6161,7 @@ async function showDisputeDetail(id, box) {
         const fd = new FormData(form);
         const role = String(fd.get("role") || "");
         if (!["client", "provider", "merchant"].includes(role)) {
-          showToast("اختاري نوع الحساب أولاً (عميلة أو مقدمة خدمة أو تاجرة)", "error");
+          showToast("اختر نوع الحساب أولاً (عميل أو مقدم خدمة أو تاجر)", "error");
           document.getElementById("regRoleSelect")?.focus();
           return;
         }
@@ -6173,7 +6173,7 @@ async function showDisputeDetail(id, box) {
         }
         const email = readEmail(fd.get("email"));
         const password = String(fd.get("password") || "");
-        if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
+        if (!email) return showToast("تأكد من صيغة البريد الإلكتروني", "error");
         const referredBy = localStorage.getItem("st_referrer") || null;
         const registrationSource = referredBy ? "referral" : "direct";
         if (password !== String(fd.get("confirm_password") || "")) return showToast("كلمة المرور وتأكيدها غير متطابقين", "error");
@@ -6204,7 +6204,7 @@ async function showDisputeDetail(id, box) {
             if (!appUser) return showToast("تم إنشاء الحساب لكن تعذر تحميل ملفه. طبّقي migration profiles ثم حاولي الدخول.", "error");
             closeModal();
             navigate("dashboard");
-            showToast(role === "provider" ? "تم تسجيلك! حسابك بانتظار اعتماد الإدارة" : "تم إنشاء حسابكِ بنجاح");
+            showToast(role === "provider" ? "تم تسجيلك! حسابك بانتظار اعتماد الإدارة" : "تم إنشاء حسابك بنجاح");
           } else {
             closeModal();
             showToast("تم إنشاء الحساب. تحقق من بريدك الإلكتروني ثم سجّل الدخول.");
@@ -6220,12 +6220,12 @@ async function showDisputeDetail(id, box) {
 
     function showBookingModal(serviceId) {
       const user = currentUser();
-      if (!user) { showToast("يرجى تسجيل الدخول كعميلة لإتمام الحجز", "warn"); return showLoginModal(); }
-      if (user.role !== "client") return showToast("الحجز متاح لحسابات العميلات فقط", "error");
+      if (!user) { showToast("يرجى تسجيل الدخول كعميل لإتمام الحجز", "warn"); return showLoginModal(); }
+      if (user.role !== "client") return showToast("الحجز متاح لحسابات العملاء فقط", "error");
       const svc = db.services.find(s => s.id === serviceId);
       const prov = db.providerProfiles.find(p => p.id === svc.provider_id);
       if (prov && prov.is_demo) return showToast("هذا حساب نموذجي للعرض فقط ولا يقبل حجوزات", "warn");
-      if (!svc.supabase_id) return showToast("هذه الخدمة لم تُحفظ على المنصة بعد، لا يمكن حجزها الآن. راسلي الخبيرة وستكمل حفظها.", "warn");
+      if (!svc.supabase_id) return showToast("هذه الخدمة لم تُحفظ على المنصة بعد، لا يمكن حجزها الآن. راسل مقدم الخدمة وستكمل حفظها.", "warn");
       openModal(`
         <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">حجز خدمة: ${esc(svc.title)}</h2>
         <p class="text-xs text-[#735447] mb-4">مع ${esc(prov.display_name)} • السعر: <strong>${svc.price_sar} ${currencyForProvider(prov)}</strong></p>
@@ -6237,7 +6237,7 @@ async function showDisputeDetail(id, box) {
           </div>
           <select name="location_type" class="w-full px-3 py-2 rounded-xl bg-white border text-sm">
             <option value="home">في منزلي (خدمة منزلية)</option>
-            <option value="provider_place">في مكان مقدمة الخدمة</option>
+            <option value="provider_place">في مكان مقدم الخدمة</option>
           </select>
           <input name="district" maxlength="60" placeholder="الحي (مثال: حي البوادي)" value="${esc(user.district || "")}" class="w-full px-3 py-2 rounded-xl bg-white border text-sm" />
           <input name="address" required placeholder="المدينة والحي / العنوان" value="${esc(user.city)} - " class="w-full px-3 py-2 rounded-xl bg-white border text-sm" />
@@ -6267,7 +6267,7 @@ async function showDisputeDetail(id, box) {
           <div class="text-center space-y-3">
             <div class="text-4xl">✅</div>
             <h2 class="text-xl font-extrabold text-[#4A332A]">تم إرسال طلب الحجز ${esc(bkNum)}</h2>
-            <p class="text-sm text-[#735447]">بانتظار قبول ${esc(prov.display_name)}. يظهر رقم جوالها لكِ بعد قبولها للحجز، وتقدرين تراسليها الآن داخل المنصة.</p>
+            <p class="text-sm text-[#735447]">بانتظار قبول ${esc(prov.display_name)}. يظهر رقم جوالها لك بعد قبولها للحجز، وتقدرين تراسلها الآن داخل المنصة.</p>
             <div class="grid grid-cols-2 gap-2">
               <button type="button" id="bkDoneMsg" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">💬 مراسلة مقدم الخدمة</button>
               <button type="button" id="bkDoneList" class="btn-rose py-2.5 rounded-xl text-sm font-bold">حجوزاتي</button>
@@ -6282,7 +6282,7 @@ async function showDisputeDetail(id, box) {
         const fd = new FormData(e.target);
         { const __d = String(fd.get("district") || "").trim(), __a = String(fd.get("address") || "").trim(); if (__d && __a.indexOf(__d) < 0) fd.set("address", __a.replace(/[\s\-–،]+$/, "") + "، " + (/^حي\s/.test(__d) ? __d : "حي " + __d)); }
         const form = e.target; const sm = document.getElementById("bkSummary");
-        const loc = fd.get("location_type") === "home" ? "في منزلي" : "عند مقدمة الخدمة";
+        const loc = fd.get("location_type") === "home" ? "في منزلي" : "عند مقدم الخدمة";
         const code = String(fd.get("discount_code") || "").trim().toUpperCase();
         const nt = String(fd.get("notes") || "").trim();
         sm.innerHTML = `
@@ -6290,14 +6290,14 @@ async function showDisputeDetail(id, box) {
           <div class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] text-xs space-y-1.5">
             <div>👤 الاسم: <strong>${esc(user.full_name)}</strong></div>
             <div>💼 الخدمة: <strong>${esc(svc.title)}</strong></div>
-            <div>👑 مقدمة الخدمة: <strong>${esc(prov.display_name)}</strong></div>
+            <div>👑 مقدم الخدمة: <strong>${esc(prov.display_name)}</strong></div>
             <div>📅 الموعد: <strong>${esc(fd.get("booking_date"))} • ${esc(fd.get("booking_time"))}</strong></div>
             <div>📍 المكان: <strong>${loc}</strong> (${esc(fd.get("address"))})</div>
             ${nt ? `<div>📝 ملاحظات: ${esc(nt)}</div>` : ""}
             ${code ? `<div>🎁 كود الخصم: <strong>${esc(code)}</strong> (يُحتسب عند التأكيد)</div>` : ""}
             <div>💰 السعر: <strong>${esc(svc.price_sar + " " + currencyForProvider(prov))}</strong></div>
           </div>
-          <p class="text-[11px] text-[#735447]">🔒 رقم جوال الخبيرة يظهر لكِ بعد قبولها للحجز. تقدرين تراسليها داخل المنصة في أي وقت.</p>
+          <p class="text-[11px] text-[#735447]">🔒 رقم جوال مقدم الخدمة يظهر لك بعد قبولها للحجز. تقدرين تراسلها داخل المنصة في أي وقت.</p>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" id="bkBack" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">رجوع وتعديل</button>
             <button type="button" id="bkConfirm" class="btn-rose py-2.5 rounded-xl text-sm font-bold">✓ تأكيد الحجز</button>
@@ -6330,7 +6330,7 @@ async function showDisputeDetail(id, box) {
             <label class="space-y-1"><span class="font-bold">التعامل</span><select name="attitude" class="w-full px-3 py-2 rounded-xl bg-white border font-bold">${opts}</select></label>
             <label class="space-y-1 sm:col-span-2"><span class="font-bold">مطابقة الصور للنتيجة الفعلية</span><select name="photo_accuracy" class="w-full px-3 py-2 rounded-xl bg-white border font-bold">${opts}</select></label>
           </div>
-          <textarea name="comment" rows="3" required placeholder="اكتبي تجربتك الصادقة مع الخبيرة..." class="w-full px-3 py-2 rounded-xl bg-white border text-sm"></textarea>
+          <textarea name="comment" rows="3" required placeholder="اكتب تجربتك الصادقة مع مقدم الخدمة..." class="w-full px-3 py-2 rounded-xl bg-white border text-sm"></textarea>
           <button type="submit" class="btn-primary w-full py-2.5 rounded-xl font-bold text-sm">نشر التقييم</button>
         </form>
       `);
@@ -6354,7 +6354,7 @@ async function showDisputeDetail(id, box) {
         saveDB();
         closeModal();
         navigate("dashboard");
-        showToast("شكراً لتقييمك! تم تحديث متوسط تقييم الخبيرة تلقائياً.");
+        showToast("شكراً لتقييمك! تم تحديث متوسط تقييم مقدم الخدمة تلقائياً.");
       };
     }
 
@@ -6417,7 +6417,7 @@ async function showDisputeDetail(id, box) {
       if (!file || !file.size) return null;
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("الصيغ المسموحة: JPG أو PNG أو WEBP فقط");
       if (file.size > 25 * 1024 * 1024) throw new Error("حجم الصورة أكبر من 25 ميغابايت");
-      const me = currentUser(); if (!me || !me.auth_user_id) throw new Error("سجّلي الدخول بحساب الإدارة");
+      const me = currentUser(); if (!me || !me.auth_user_id) throw new Error("سجّل الدخول بحساب الإدارة");
       const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg");
       const path = me.auth_user_id + "/adm-" + tag + Date.now() + "." + ext;
       const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false });
@@ -6427,7 +6427,7 @@ async function showDisputeDetail(id, box) {
     function admActLine(a, hasUser) {
       if (!a) return "";
       const d = v => (v ? String(v).slice(0, 10) : "-");
-      return '<div class="text-[11px] text-[#735447] mt-0.5">👁 مشاهدات: ' + (a.views || 0) + " · 📞 تواصل: " + (a.contacts || 0) + " (اليوم: " + (a.contacts_today || 0) + " · 7 أيام: " + (a.contacts_7d || 0) + " · 30 يوم: " + (a.contacts_30d || 0) + ") · 💬 واتساب: " + (a.whatsapp || 0) + " (7 أيام: " + (a.whatsapp_7d || 0) + ") · آخر تواصل: " + d(a.last_contact_at) + " · آخر دخول للتاجرة: " + (hasUser ? (a.last_login_at ? d(a.last_login_at) : "لم تدخل بعد") : "بدون حساب") + "</div>";
+      return '<div class="text-[11px] text-[#735447] mt-0.5">👁 مشاهدات: ' + (a.views || 0) + " · 📞 تواصل: " + (a.contacts || 0) + " (اليوم: " + (a.contacts_today || 0) + " · 7 أيام: " + (a.contacts_7d || 0) + " · 30 يوم: " + (a.contacts_30d || 0) + ") · 💬 واتساب: " + (a.whatsapp || 0) + " (7 أيام: " + (a.whatsapp_7d || 0) + ") · آخر تواصل: " + d(a.last_contact_at) + " · آخر دخول للتاجر: " + (hasUser ? (a.last_login_at ? d(a.last_login_at) : "لم تدخل بعد") : "بدون حساب") + "</div>";
     }
     async function renderAdmStores(body) {
       if (!body || !supabaseClient) return;
@@ -6462,7 +6462,7 @@ async function showDisputeDetail(id, box) {
         const fd = new FormData(fm); const btn = fm.querySelector("button[type=submit]"); btn.disabled = true;
         try {
           const storeEmail = cleanEmail(fd.get("store_email"));
-          if (storeEmail && !isValidEmail(storeEmail)) { btn.disabled = false; return showToast("تأكدي من صيغة البريد الإلكتروني", "error"); }
+          if (storeEmail && !isValidEmail(storeEmail)) { btn.disabled = false; return showToast("تأكد من صيغة البريد الإلكتروني", "error"); }
           const f = { business_name: String(fd.get("business_name") || "").trim(), city: String(fd.get("city") || "").trim(), contact_phone: String(fd.get("contact_phone") || "").trim(), store_email: storeEmail, description: String(fd.get("description") || "").trim() };
           if (!f.business_name) throw new Error("اسم المتجر مطلوب");
           if (fd.get("hidden")) f.verification_status = "pending";
@@ -6497,7 +6497,7 @@ async function showDisputeDetail(id, box) {
         '<label class="font-bold">الغلاف ' + img(m.cover_url, "w-24 h-12") + '<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>' +
         '<label class="font-bold sm:col-span-2">رمز QR ' + img(m.qr_url, "w-12 h-12") + '<input name="qr" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>' +
         '<button type="submit" class="sm:col-span-2 btn-primary py-2 rounded-xl font-extrabold">حفظ ملف المتجر</button></form>' +
-                (m.user_id ? "" : '<div class="p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA] space-y-2"><p class="font-bold">متجر بدون حساب تاجرة</p><div class="flex flex-wrap gap-2"><input id="admLinkEmail" dir="ltr" placeholder="بريد حساب التاجرة" class="px-2 py-1.5 rounded-lg bg-white border flex-1" /><button type="button" id="admLinkBtn" class="px-3 py-1.5 rounded-lg bg-[#4A332A] text-white font-bold">ربط بحسابها</button></div><button type="button" id="admDelStore" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold">حذف المتجر بمنتجاته</button></div>') +
+                (m.user_id ? "" : '<div class="p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA] space-y-2"><p class="font-bold">متجر بدون حساب تاجر</p><div class="flex flex-wrap gap-2"><input id="admLinkEmail" dir="ltr" placeholder="بريد حساب التاجر" class="px-2 py-1.5 rounded-lg bg-white border flex-1" /><button type="button" id="admLinkBtn" class="px-3 py-1.5 rounded-lg bg-[#4A332A] text-white font-bold">ربط بحسابها</button></div><button type="button" id="admDelStore" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold">حذف المتجر بمنتجاته</button></div>') +
         '<form id="admProdNew" class="grid grid-cols-1 sm:grid-cols-6 gap-2 p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA]"><p class="sm:col-span-6 font-extrabold">➕ إضافة منتج</p>' +
         '<input name="name" required maxlength="150" placeholder="اسم المنتج" class="sm:col-span-3 px-2 py-1.5 rounded-lg bg-white border" />' +
         '<input name="price" type="number" min="0" step="0.01" required placeholder="السعر" class="sm:col-span-1 px-2 py-1.5 rounded-lg bg-white border" />' +
@@ -6522,7 +6522,7 @@ async function showDisputeDetail(id, box) {
         const fd = new FormData(e.target); const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true;
         try {
           const storeEmail = cleanEmail(fd.get("store_email"));
-          if (storeEmail && !isValidEmail(storeEmail)) { btn.disabled = false; return showToast("تأكدي من صيغة البريد الإلكتروني", "error"); }
+          if (storeEmail && !isValidEmail(storeEmail)) { btn.disabled = false; return showToast("تأكد من صيغة البريد الإلكتروني", "error"); }
           const f = { business_name: String(fd.get("business_name") || "").trim(), city: String(fd.get("city") || "").trim(), district: String(fd.get("district") || "").trim(), description: String(fd.get("description") || "").trim(), store_email: storeEmail };
           if (!f.business_name) throw new Error("اسم المتجر مطلوب");
           const ph0 = String(fd.get("contact_phone") || "").trim(); if (ph0) f.contact_phone = ph0;
@@ -6544,7 +6544,7 @@ async function showDisputeDetail(id, box) {
       const lb = document.getElementById("admLinkBtn");
       if (lb) lb.onclick = async () => {
         const em = readEmail((document.getElementById("admLinkEmail") || {}).value || "");
-        if (!em) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
+        if (!em) return showToast("تأكد من صيغة البريد الإلكتروني", "error");
         const r = await supabaseClient.rpc("admin_link_store", { p_merchant_id: mid, p_email: em });
         if (r.error) return showToast("تعذر الربط: " + r.error.message, "error");
         showToast("تم ربط المتجر بالحساب"); void openAdmStore(mid);
@@ -6604,12 +6604,12 @@ async function showDisputeDetail(id, box) {
     async function openChatWithProvider(providerSbId) {
       const user = currentUser();
       if (!user) { showToast("سجّل الدخول للتواصل مع مقدم الخدمة", "warn"); return showLoginModal(); }
-      if (!supabaseClient || !user.auth_user_id) { showToast("سجّلي الدخول بحسابكِ الحقيقي للمراسلة", "warn"); return; }
+      if (!supabaseClient || !user.auth_user_id) { showToast("سجّل الدخول بحسابك الحقيقي للمراسلة", "warn"); return; }
       if (!providerSbId) { showToast("المراسلة غير متاحة لهذا الحساب التجريبي", "warn"); return; }
       const r = await supabaseClient.rpc("start_conversation", { p_provider_id: providerSbId });
       if (r.error || !r.data) { showToast("تعذر فتح المحادثة: " + (r.error ? r.error.message : ""), "error"); return; }
       const prov = db.providerProfiles.find(x => x.supabase_id === providerSbId);
-      navigate("messages", { msgCid: r.data, msgTitle: prov ? prov.display_name : "الخبيرة" });
+      navigate("messages", { msgCid: r.data, msgTitle: prov ? prov.display_name : "مقدم الخدمة" });
     }
     async function openConversation(cid, title, staff) {
       const me = chatMe(); if (!supabaseClient || !me) return;
@@ -6618,7 +6618,7 @@ async function showDisputeDetail(id, box) {
         <p class="text-[11px] text-[#735447] mb-3">${staff ? "محادثة داخلية خاصة بفريق العمل." : "اتفقي هنا على الخدمة والسعر والتفاصيل. رقم الهاتف يظهر بعد تأكيد الحجز."}</p>
         <div id="chatMsgs" data-cid="${esc(cid)}" class="space-y-2 max-h-64 overflow-y-auto p-3 rounded-2xl bg-white border mb-3"><p class="text-xs text-[#735447] text-center">جارٍ التحميل...</p></div>
         <form id="chatSendForm" class="flex gap-2">
-          <input name="content" required maxlength="2000" autocomplete="off" placeholder="اكتبي رسالتك..." class="flex-1 px-3 py-2 rounded-xl bg-white border text-sm" />
+          <input name="content" required maxlength="2000" autocomplete="off" placeholder="اكتب رسالتك..." class="flex-1 px-3 py-2 rounded-xl bg-white border text-sm" />
           <button type="submit" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">إرسال</button>
         </form>
       `);
@@ -6643,8 +6643,8 @@ async function showDisputeDetail(id, box) {
     async function renderMessagesPage() {
       const root = document.getElementById("msgPage"); if (!root) return;
       const me = chatMe();
-      if (!currentUser()) { root.innerHTML = '<p class="p-6 text-sm text-[#735447]">سجّلي الدخول لرؤية رسائلك.</p>'; return; }
-      if (!supabaseClient || !me) { root.innerHTML = '<p class="p-6 text-sm text-[#735447]">سجّلي الدخول بحسابكِ الحقيقي لرؤية الرسائل.</p>'; return; }
+      if (!currentUser()) { root.innerHTML = '<p class="p-6 text-sm text-[#735447]">سجّل الدخول لرؤية رسائلك.</p>'; return; }
+      if (!supabaseClient || !me) { root.innerHTML = '<p class="p-6 text-sm text-[#735447]">سجّل الدخول بحسابك الحقيقي لرؤية الرسائل.</p>'; return; }
       if (appState.msgCid) return openMsgThread(root, me, appState.msgCid, appState.msgTitle || "المحادثة");
       root.innerHTML = '<div class="glass-card rounded-3xl p-5 space-y-3"><h2 class="text-xl font-extrabold text-[#4A332A]">💬 رسائلي</h2><div id="msgList" class="space-y-2"><p class="text-sm text-[#735447]">جارٍ التحميل...</p></div></div>';
       const [cv, ms, nm, sc] = await Promise.all([
@@ -6655,7 +6655,7 @@ async function showDisputeDetail(id, box) {
       if (document.getElementById("msgPage") !== root || appState.msgCid) return;
       const list = document.getElementById("msgList"); if (!list) return;
       if (cv.error) { list.textContent = "تعذر التحميل: " + cv.error.message; return; }
-      if (!cv.data.length) { list.innerHTML = '<p class="text-sm text-[#735447]">لا توجد محادثات بعد. افتحي صفحة خبيرة واضغطي مراسلة.</p>'; return; }
+      if (!cv.data.length) { list.innerHTML = '<p class="text-sm text-[#735447]">لا توجد محادثات بعد. افتح صفحة خبيرة واضغط مراسلة.</p>'; return; }
       const nameMap = {}; (Array.isArray(nm.data) ? nm.data : []).forEach(x => { nameMap[x.id] = x; });
       const staffMap = {}; (Array.isArray(sc.data) ? sc.data : []).forEach(x => { staffMap[x.id] = x.other_name; });
       const last = {}, unread = {};
@@ -6691,7 +6691,7 @@ async function showDisputeDetail(id, box) {
       } catch (e) { return file; }
     }
     async function openMsgThread(root, me, cid, title) {
-      root.innerHTML = '<div class="glass-card rounded-3xl overflow-hidden flex flex-col"><div class="flex items-center gap-3 p-4 border-b border-[#E8DACA]"><button type="button" id="msgBackBtn" class="px-3 py-1.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">← الرسائل</button><h2 class="font-extrabold text-[#4A332A] text-base truncate">' + esc(title) + '</h2></div><div id="msgWho" class="hidden"></div><div id="chatMsgs" data-cid="' + esc(cid) + '" class="space-y-2 p-4 overflow-y-auto bg-white" style="height:60vh"><p class="text-xs text-[#735447] text-center">جارٍ التحميل...</p></div><form id="msgPageForm" class="flex gap-2 p-3 border-t border-[#E8DACA]"><button type="button" id="msgImgBtn" class="px-3 py-2 rounded-xl bg-[#EFE0C3] text-sm" title="إرفاق صورة">📷</button><input type="file" id="msgImgIn" accept="image/jpeg,image/png,image/webp" class="hidden" /><input name="content" required maxlength="2000" autocomplete="off" placeholder="اكتبي رسالتك..." class="flex-1 px-3 py-2 rounded-xl bg-white border text-sm" /><button type="submit" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">إرسال</button></form></div>';
+      root.innerHTML = '<div class="glass-card rounded-3xl overflow-hidden flex flex-col"><div class="flex items-center gap-3 p-4 border-b border-[#E8DACA]"><button type="button" id="msgBackBtn" class="px-3 py-1.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">← الرسائل</button><h2 class="font-extrabold text-[#4A332A] text-base truncate">' + esc(title) + '</h2></div><div id="msgWho" class="hidden"></div><div id="chatMsgs" data-cid="' + esc(cid) + '" class="space-y-2 p-4 overflow-y-auto bg-white" style="height:60vh"><p class="text-xs text-[#735447] text-center">جارٍ التحميل...</p></div><form id="msgPageForm" class="flex gap-2 p-3 border-t border-[#E8DACA]"><button type="button" id="msgImgBtn" class="px-3 py-2 rounded-xl bg-[#EFE0C3] text-sm" title="إرفاق صورة">📷</button><input type="file" id="msgImgIn" accept="image/jpeg,image/png,image/webp" class="hidden" /><input name="content" required maxlength="2000" autocomplete="off" placeholder="اكتب رسالتك..." class="flex-1 px-3 py-2 rounded-xl bg-white border text-sm" /><button type="submit" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">إرسال</button></form></div>';
       document.getElementById("msgBackBtn").onclick = () => { appState.msgCid = null; appState.msgTitle = null; void renderMessagesPage(); void refreshChatUnread(); };
       supabaseClient.rpc("my_chat_names").then(function (w) {
         const row = (Array.isArray(w.data) ? w.data : []).find(function (x) { return x.id === cid; });
@@ -6733,7 +6733,7 @@ async function showDisputeDetail(id, box) {
         const ext = sh.type === "image/png" ? "png" : sh.type === "image/webp" ? "webp" : "jpg";
         const path = cid + "/" + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now())) + "." + ext;
         const up = await supabaseClient.storage.from("chat-images").upload(path, sh, { contentType: sh.type || file.type, upsert: false });
-        if (up.error) { ibtn.disabled = false; ibtn.textContent = "📷"; showToast(/row-level security|not authorized|policy/i.test(String(up.error.message)) ? "لا يمكنك إرسال صور في هذه المحادثة لأنك لست طرفاً فيها" : (/jwt|expired|token/i.test(String(up.error.message)) ? "انتهت الجلسة، سجّلي الدخول من جديد ثم أعيدي المحاولة" : "تعذر رفع الصورة: " + up.error.message), "error"); return; }
+        if (up.error) { ibtn.disabled = false; ibtn.textContent = "📷"; showToast(/row-level security|not authorized|policy/i.test(String(up.error.message)) ? "لا يمكنك إرسال صور في هذه المحادثة لأنك لست طرفاً فيها" : (/jwt|expired|token/i.test(String(up.error.message)) ? "انتهت الجلسة، سجّل الدخول من جديد ثم أعيدي المحاولة" : "تعذر رفع الصورة: " + up.error.message), "error"); return; }
         const cap = document.querySelector("#msgPageForm input[name=content]"); const cbody = cap ? cap.value.trim() : "";
         const ins2 = await supabaseClient.from("messages").insert({ conversation_id: cid, body: cbody, image_path: path }).select("id, conversation_id, sender_id, body, image_path, created_at").single();
         ibtn.disabled = false; ibtn.textContent = "📷";
@@ -6755,19 +6755,19 @@ async function showDisputeDetail(id, box) {
     async function showChatInbox() {
       const me = chatMe();
       if (!currentUser()) return showLoginModal();
-      if (!supabaseClient || !me) { showToast("سجّلي الدخول بحسابكِ الحقيقي لرؤية الرسائل", "warn"); return; }
+      if (!supabaseClient || !me) { showToast("سجّل الدخول بحسابك الحقيقي لرؤية الرسائل", "warn"); return; }
       openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-4">رسائلي</h2><div id="chatInboxList" class="space-y-2"><p class="text-sm text-[#735447]">جارٍ التحميل...</p></div>');
       const r = await supabaseClient.from("conversations").select("id, customer_user_id, provider_user_id, provider_id, last_message_at, kind").order("last_message_at", { ascending: false }).limit(50);
       const list = document.getElementById("chatInboxList"); if (!list) return;
       if (r.error) { list.textContent = "تعذر التحميل: " + r.error.message; return; }
-      if (!r.data.length) { list.innerHTML = '<p class="text-sm text-[#735447]">لا توجد محادثات بعد. افتحي صفحة خبيرة واضغطي مراسلة.</p>'; return; }
+      if (!r.data.length) { list.innerHTML = '<p class="text-sm text-[#735447]">لا توجد محادثات بعد. افتح صفحة خبيرة واضغط مراسلة.</p>'; return; }
       const nm = await supabaseClient.rpc("my_chat_names"); const nameMap = {}; (Array.isArray(nm.data) ? nm.data : []).forEach(x => { nameMap[x.id] = x; });
         const sc = await supabaseClient.rpc("my_staff_chats"); const staffMap = {}; (sc.data || []).forEach(x => { staffMap[x.id] = x.other_name; });
       list.innerHTML = "";
       r.data.forEach(c => {
         const mineAsCustomer = c.customer_user_id === me;
         const other = mineAsCustomer ? db.providerProfiles.find(x => x.supabase_id === c.provider_id || x.auth_user_id === c.provider_user_id) : db.users.find(x => x.auth_user_id === c.customer_user_id);
-        const nmx = nameMap[c.id]; const name = c.kind === "staff" ? "💼 " + (staffMap[c.id] || "فريق العمل") : (nmx && nmx.other_name ? nmx.other_name + (nmx.other_city ? " (" + nmx.other_city + ")" : "") : other ? (other.display_name || other.full_name) : (mineAsCustomer ? "الخبيرة" : "عميلة"));
+        const nmx = nameMap[c.id]; const name = c.kind === "staff" ? "💼 " + (staffMap[c.id] || "فريق العمل") : (nmx && nmx.other_name ? nmx.other_name + (nmx.other_city ? " (" + nmx.other_city + ")" : "") : other ? (other.display_name || other.full_name) : (mineAsCustomer ? "مقدم الخدمة" : "عميل"));
         const b = document.createElement("button");
         b.className = "w-full text-right p-3 rounded-xl bg-white border text-sm hover:bg-[#F3EAE0]";
         b.textContent = "💬 " + name + " · " + chatTime(c.last_message_at);
@@ -6863,7 +6863,7 @@ async function showDisputeDetail(id, box) {
         });
         saveDB();
         closeModal();
-        showToast("تم فتح الشكوى وإرسالها لفريق حماية العميلة والمزودة.");
+        showToast("تم فتح الشكوى وإرسالها لفريق حماية العميل والمزودة.");
         renderMain();
       };
     }
@@ -6897,7 +6897,7 @@ async function showDisputeDetail(id, box) {
     let visualAdFilter = "all";
     const AD_TYPE_META = {
       product: { label: "🛍️ منتج", badgeCls: "bg-amber-100 text-amber-900 border-amber-300" },
-      provider: { label: "👑 مقدمة خدمة", badgeCls: "bg-rose-100 text-rose-900 border-rose-300" },
+      provider: { label: "👑 مقدم خدمة", badgeCls: "bg-rose-100 text-rose-900 border-rose-300" },
       bazaar: { label: "🎪 بازار وفعالية", badgeCls: "bg-purple-100 text-purple-900 border-purple-300" },
       general: { label: "✨ إعلان خاص", badgeCls: "bg-emerald-100 text-emerald-900 border-emerald-300" }
     };
@@ -6956,13 +6956,13 @@ async function showDisputeDetail(id, box) {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <span class="px-2 py-0.5 rounded-full bg-[#6D1A36] text-[#EFE0C3] text-[11px] font-extrabold">📢 إعلانات لمسة</span>
-                <span class="hidden sm:inline text-[11px] font-semibold text-[#735447]">مرّري الماوس للإيقاف واضغطي على أي إعلان للتفاصيل</span>
+                <span class="hidden sm:inline text-[11px] font-semibold text-[#735447]">مرّري الماوس للإيقاف واضغط على أي إعلان للتفاصيل</span>
               </div>
               <div class="flex flex-wrap items-center gap-1">
                 ${filterBtns.map(b => `
                   <button data-ad-filter="${b.k}" class="ad-strip-filter-btn px-2 py-0.5 rounded-full text-[10px] font-bold transition ${visualAdFilter === b.k ? "bg-[#4A332A] text-[#EFE0C3]" : "bg-white text-[#735447] border border-[#E8DACA] hover:bg-[#EFE0C3]/40"}">${b.t}</button>
                 `).join("")}
-                ${u && (u.role === "admin" || u.role === "moderator" || u.role === "merchant") ? `<a href="/dashboard" data-nav="dashboard" class="nav-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#C89D54] text-white hover:opacity-90">${u.role === "merchant" ? "+ لوحة التاجرات" : "+ إدارة"}</a>` : ""}
+                ${u && (u.role === "admin" || u.role === "moderator" || u.role === "merchant") ? `<a href="/dashboard" data-nav="dashboard" class="nav-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#C89D54] text-white hover:opacity-90">${u.role === "merchant" ? "+ لوحة التجار" : "+ إدارة"}</a>` : ""}
               </div>
             </div>
 
@@ -7014,9 +7014,9 @@ async function showDisputeDetail(id, box) {
 
     function lamsaBookingPlace(b, prov) {
       const hay = d => { d = String(d || "").trim(); return d ? (/^حي\s/.test(d) ? d : "حي " + d) : ""; };
-      if (b.location_type === "home") return "منزل العميلة" + (b.address ? " (" + esc(b.address) + ")" : "");
+      if (b.location_type === "home") return "منزل العميل" + (b.address ? " (" + esc(b.address) + ")" : "");
       const loc = [prov && prov.city, hay(prov && prov.district)].filter(Boolean).join("، ");
-      return "مكان الخبيرة" + (loc ? " (" + esc(loc) + ")" : "");
+      return "مكان مقدم الخدمة" + (loc ? " (" + esc(loc) + ")" : "");
     }
     function renderPrivacy() {
       if (window.LAMSA_LEGAL) return window.LAMSA_LEGAL.html("privacy");
@@ -7031,10 +7031,10 @@ async function showDisputeDetail(id, box) {
                 <h2 class="text-xl font-extrabold mb-2">لماذا تثقين بلمسة؟</h2>
                 <ul class="list-disc pr-5 space-y-1">
                   <li>لمسة منصة مفتوحة للجميع، والحسابات الجديدة تمر بمراجعة يدوية.</li>
-                  <li>أرقام الهواتف مخفية عن الصفحات العامة ولا تظهر إلا للمستخدمة المسجلة عند الضغط على زر التواصل.</li>
+                  <li>أرقام الهواتف مخفية عن الصفحات العامة ولا تظهر إلا للمستخدم المسجلة عند الضغط على زر التواصل.</li>
                   <li>التقييم متاح فقط بعد حجز فعلي، مع إمكانية الإبلاغ عن المحتوى أو الحساب المخالف.</li>
-                  <li>نسجل الزيارات والنقرات بمعرّف عشوائي للزائرات وبحساب المستخدمة للمسجلات، وتطلع عليها الإدارة فقط.</li>
-                  <li>يمكنك طلب حذف حسابكِ أو بياناتك بالتواصل مع إدارة المنصة.</li>
+                  <li>نسجل الزيارات والنقرات بمعرّف عشوائي للزائرات وبحساب المستخدم للمسجلات، وتطلع عليها الإدارة فقط.</li>
+                  <li>يمكنك طلب حذف حسابك أو بياناتك بالتواصل مع إدارة المنصة.</li>
                 </ul>
               </section>
               <section>
@@ -7047,7 +7047,7 @@ async function showDisputeDetail(id, box) {
               </section>
               <section>
                 <h2 class="text-xl font-extrabold mb-2">الزيارات والنقرات</h2>
-                <p>نسجل عدد زيارات الصفحات والنقرات لتحسين المنصة وقياس استخدامها. الزائرة غير المسجلة تُعرَّف بمعرّف عشوائي لا يحتوي بيانات شخصية، أما المستخدمة المسجلة فيُربط الاستخدام بحسابها. هذه البيانات يطلع عليها فريق إدارة المنصة فقط.</p>
+                <p>نسجل عدد زيارات الصفحات والنقرات لتحسين المنصة وقياس استخدامها. الزائرة غير المسجلة تُعرَّف بمعرّف عشوائي لا يحتوي بيانات شخصية، أما المستخدم المسجلة فيُربط الاستخدام بحسابها. هذه البيانات يطلع عليها فريق إدارة المنصة فقط.</p>
               </section>
               <section>
                 <h2 class="text-xl font-extrabold mb-2">أرقام التواصل والظهور العام</h2>
@@ -7059,7 +7059,7 @@ async function showDisputeDetail(id, box) {
               </section>
               <section>
                 <h2 class="text-xl font-extrabold mb-2">حذف الحساب أو البيانات</h2>
-                <p>إذا رغبتِ في حذف حسابكِ أو بياناتك، تواصلي مع إدارة المنصة من داخل الموقع أو عبر وسيلة التواصل الرسمية الظاهرة فيه، واذكري البريد الإلكتروني أو رقم الحساب. ستراجع الإدارة الطلب وتتخذ الإجراء المناسب، مع الاحتفاظ بما يلزم نظامياً أو لحل النزاعات القائمة.</p>
+                <p>إذا رغبتِ في حذف حسابك أو بياناتك، تواصل مع إدارة المنصة من داخل الموقع أو عبر وسيلة التواصل الرسمية الظاهرة فيه، واذكري البريد الإلكتروني أو رقم الحساب. ستراجع الإدارة الطلب وتتخذ الإجراء المناسب، مع الاحتفاظ بما يلزم نظامياً أو لحل النزاعات القائمة.</p>
               </section>
               <section>
                 <h2 class="text-xl font-extrabold mb-2">التحديثات</h2>
@@ -7081,7 +7081,7 @@ async function showDisputeDetail(id, box) {
             <div class="space-y-7 text-sm leading-8 text-[#4A332A]">
               <section>
                 <h2 class="text-xl font-extrabold mb-2">دور المنصة</h2>
-                <p>لمسة وسيط تقني بين العميل أو العميلة ومقدم أو مقدمة الخدمة أو البائع. نوفر مساحة للعرض والبحث والتواصل والحجز، ولا نكون طرفاً في العقد أو الاتفاق الذي يتم بين المستخدمين خارج المنصة.</p>
+                <p>لمسة وسيط تقني بين العميل أو العميل ومقدم أو مقدم الخدمة أو البائع. نوفر مساحة للعرض والبحث والتواصل والحجز، ولا نكون طرفاً في العقد أو الاتفاق الذي يتم بين المستخدمين خارج المنصة.</p>
               </section>
               <section>
                 <h2 class="text-xl font-extrabold mb-2">الحسابات والمراجعة</h2>
@@ -7089,11 +7089,11 @@ async function showDisputeDetail(id, box) {
               </section>
               <section>
                 <h2 class="text-xl font-extrabold mb-2">الخدمات والمنتجات</h2>
-                <p>مقدم أو مقدمة الخدمة أو البائع مسؤول عن وصف خدمته أو منتجه وسعره ومواعيده وتنفيذه. المنصة غير مسؤولة عن جودة الخدمة أو المنتج المقدم خارجها، وعلى العميل أو العميلة التحقق من التفاصيل والاتفاق النهائي قبل الشراء أو الحجز.</p>
+                <p>مقدم أو مقدم الخدمة أو البائع مسؤول عن وصف خدمته أو منتجه وسعره ومواعيده وتنفيذه. المنصة غير مسؤولة عن جودة الخدمة أو المنتج المقدم خارجها، وعلى العميل أو العميل التحقق من التفاصيل والاتفاق النهائي قبل الشراء أو الحجز.</p>
               </section>
               <section>
                 <h2 class="text-xl font-extrabold mb-2">الحجوزات والتقييمات</h2>
-                <p>الحجز داخل المنصة وسيلة لتنظيم التواصل ولا يضمن قبول الموعد إلا بعد تأكيده من مقدمة الخدمة. التقييم متاح فقط بعد حجز فعلي، ويجب أن يكون صادقاً ومحترماً وألا يتضمن إساءة أو معلومات مضللة.</p>
+                <p>الحجز داخل المنصة وسيلة لتنظيم التواصل ولا يضمن قبول الموعد إلا بعد تأكيده من مقدم الخدمة. التقييم متاح فقط بعد حجز فعلي، ويجب أن يكون صادقاً ومحترماً وألا يتضمن إساءة أو معلومات مضللة.</p>
               </section>
               <section>
                 <h2 class="text-xl font-extrabold mb-2">الاستخدام المقبول</h2>
@@ -7163,12 +7163,12 @@ async function showDisputeDetail(id, box) {
           const u = currentUser();
           if (b.dataset.action === "complaints") {
             if (!u) {
-              showLoginModal(); showToast("لفتح شكوى أو نزاع، سجّلي الدخول ثم افتحي صفحة حجوزاتك.", "warn");
+              showLoginModal(); showToast("لفتح شكوى أو نزاع، سجّل الدخول ثم افتح صفحة حجوزاتك.", "warn");
               return;
             }
             openModal(`
               <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">تقديم شكوى</h2>
-              <p class="text-sm text-[#735447] mb-4">أرسلي ملاحظتكِ للإدارة وسنراجعها بعناية.</p>
+              <p class="text-sm text-[#735447] mb-4">أرسل ملاحظتك للإدارة وسنراجعها بعناية.</p>
               <form id="generalComplaintForm" class="space-y-3">
                 <label class="block text-xs font-bold text-[#4A332A]">نوع الشكوى
                   <select id="complaintType" class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-[#E8DACA]" required>
@@ -7179,7 +7179,7 @@ async function showDisputeDetail(id, box) {
                   </select>
                 </label>
                 <label class="block text-xs font-bold text-[#4A332A]">التفاصيل
-                  <textarea id="complaintDetails" rows="5" maxlength="2000" class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-[#E8DACA]" placeholder="اكتبي تفاصيل الشكوى (10 أحرف على الأقل)" required></textarea>
+                  <textarea id="complaintDetails" rows="5" maxlength="2000" class="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-[#E8DACA]" placeholder="اكتب تفاصيل الشكوى (10 أحرف على الأقل)" required></textarea>
                 </label>
                 <button type="submit" class="w-full btn-primary py-3 rounded-xl font-extrabold">إرسال الشكوى</button>
               </form>`);
@@ -7188,12 +7188,12 @@ async function showDisputeDetail(id, box) {
               e.preventDefault();
               const btn = form.querySelector("button[type=submit]");
               const details = document.getElementById("complaintDetails").value.trim();
-              if (details.length < 10) { showToast("اكتبي تفاصيل الشكوى في 10 أحرف على الأقل.", "warn"); return; }
+              if (details.length < 10) { showToast("اكتب تفاصيل الشكوى في 10 أحرف على الأقل.", "warn"); return; }
               if (btn) btn.disabled = true;
               const rr = await supabaseClient.rpc("submit_complaint", { p_type: document.getElementById("complaintType").value, p_details: details });
               if (btn) btn.disabled = false;
               if (rr.error) { showToast("تعذر إرسال الشكوى: " + rr.error.message, "error"); return; }
-              closeModal(); showToast("وصلت شكواكِ للإدارة وسنراجعها قريباً.");
+              closeModal(); showToast("وصلت شكواك للإدارة وسنراجعها قريباً.");
             };
             return;
           }
@@ -7204,7 +7204,7 @@ async function showDisputeDetail(id, box) {
           }
           openModal(`
             <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">تواصل معنا</h2>
-            <p class="text-sm text-[#735447] mb-4">اختاري طريقة التواصل المناسبة مع لمسة.</p>
+            <p class="text-sm text-[#735447] mb-4">اختر طريقة التواصل المناسبة مع لمسة.</p>
             <div class="space-y-2">
               <button type="button" id="footerContactSupportBtn" class="w-full px-4 py-3 rounded-xl bg-[#6E4E42] text-white text-sm font-bold underline underline-offset-4">مراسلة الإدارة داخل المنصة</button>
               <a href="https://www.tiktok.com/@sudanesetouch" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-4 py-3 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold underline underline-offset-4">صفحة تيك توك</a>
@@ -7309,7 +7309,7 @@ async function showDisputeDetail(id, box) {
       document.querySelectorAll(".notify-wait-btn").forEach(b => {
         b.onclick = () => {
           const w = (db.waitlist || []).find(x => x.id === Number(b.dataset.notifyWait));
-          if (w) { w.status = "notified"; w.notified_at = new Date().toISOString(); saveDB(); renderMain(); showToast("تم إرسال إشعار توفر موعد للعميلة 🔔"); }
+          if (w) { w.status = "notified"; w.notified_at = new Date().toISOString(); saveDB(); renderMain(); showToast("تم إرسال إشعار توفر موعد للعميل 🔔"); }
         };
       });
       document.querySelectorAll(".legacy-dsp").forEach(c => { c.onclick = () => {
@@ -7319,7 +7319,7 @@ async function showDisputeDetail(id, box) {
         const row = (k, v) => '<div class="flex justify-between gap-3 py-1.5 border-t border-[#E8DACA]"><span class="text-[#735447]">' + k + '</span><strong class="text-right">' + v + "</strong></div>";
         openModal('<h2 class="text-lg font-extrabold text-[#4A332A] mb-2">⚖️ ' + esc(d.category) + "</h2>"
           + '<div class="p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA]"><div class="text-[11px] text-[#735447] mb-1">ما هي المشكلة</div>' + esc(d.details) + "</div>"
-          + row("الحالة", d.status === "resolved" ? "تم الحل" : "مفتوح") + row("فتحها", esc(opener ? opener.full_name : "-")) + row("مقدمة الخدمة", esc(prov ? prov.display_name : "-"))
+          + row("الحالة", d.status === "resolved" ? "تم الحل" : "مفتوح") + row("فتحها", esc(opener ? opener.full_name : "-")) + row("مقدم الخدمة", esc(prov ? prov.display_name : "-"))
           + row("رقم الحجز", "#" + esc(String(d.booking_id))) + row("الخدمة", esc(svc ? svc.title : "-")) + row("موعد الحجز", esc(bk ? bk.booking_date + " " + (bk.booking_time || "") : "-"))
           + row("المبلغ", esc(bk ? String(bk.total_price_sar) + " ر.س" : "-")) + row("تاريخ الفتح", esc(String(d.created_at || "-")))
           + (d.status === "resolved" ? row("القرار", esc(d.resolution || "-")) : '<button type="button" id="legacyResolveBtn" class="mt-3 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">تسوية وإغلاق النزاع</button>'));
@@ -7407,8 +7407,8 @@ async function showDisputeDetail(id, box) {
         if (!pr || !pr.supabase_id || !supabaseClient) { el.textContent = ""; return; }
         const r = await supabaseClient.rpc("get_provider_contact", { p_provider_id: pr.supabase_id });
         const ph = r && r.data ? String(r.data).trim() : "";
-        if (!ph) { el.textContent = "🔒 الرقم غير متاح الآن، راسليها داخل المنصة"; return; }
-        el.innerHTML = '📞 رقم الخبيرة: <span dir="ltr">' + esc(ph) + '</span> · <a class="underline" target="_blank" rel="noopener" href="https://wa.me/' + esc(waNumber(ph, pr.city)) + '?text=' + esc(encodeURIComponent(window.g66CardWa ? window.g66CardWa(bk, pr) : '')) + '">واتساب</a>';
+        if (!ph) { el.textContent = "🔒 الرقم غير متاح الآن، راسلها داخل المنصة"; return; }
+        el.innerHTML = '📞 رقم مقدم الخدمة: <span dir="ltr">' + esc(ph) + '</span> · <a class="underline" target="_blank" rel="noopener" href="https://wa.me/' + esc(waNumber(ph, pr.city)) + '?text=' + esc(encodeURIComponent(window.g66CardWa ? window.g66CardWa(bk, pr) : '')) + '">واتساب</a>';
       });
 
       // Provider Dashboard actions
@@ -7510,7 +7510,7 @@ async function showDisputeDetail(id, box) {
             const res = await uploadPortfolioImage(file, p);
             if (!res) return;
             db.portfolio.push({ id: db.portfolio.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1, supabase_id: res.id, provider_id: p.id, category_id: 1, title: fd.get("title"), caption: fd.get("caption"), media_type: "image", media_url: res.url, is_promoted: false });
-            saveDB(); renderMain(); showToast(p.approval_status === "approved" ? "تم رفع العمل إلى المعرض" : "تم رفع العمل، وسيظهر للجميع بعد اعتماد الإدارة لحسابكِ");
+            saveDB(); renderMain(); showToast(p.approval_status === "approved" ? "تم رفع العمل إلى المعرض" : "تم رفع العمل، وسيظهر للجميع بعد اعتماد الإدارة لحسابك");
           })();
         };
       }
@@ -7536,7 +7536,7 @@ async function showDisputeDetail(id, box) {
             if (error) { console.warn("set_provider_status failed:", error.message); return showToast("تعذر تحديث الحالة على الخادم: " + error.message, "error"); }
           }
           p.approval_status = b.dataset.admSt;
-          saveDB(); renderMain(); showToast("تم تحديث حالة اعتماد الخبيرة");
+          saveDB(); renderMain(); showToast("تم تحديث حالة اعتماد مقدم الخدمة");
         };
       });
       document.querySelectorAll(".toggle-user-btn").forEach(b => {
@@ -7590,7 +7590,7 @@ async function showDisputeDetail(id, box) {
         promWorkBtn.onclick = () => {
           const p = db.providerProfiles.find(x => x.user_id === currentUser().id);
           const work = db.portfolio.filter(w => w.provider_id === p.id).slice(-1)[0];
-          if (!work) return showToast("أضيفي عملاً في المعرض أولاً", "warn");
+          if (!work) return showToast("أضف عملاً في المعرض أولاً", "warn");
           work.is_promoted = true;
           saveDB(); showToast("تم تحديد أحدث عمل للإبراز في الصفحة الرئيسية");
         };
@@ -7732,7 +7732,7 @@ async function showDisputeDetail(id, box) {
             });
             saveDB();
             renderMain();
-            showToast("تمت إضافة مقدمة الخدمة الجديدة بنجاح 👑");
+            showToast("تمت إضافة مقدم الخدمة الجديدة بنجاح 👑");
           };
           if (fileInput && fileInput.files && fileInput.files[0]) {
             const reader = new FileReader();
@@ -7769,7 +7769,7 @@ async function showDisputeDetail(id, box) {
             if (u) { u.full_name = p.display_name; u.city = p.city; }
             saveDB();
             renderMain();
-            showToast("تم تحديث بيانات وصورة مقدمة الخدمة بنجاح ✨");
+            showToast("تم تحديث بيانات وصورة مقدم الخدمة بنجاح ✨");
           };
           if (fileInput && fileInput.files && fileInput.files[0]) {
             const reader = new FileReader();
@@ -7789,7 +7789,7 @@ async function showDisputeDetail(id, box) {
           db.providerProfiles = db.providerProfiles.filter(x => Number(x.id) !== pid);
           saveDB();
           renderMain();
-          showToast("تم حذف مقدمة الخدمة من المنصة");
+          showToast("تم حذف مقدم الخدمة من المنصة");
         };
       });
 
@@ -7853,13 +7853,13 @@ async function showDisputeDetail(id, box) {
             const { error } = await supabaseClient.auth.signInWithPassword({ email: isSuperAdmin ? ADMIN_EMAIL : me.email, password: curPwd });
             if (error) {
               console.error("Administrator password confirmation failed:", error.message);
-              return showToast("كلمة المرور الحالية غير صحيحة — لم يتم تأكيد هويتكِ", "error");
+              return showToast("كلمة المرور الحالية غير صحيحة — لم يتم تأكيد هويتك", "error");
             }
           } else if (curPwd !== me.password) {
-            return showToast("كلمة المرور الحالية غير صحيحة — لم يتم تأكيد هويتكِ", "error");
+            return showToast("كلمة المرور الحالية غير صحيحة — لم يتم تأكيد هويتك", "error");
           }
           const newEmail = readEmail(document.getElementById("myProfEmail").value);
-          if (!newEmail) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
+          if (!newEmail) return showToast("تأكد من صيغة البريد الإلكتروني", "error");
           if (!isSuperAdmin && me.auth_user_id && newEmail !== cleanEmail(me.email || "")) {
             return showToast("تغيير البريد غير متاح من هذه الصفحة", "error");
           }
@@ -7888,7 +7888,7 @@ async function showDisputeDetail(id, box) {
             const { data: { user: authUser }, error: authUserError } = await supabaseClient.auth.getUser();
             if (authUserError || !authUser) {
               console.error("Administrator profile verification failed:", authUserError?.message || "No authenticated user");
-              return showToast("تعذر التحقق من جلسة الإدارة. سجّلي الدخول مجدداً.", "error");
+              return showToast("تعذر التحقق من جلسة الإدارة. سجّل الدخول مجدداً.", "error");
             }
             const updates = {
               data: { ...authUser.user_metadata, full_name: newFullName, phone: newPhone }
@@ -7913,7 +7913,7 @@ async function showDisputeDetail(id, box) {
           if (__saveOk) { try { localStorage.setItem("lamsa_prof_saved_" + me.id, new Date().toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" })); } catch (e) {} }
           renderHeader();
           renderMain();
-          if (window.__myProfOk) showToast("تم تأكيد هويتكِ وحفظ تعديلات بياناتكِ بنجاح ✅");
+          if (window.__myProfOk) showToast("تم تأكيد هويتك وحفظ تعديلات بياناتك بنجاح ✅");
           else { showToast("تعذر الحفظ في السحابة. حاولي مجدداً.", "error"); const __ml = document.getElementById("myProfSavedLine"); if (__ml) { __ml.className = "text-xs font-bold text-red-700"; __ml.textContent = "❌ لم يتم الحفظ في السحابة، حاولي مجدداً"; } }
         };
       }
@@ -7938,14 +7938,14 @@ async function showDisputeDetail(id, box) {
           if (!me || me.role !== "admin") return showToast("صلاحية إضافة الأدمنز حصرية للإدارة فقط", "error");
           if (!supabaseClient) return showToast("خدمة Supabase غير متاحة حالياً", "error");
           const email = readEmail(document.getElementById("modEmailInput").value);
-          if (!email) return showToast("تأكدي من صيغة البريد الإلكتروني", "error");
+          if (!email) return showToast("تأكد من صيغة البريد الإلكتروني", "error");
           const perms = Array.from(addModForm.querySelectorAll('input[name="mod_perm"]:checked')).map(c => c.value);
           const fullName = document.getElementById("modNameInput").value.trim(); const phone = document.getElementById("modPhoneInput").value.trim();
           const country = document.getElementById("modCountryInput").value || "SA"; const city = document.getElementById("modCityInput").value.trim() || getCitiesByCountry(country)[0]; const region = getRegionByCity(city);
           const token = createSecureInviteToken(); const tokenHash = await sha256Hex(token);
           const { data, error } = await supabaseClient.rpc("create_moderator_invitation", { p_email: email, p_full_name: fullName, p_phone_private: phone, p_country: country, p_city: city, p_region: region, p_permissions: perms, p_token_hash: tokenHash });
           if (error) { console.error("Moderator invitation creation failed:", error); return showToast(error.message || "تعذر إنشاء الدعوة من Supabase", "error"); }
-          appState.lastModInvite = { name: fullName, url: getInviteUrl(token), expires_at: data?.[0]?.expires_at || null }; renderMain(); showToast("تم إنشاء دعوة مشرفة آمنة من Supabase، وصلاحيتها 72 ساعة 🛡️");
+          appState.lastModInvite = { name: fullName, url: getInviteUrl(token), expires_at: data?.[0]?.expires_at || null }; renderMain(); showToast("تم إنشاء دعوة مشرف آمنة من Supabase، وصلاحيتها 72 ساعة 🛡️");
         }
       }
       const openInvBtn = document.getElementById("createOpenInviteBtn");
@@ -7953,7 +7953,7 @@ async function showDisputeDetail(id, box) {
         const box = document.getElementById("adminOpenInvBox"); if (!box || !supabaseClient) return;
         const r = await supabaseClient.rpc("admin_list_open_invitations");
         if (r.error) { box.textContent = "تعذر تحميل الدعوات: " + r.error.message; return; }
-        const ST = { active: "فعّالة", used: "مستخدمة", revoked: "ملغاة", expired: "منتهية" };
+        const ST = { active: "فعّالة", used: "مستخدم", revoked: "ملغاة", expired: "منتهية" };
         box.innerHTML = (r.data || []).map(x => '<div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-t border-[#E8DACA]"><span>' + esc(String(x.created_at).slice(0, 10)) + ' • ' + (ST[x.state] || esc(x.state)) + (x.accepted_name ? ' • ' + esc(x.accepted_name) : '') + '</span>' + (x.state === "active" ? '<button type="button" class="open-inv-revoke px-2 py-1 rounded bg-rose-100 text-rose-800 font-bold" data-id="' + esc(x.id) + '">إلغاء الرابط</button>' : '') + '</div>').join("") || "لا توجد دعوات مفتوحة بعد.";
         box.querySelectorAll(".open-inv-revoke").forEach(b => { b.onclick = async () => {
           if (!confirm("إلغاء هذا الرابط؟")) return;
@@ -7970,7 +7970,7 @@ async function showDisputeDetail(id, box) {
           if (!supabaseClient) return showToast("خدمة Supabase غير متاحة حالياً", "error");
           const form = document.getElementById("adminAddModForm");
           const perms = Array.from(form.querySelectorAll('input[name="mod_perm"]:checked')).map(c => c.value);
-          if (!perms.length) return showToast("اختاري صلاحية واحدة على الأقل", "error");
+          if (!perms.length) return showToast("اختر صلاحية واحدة على الأقل", "error");
           const scoped = !!(document.getElementById("modOpenScope") || {}).checked;
           const country = scoped ? (document.getElementById("modCountryInput").value || "") : "";
           const region = scoped ? getRegionByCity((document.getElementById("modCityInput").value || "").trim()) : "";
@@ -8201,7 +8201,7 @@ async function showDisputeDetail(id, box) {
   async function refreshAfter() { try { if (typeof syncCoreDataFromSupabase === "function") await syncCoreDataFromSupabase(); renderMain(); } catch (e) {} try { welcomeRefreshBadge(); } catch (e) {} }
   function show(bk) {
     var when = ""; try { when = new Date(bk.scheduled_at).toLocaleString("ar", { dateStyle: "full", timeStyle: "short" }); } catch (e) { when = String(bk.scheduled_at || ""); }
-    var place = bk.location_type === "home" ? "منزل العميل" : "مكان الخبيرة";
+    var place = bk.location_type === "home" ? "منزل العميل" : "مكان مقدم الخدمة";
     openModal(
       '<div class="space-y-3">' +
       '<div class="text-center text-3xl">🔔</div>' +
@@ -8291,15 +8291,15 @@ async function showDisputeDetail(id, box) {
       '<h2 class="text-lg font-extrabold text-[#4A332A] text-center">' + (ok ? "تم تأكيد حجزك" : "تعذّر تأكيد حجزك") + (bk.booking_number ? " #" + esc(String(bk.booking_number)) : "") + '</h2>' +
       '<div class="p-3 rounded-2xl bg-white border text-sm space-y-1">' +
       '<div>💄 الخدمة: <strong>' + esc(bk.service || "") + '</strong></div>' +
-      '<div>👩 الخبيرة: <strong>' + esc(bk.provider_name || "") + '</strong></div>' +
+      '<div>👩 مقدم الخدمة: <strong>' + esc(bk.provider_name || "") + '</strong></div>' +
       '<div>📅 الموعد: <strong>' + esc(fmt(bk.scheduled_at)) + '</strong></div>' +
-      (ok ? "" : '<div class="text-rose-700">اعتذرت الخبيرة عن هذا الحجز، يمكنك اختيار موعد أو خبيرة أخرى.</div>') +
+      (ok ? "" : '<div class="text-rose-700">اعتذرت مقدم الخدمة عن هذا الحجز، يمكنك اختيار موعد أو خبيرة أخرى.</div>') +
       '</div>' +
       '<div class="grid grid-cols-2 gap-2">' +
       '<button type="button" id="g63Msg" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">💬 مراسلة مقدم الخدمة</button>' +
       (ph ? '<a id="g63Tel" href="tel:' + esc(ph.replace(/[^0-9+]/g, "")) + '" class="py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold text-center">📞 ' + esc(ph) + '</a>' : "") +
       (wd ? '<a id="g63Wa" href="https://wa.me/' + esc(wd) + '?text=' + esc(encodeURIComponent(g66WaText(bk))) + '" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-green-100 text-green-900 text-sm font-bold text-center">واتساب</a>' : "") +
-      '</div>' + (ok && !ph ? '<p class="text-[11px] text-[#735447] text-center">لم تضف الخبيرة رقم تواصل، يمكنك مراسلتها هنا.</p>' : "") + '</div>'
+      '</div>' + (ok && !ph ? '<p class="text-[11px] text-[#735447] text-center">لم تضف مقدم الخدمة رقم تواصل، يمكنك مراسلتها هنا.</p>' : "") + '</div>'
     );
     mark(key);
     var m = document.getElementById("g63Msg");
@@ -8309,7 +8309,7 @@ async function showDisputeDetail(id, box) {
     var key = bk.id + ":" + bk.status; if (document.getElementById("g63Banner") || shown[key]) return; shown[key] = 1;
     var ok = bk.status === "confirmed", d = document.createElement("div"); d.id = "g63Banner";
     d.setAttribute("style", "position:fixed;top:0;left:0;right:0;z-index:70;padding:10px 14px;text-align:center;font-weight:700;font-size:13px;cursor:pointer;color:#fff;background:" + (ok ? "#059669" : "#be123c"));
-    d.textContent = (ok ? "✅ أكدت " : "⚠️ اعتذرت ") + (bk.provider_name || "الخبيرة") + (ok ? " حجزك: " : " عن حجزك: ") + fmt(bk.scheduled_at) + " (اضغط للتفاصيل)";
+    d.textContent = (ok ? "✅ أكدت " : "⚠️ اعتذرت ") + (bk.provider_name || "مقدم الخدمة") + (ok ? " حجزك: " : " عن حجزك: ") + fmt(bk.scheduled_at) + " (اضغط للتفاصيل)";
     d.onclick = function () { removeBanner(); mark(key); popup(bk); };
     document.body.appendChild(d);
   }
