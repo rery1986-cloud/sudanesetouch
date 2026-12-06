@@ -120,8 +120,8 @@
     #modalContent{margin:auto}
 
     .community-panel { background: radial-gradient(circle at 12% 20%, rgba(201,142,136,.28) 0 2px, transparent 3px), radial-gradient(circle at 78% 70%, rgba(181,101,74,.18) 0 2px, transparent 3px), linear-gradient(135deg, #B5654A, #C98E88); background-size: 28px 28px, 34px 34px, auto; }
-    .community-panel img { max-width: 320px; width: min(42vw, 320px); object-fit: contain; }
-    @media (max-width: 640px) { .community-panel img { max-width: 220px; width: min(62vw, 220px); } }
+    .community-panel img { max-width: 340px; width: min(42vw, 340px); height: auto; object-fit: contain; border: 0; box-shadow: none; -webkit-mask-image: linear-gradient(to left, transparent 0%, rgba(0,0,0,.72) 18%, #000 38%, #000 100%); mask-image: linear-gradient(to left, transparent 0%, rgba(0,0,0,.72) 18%, #000 38%, #000 100%); }
+    @media (max-width: 640px) { .community-panel img { max-width: 240px; width: min(62vw, 240px); } }
 </style>
   <link rel="stylesheet" href="assets/css/home-market.css" />
 </head>
@@ -4103,44 +4103,51 @@ async function showDisputeDetail(id, box) {
       const activePromos = db.promotions.filter(p => p.is_active);
 
       return `
-        <!-- Hero Banner -->
-        <section class="sudan-pattern border-b border-[#E8DACA]">
-          <div class="max-w-7xl mx-auto px-4 py-8 md:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div class="lg:col-span-7 space-y-5">
-              <!-- Search & Country/City Bar -->
-              <div class="glass-card p-3 rounded-2xl grid grid-cols-1 sm:grid-cols-12 gap-2">
-                <input id="heroCountryFilter" type="search" placeholder="صفِّ الدول بالاسم العربي" class="sm:col-span-12 px-4 py-2 rounded-xl bg-white border border-[#E2D3C1] text-sm focus:outline-none focus:border-[#C98E88]" autocomplete="off" />
-                <select id="heroCountrySelect" class="sm:col-span-3 px-3 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm font-semibold">
-                  ${renderCountryOptions(db.selectedCountry || "SA", true, true)}
-                </select>
-                <select id="heroCitySelect" class="sm:col-span-3 px-3 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm font-semibold">
-                  ${renderCityOptions(db.selectedCountry || "SA", db.selectedCity, false)}
-                </select>
-                <input id="heroSearchInput" type="text" placeholder="ابحث عن منتج أو مقدم خدمة" class="sm:col-span-4 px-4 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm focus:outline-none focus:border-[#C98E88]" />
-                <button id="heroSearchBtn" class="sm:col-span-2 btn-rose py-2.5 px-4 rounded-xl font-bold text-sm">ابحث</button>
-              </div>
+        <!-- G128: Community hero, search, audience and entry cards -->
+        <section class="max-w-7xl mx-auto px-4 pt-5 pb-3">
+          <div class="community-panel rounded-3xl p-5 sm:p-7 text-white flex flex-col sm:flex-row items-center justify-between gap-4 overflow-hidden" dir="rtl">
+            <div class="text-right flex-1 min-w-0">
+              <h1 class="text-xl sm:text-2xl font-extrabold leading-relaxed" style="font-family: Amiri, serif;">السودان واحد يجمعنا وين ما كنا، ولمتنا واحدة</h1>
+              <p class="mt-2 text-sm sm:text-base text-white/90 leading-relaxed">سوق إلكتروني يجمع كل السودانيين من كل دول العالم: متاجر، أسر منتجة، خدمات وبازارات.</p>
             </div>
-            <div class="lg:col-span-5">
-              <div id="heroPromo" role="button" tabindex="0" class="rounded-3xl overflow-hidden shadow-xl border-4 border-white relative cursor-pointer">
-                <img src="${ASSETS.hero}" alt="مجتمع سوداني" class="w-full h-64 sm:h-80 object-cover" />
-                <div class="absolute bottom-3 right-3 left-3 bg-[#4A332A]/85 backdrop-blur text-[#FBF7F2] p-3 rounded-2xl flex items-center justify-between text-xs">
-                  <span>👑 باقات العروس والجرتق</span>
-                  <span class="text-[#E6C98A] font-bold">${approvedProviders.length} مقدم خدمة معتمد</span>
-                </div>
-              </div>
-            </div>
+            <img src="assets/community.png" alt="مجتمع السودانيين" width="946" height="532" loading="eager" />
           </div>
-        </section>
 
-        <section class="max-w-7xl mx-auto px-4 py-5">
-          <div class="community-panel rounded-3xl p-5 sm:p-7 text-white flex flex-col sm:flex-row items-center justify-between gap-5 overflow-hidden">
-            <div class="text-right flex-1">
-              <h2 class="text-xl sm:text-2xl font-extrabold leading-relaxed">السودان واحد يجمعنا وين ما كنا، ولمتنا واحدة</h2>
-              <p class="mt-2 text-sm sm:text-base text-white/90">سوق إلكتروني لكل السودانيين: متاجر، أسر منتجة، خدمات وبازارات.</p>
-            </div>
-            <img src="assets/community.png" alt="مجتمع السودانيين" class="rounded-2xl shadow-lg shrink-0" />
+          <div class="glass-card mt-4 p-3 rounded-2xl grid grid-cols-1 sm:grid-cols-12 gap-2" dir="rtl">
+            <input id="heroCountryFilter" type="search" placeholder="صفِّ الدول بالاسم العربي" class="sm:col-span-3 px-4 py-2.5 rounded-xl bg-white border border-[#E2D3C1] text-sm focus:outline-none focus:border-[#C98E88]" autocomplete="off" />
+            <select id="heroCountrySelect" class="sm:col-span-2 px-3 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm font-semibold">
+              ${renderCountryOptions(db.selectedCountry || "SA", true, true)}
+            </select>
+            <select id="heroCitySelect" class="sm:col-span-2 px-3 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm font-semibold">
+              ${renderCityOptions(db.selectedCountry || "SA", db.selectedCity, false)}
+            </select>
+            <select id="heroTypeSelect" class="sm:col-span-2 px-3 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm font-semibold">
+              <option value="">كل الأنواع</option>
+              ${activeCats.map(c => `<option value="${esc(c.id)}">${esc(c.name_ar)}</option>`).join("")}
+            </select>
+            <input id="heroSearchInput" type="text" placeholder="ابحث عن منتج أو مقدم خدمة" class="sm:col-span-2 px-4 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm focus:outline-none focus:border-[#C98E88]" />
+            <button id="heroSearchBtn" class="sm:col-span-1 btn-rose py-2.5 px-4 rounded-xl font-bold text-sm">ابحث</button>
           </div>
+
           <div id="homeAudienceChips" class="audience-chips flex flex-wrap items-center gap-2 mt-4" aria-label="تصفية الجمهور"></div>
+
+          <div class="mt-4 grid grid-cols-3 gap-2 sm:gap-3" dir="rtl">
+            <a href="/store" data-nav="shop" class="glass-card rounded-2xl p-3 sm:p-4 text-center hover:border-[#C98E88] transition">
+              <span class="text-xl sm:text-2xl" aria-hidden="true">🛍️</span>
+              <strong class="mt-1 block text-xs sm:text-sm text-[#4A332A]">المتجر والمنتجات</strong>
+              <span class="mt-1 block text-[10px] sm:text-xs text-[#735447]">تسوّق من المتاجر</span>
+            </a>
+            <a href="/experts" data-nav="explore" class="glass-card rounded-2xl p-3 sm:p-4 text-center hover:border-[#C98E88] transition">
+              <span class="text-xl sm:text-2xl" aria-hidden="true">✨</span>
+              <strong class="mt-1 block text-xs sm:text-sm text-[#4A332A]">الخدمات</strong>
+              <span class="mt-1 block text-[10px] sm:text-xs text-[#735447]">اعثر على خدمة</span>
+            </a>
+            <a href="/offers" data-nav="offers" class="glass-card rounded-2xl p-3 sm:p-4 text-center hover:border-[#C98E88] transition">
+              <span class="text-xl sm:text-2xl" aria-hidden="true">🎪</span>
+              <strong class="mt-1 block text-xs sm:text-sm text-[#4A332A]">البازارات والعروض</strong>
+              <span class="mt-1 block text-[10px] sm:text-xs text-[#735447]">اكتشف الجديد</span>
+            </a>
+          </div>
         </section>
 
         <div id="homeMarket"></div>
@@ -7441,6 +7448,7 @@ async function showDisputeDetail(id, box) {
         heroBtn.onclick = () => {
           db.selectedCountry = document.getElementById("heroCountrySelect").value;
           db.selectedCity = document.getElementById("heroCitySelect").value;
+          appState.filters.categoryId = document.getElementById("heroTypeSelect").value;
           appState.filters.country = db.selectedCountry;
           appState.filters.city = db.selectedCity;
           appState.filters.q = document.getElementById("heroSearchInput").value.trim();
@@ -7527,7 +7535,6 @@ async function showDisputeDetail(id, box) {
         };
       });
 
-      const heroPromo = document.getElementById("heroPromo"); if (heroPromo) heroPromo.onclick = () => { shopCat = "باقات العروس والجرتق"; navigate("shop", { shopMerchant: null }); window.scrollTo(0, 0); };
       document.querySelectorAll(".cat-card").forEach(c => {
         c.onclick = () => { appState.filters.categoryId = c.dataset.cat; navigate("explore"); };
       });
