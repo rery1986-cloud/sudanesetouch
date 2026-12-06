@@ -57,14 +57,14 @@
       const userId = authData?.user?.id;
       if (!userId) {
         accept.disabled = false;
-        return showToast(window.esc("انتهت الجلسة. سجّلي الدخول مجدداً."), "error");
+        return showToast(window.esc("انتهت الجلسة. سجّل الدخول مجدداً."), "error");
       }
       const { error } = await supabaseClient.from("terms_acceptances").insert(
         missing.map(docType => ({ doc_type: docType, version: VERSION, source: "login_gate" }))
       );
       if (error) {
         accept.disabled = false;
-        return showToast(window.esc("تعذر حفظ الموافقة. حاولي مجدداً."), "error");
+        return showToast(window.esc("تعذر حفظ الموافقة. حاول مجدداً."), "error");
       }
       gate.remove();
       showToast(window.esc("تم حفظ موافقتك ومتابعة الدخول"));
