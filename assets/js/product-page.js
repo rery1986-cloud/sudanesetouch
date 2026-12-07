@@ -90,15 +90,18 @@
     var sold = product.status === "sold";
     var others = products().filter(function (p) { return p.merchant_id === product.merchant_id && String(p.id) !== String(product.id); }).slice(0, 4);
     var ratingHtml = (product.rating_summary || product.rating || product.ratings) && typeof rtLine === "function" ? '<div id="productRating" class="mt-2">' + '<span class="text-xs text-[#735447]">⭐ تقييم المنتج: </span>' + rtLine(product.rating_summary || product.rating || product.ratings) + '</div>' : '<div id="productRating" class="mt-2"></div>';
-    var image = product.image_url ? '<img src="' + escValue(product.image_url) + '" alt="' + escValue(product.name) + '" class="w-full max-h-[30rem] object-contain rounded-2xl bg-white" />' : '<div class="w-full h-72 rounded-2xl bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-6xl">🛍️</div>';
+    var image = '<div class="relative aspect-square w-full max-w-[420px] sm:max-w-[480px] max-h-[420px] sm:max-h-[480px] mx-auto overflow-hidden rounded-2xl bg-[#FBF7F2]">' +
+      (product.image_url ? '<img src="' + escValue(product.image_url) + '" alt="" aria-hidden="true" class="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-30" />' +
+        '<img src="' + escValue(product.image_url) + '" alt="' + escValue(product.name) + '" class="relative z-10 w-full h-full object-contain" />' : '<div class="relative z-10 w-full h-full flex items-center justify-center text-6xl">🛍️</div>') +
+      '</div>';
     main.innerHTML = '<section class="max-w-4xl mx-auto px-4 py-6 space-y-5">' +
       '<div class="flex flex-wrap items-center justify-between gap-2"><button type="button" id="productBackBtn" class="px-3 py-2 rounded-xl bg-white border border-[#E8DACA] text-sm font-bold text-[#4A332A]">← رجوع</button><button type="button" id="productShareBtn" class="px-3 py-2 rounded-xl bg-white border border-[#E8DACA] text-sm font-bold text-[#4A332A]">مشاركة</button></div>' +
-      '<article class="glass-card rounded-2xl overflow-hidden"><div class="p-3 sm:p-5">' + image + '</div><div class="p-4 sm:p-6 space-y-3">' +
+      '<article class="glass-card rounded-2xl overflow-hidden sm:grid sm:grid-cols-2"><div class="p-3 sm:p-5 flex items-start">' + image + '</div><div class="p-4 sm:p-6 space-y-3 min-w-0">' +
       '<h1 class="text-2xl font-extrabold text-[#4A332A]">' + escValue(product.name) + '</h1>' + (typeof window.audienceBadgeHtml === "function" ? window.audienceBadgeHtml(product) : "") +
       '<div class="flex flex-wrap items-center gap-2"><span class="text-xl font-extrabold text-[#6D1A36]">' + escValue(product.price) + ' ' + escValue(product.currency) + '</span><span class="px-2 py-1 rounded-full text-xs font-bold ' + (sold ? 'bg-[#EFE0C3] text-[#735447]' : 'bg-emerald-100 text-emerald-800') + '">' + (sold ? 'تم البيع' : 'متاح') + '</span></div>' +
-      ratingHtml + '<p class="text-sm leading-relaxed text-[#4A332A] whitespace-pre-wrap">' + escValue(product.description || 'لا يوجد وصف لهذا المنتج.') + '</p>' +
+      ratingHtml + (sold ? '<div class="py-2 rounded-xl text-center text-sm font-bold bg-[#EFE0C3] text-[#735447]">هذا المنتج تم بيعه</div>' : '<button type="button" id="productContactBtn" class="btn-primary w-full py-2.5 rounded-xl font-bold text-sm">📞 تواصل مع البائع</button>') +
       '<div class="p-3 rounded-xl bg-white border border-[#E8DACA]"><button type="button" id="productMerchantBtn" class="font-extrabold text-[#4A332A] underline">' + escValue(product.merchantName || 'البائع') + '</button>' + (product.merchantCity ? '<div class="text-xs text-[#735447] mt-1">📍 ' + escValue(product.merchantCity) + '</div>' : '') + '</div>' +
-      (sold ? '<div class="py-2 rounded-xl text-center text-sm font-bold bg-[#EFE0C3] text-[#735447]">هذا المنتج تم بيعه</div>' : '<button type="button" id="productContactBtn" class="btn-primary w-full py-2.5 rounded-xl font-bold text-sm">📞 تواصل مع البائع</button>') +
+      '<p class="text-sm leading-relaxed text-[#4A332A] whitespace-pre-wrap">' + escValue(product.description || 'لا يوجد وصف لهذا المنتج.') + '</p>' +
       '</div></article>' +
       (others.length ? '<section><h2 class="text-lg font-extrabold text-[#4A332A] mb-3">منتجات أخرى من نفس المتجر</h2><div class="grid grid-cols-2 sm:grid-cols-4 gap-3">' + others.map(productCard).join('') + '</div></section>' : '') +
       '</section>';

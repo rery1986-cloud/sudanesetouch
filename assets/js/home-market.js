@@ -58,13 +58,6 @@
     return '<section class="hm-section ' + (extraClass || "") + '"><div class="hm-section-head"><h2>' + title + '</h2></div>' + body + '</section>';
   }
 
-  function doorCards() {
-    return section("", '<div class="hm-doors">' +
-      '<a href="/store" data-nav="shop" class="hm-door hm-door-store"><span class="hm-door-icon">🛍️</span><strong>المتجر</strong><span>منتجات ومتاجر وبازارات من السوق المفتوح</span><b>تصفّح المتجر ←</b></a>' +
-      '<a href="/experts" data-nav="explore" class="hm-door hm-door-services"><span class="hm-door-icon">✨</span><strong>الخدمات</strong><span>مقدمو خدمات الجمال والحرف والخبرات</span><b>اكتشف الخدمات ←</b></a>' +
-      '</div>');
-  }
-
   function categoryStrip(products) {
     var names = [];
     products.forEach(function (product) {
@@ -177,10 +170,10 @@
       var rated = topRatedStores(approvedForRatings, ratings);
 
       if (!root.isConnected) return;
-      root.innerHTML = doorCards() + categoryStrip(products) + latestProducts(products) + featuredStores(featured) + cultureCards(products) + rated;
+      root.innerHTML = categoryStrip(products) + latestProducts(products) + featuredStores(featured) + cultureCards(products) + rated;
       bindStores(root);
     } catch (e) {
-      if (root.isConnected) root.innerHTML = doorCards();
+      if (root.isConnected) root.innerHTML = "";
     }
   }
 
