@@ -930,7 +930,21 @@
           { id: 15, slug: "delivery", name_ar: "التوصيل", icon: "🛵", is_active: true },
           { id: 16, slug: "shipping", name_ar: "الشحن", icon: "📦", is_active: true },
           { id: 17, slug: "photography", name_ar: "التصوير", icon: "📷", is_active: true },
-          { id: 18, slug: "events", name_ar: "تجهيز المناسبات", icon: "🎉", is_active: true }
+          { id: 18, slug: "events", name_ar: "تجهيز المناسبات", icon: "🎉", is_active: true },
+          { id: 19, slug: "salons", name_ar: "صالونات التجميل", icon: "💇‍♀️", desc_ar: "قص وصبغ الشعر، تسريحات، استشوار", is_active: true },
+          { id: 20, slug: "spa-relax", name_ar: "السبا والاسترخاء", icon: "🧖‍♀️", desc_ar: "حمام مغربي، مساج، عناية بالجسم", is_active: true },
+          { id: 21, slug: "women-photography", name_ar: "التصوير النسائي", icon: "📸", desc_ar: "تصوير مناسبات، تصوير شخصي", is_active: true },
+          { id: 22, slug: "men-moroccan-bath", name_ar: "الحمام المغربي للرجال", icon: "🧼", desc_ar: "حمام مغربي، تنظيف الجسم", is_active: true },
+          { id: 23, slug: "men-nails", name_ar: "العناية بالأظافر للرجال", icon: "💅", desc_ar: "مانيكير، بديكير", is_active: true },
+          { id: 24, slug: "men-personal-care", name_ar: "العناية الشخصية للرجال", icon: "🧴", desc_ar: "إزالة شعر، عناية بالجسم", is_active: true },
+          { id: 25, slug: "men-photography", name_ar: "التصوير الرجالي", icon: "📸", desc_ar: "تصوير شخصي، تصوير مناسبات", is_active: true },
+          { id: 26, slug: "transport-moving", name_ar: "النقل والتخليص الجمركي", icon: "🚚", desc_ar: "نقل الأثاث، نقل الأغراض الشخصية، التخليص الجمركي", is_active: true },
+          { id: 27, slug: "home-maintenance", name_ar: "المنازل والصيانة", icon: "🛠️", desc_ar: "تنظيف المنازل والمكاتب والسجاد، مكافحة الحشرات، سباكة، كهرباء، تكييف وتبريد، صيانة الأجهزة، دهانات وديكور، تركيب الأثاث، نقل وترتيب المنازل", is_active: true },
+          { id: 28, slug: "cars", name_ar: "السيارات والمركبات", icon: "🚗", desc_ar: "غسيل، تنظيف وتلميع، صيانة، كهرباء، تغيير زيوت، إصلاح إطارات، سحب، تأجير، فحص قبل الشراء", is_active: true },
+          { id: 29, slug: "professional", name_ar: "المهنية والأعمال", icon: "💼", desc_ar: "تصميم جرافيكي ومواقع، برمجة، تسويق إلكتروني، إدارة حسابات التواصل، تصوير ومونتاج، كتابة وترجمة، محاسبة، استشارات إدارية وقانونية، ترجمة معتمدة", is_active: true },
+          { id: 30, slug: "education", name_ar: "التعليم والتدريب", icon: "🎓", desc_ar: "دروس خصوصية، لغات، قرآن، دورات حاسب، تدريب مهني ومهارات وقيادة", is_active: true },
+          { id: 31, slug: "commercial", name_ar: "الخدمات التجارية", icon: "🏪", desc_ar: "تسويق للمتاجر، إدارة متاجر إلكترونية، تعبئة وتغليف، تخزين، تجهيز الطلبات، إدارة مخزون، مشتريات، توريد للشركات", is_active: true },
+          { id: 32, slug: "care-help", name_ar: "الرعاية والمساعدة", icon: "🤝", desc_ar: "رعاية أطفال، جليسة أطفال، رعاية كبار السن، رعاية حيوانات أليفة، بستنة وتنسيق حدائق", is_active: true }
         ],
         users: [
           { id: 1, full_name: "إدارة منصة لمسة", email: "admin@lamsa.sa", phone_private: "+966500000001", password: null, role: "admin", city: "الرياض", is_active: true, is_demo: true },
@@ -1165,9 +1179,9 @@
     };
 
     const SERVICE_TAB_CATEGORIES = {
-      women: new Set(["henna", "makeup", "hair", "lashes", "brows", "nails", "waxing", "skincare", "bridal"]),
-      men: new Set(["mens-hair-beard", "grooming", "mens-skincare", "massage"]),
-      general: new Set(["delivery", "shipping", "photography", "events", "medical"])
+      women: new Set(["henna", "makeup", "hair", "lashes", "brows", "nails", "waxing", "skincare", "bridal", "salons", "spa-relax", "women-photography"]),
+      men: new Set(["mens-hair-beard", "grooming", "mens-skincare", "massage", "men-moroccan-bath", "men-nails", "men-personal-care", "men-photography"]),
+      general: new Set(["delivery", "shipping", "photography", "events", "medical", "transport-moving", "home-maintenance", "cars", "professional", "education", "commercial", "care-help"])
     };
     const SERVICE_TAB_LABELS = { general: "خدمات عامة", men: "خدمات رجال", women: "خدمات نساء" };
     function serviceTabForSlug(slug) {
@@ -4546,8 +4560,20 @@ async function showDisputeDetail(id, box) {
         }
         return true;
       }).sort((a, b) => (b.is_promoted ? 1 : 0) - (a.is_promoted ? 1 : 0));
+      const activeServiceCategories = db.categories.filter(c => c.is_active && serviceTabForSlug(c.slug) === appState.serviceTab);
 
       return `
+        <style>
+          .service-category-strip,.service-filter-scroll{overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+          .service-category-strip::-webkit-scrollbar,.service-filter-scroll::-webkit-scrollbar{display:none}
+          .service-category-strip{display:flex;flex-wrap:nowrap;gap:.5rem;scroll-snap-type:x mandatory;padding:.25rem 0}
+          .service-filter-scroll{min-width:0;scroll-snap-type:x mandatory}
+          .service-filter-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.5rem;min-width:max-content}
+          .service-filter-field{width:130px;min-width:130px;height:40px;scroll-snap-align:start}
+          .service-filter-name{width:180px;min-width:180px}
+          .service-filter-action,.service-filter-clear{scroll-snap-align:start;white-space:nowrap}
+          @media (min-width:1024px){.service-filter-scroll{overflow:visible}.service-filter-row{min-width:0;width:100%}.service-filter-field{width:auto;min-width:0;flex:1}.service-filter-name{min-width:130px;flex:1.5}.service-filter-action,.service-filter-clear{flex:0 0 auto}}
+        </style>
         <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
           <div class="glass-card p-5 rounded-3xl space-y-4">
             <div class="grid grid-cols-3 gap-2 sm:gap-3" role="tablist" aria-label="تبويبات الخدمات">
@@ -4557,33 +4583,39 @@ async function showDisputeDetail(id, box) {
                 { key: "general", icon: "🌍", title: "خدمات عامة", desc: "توصيل وشحن وتصوير وتجهيز مناسبات وطب وتجميل" }
               ].map(tab => `<button type="button" role="tab" data-service-tab="${tab.key}" class="glass-card min-w-0 rounded-2xl p-2.5 sm:p-4 text-right transition border-2 ${appState.serviceTab === tab.key ? "border-[#C89D54] bg-[#F8E8E5]" : "border-transparent"}" aria-selected="${appState.serviceTab === tab.key ? "true" : "false"}"><span class="block text-lg sm:text-2xl mb-1">${tab.icon}</span><strong class="block text-[11px] sm:text-sm font-extrabold text-[#4A332A]">${tab.title}</strong><span class="block mt-1 text-[9px] sm:text-xs leading-4 text-[#735447]" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${tab.desc}</span></button>`).join("")}
             </div>
-            <h1 class="text-2xl font-extrabold text-[#4A332A]">البحث وتصفية مقدمي الخدمات</h1>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
-              <input id="fltQ" type="text" value="${esc(dr.q)}" placeholder="اسم مقدم الخدمة أو الخدمة..." class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm" />
-              <select id="fltCountry" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm font-semibold">
+            <div class="service-category-strip" dir="rtl" aria-label="تصنيفات هذا القسم">
+              ${activeServiceCategories.length ? activeServiceCategories.map(c => `<button type="button" data-service-category="${c.id}" aria-pressed="${Number(dr.categoryId) === Number(c.id) ? "true" : "false"}" class="service-category-chip snap-start shrink-0 w-[102px] rounded-2xl p-2 text-center border-2 transition ${Number(dr.categoryId) === Number(c.id) ? "border-[#C89D54] bg-[#F8E8E5]" : "border-transparent bg-[#FBF7F2]"}"><span class="flex items-center justify-center w-full aspect-square rounded-xl bg-[#F3EAE0] text-3xl" aria-hidden="true">${esc(c.icon || "✨")}</span><span class="block mt-1 text-[11px] leading-4 font-bold text-[#4A332A]" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(c.name_ar)}</span></button>`).join("") : '<span class="text-xs text-[#735447]">لا توجد تصنيفات مضافة لهذا القسم بعد.</span>'}
+            </div>
+            <div class="service-filter-card-title text-sm font-bold text-[#735447]">البحث وتصفية مقدمي الخدمات</div>
+            <div class="service-filter-scroll" dir="rtl">
+              <div class="service-filter-row">
+              <select id="fltCountry" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs font-semibold">
                 ${renderCountryOptions(dr.country, true)}
               </select>
-              <select id="fltCity" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm">
+              <select id="fltCity" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs">
                 ${renderCityOptions(dr.country || "", dr.city, true)}
               </select>
-              <select id="fltDistrict" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm">
+              <select id="fltDistrict" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs">
             <option value="">كل الأحياء</option>
             ${(dr.city ? districtOptionsFor(dr.city) : Array.from(new Set(db.providerProfiles.filter(x => x.approval_status === "approved" && x.district).map(x => normDistrict(x.district)))).sort()).map(d => `<option value="${esc(d)}" ${dr.district === d ? "selected" : ""}>${esc(d)}</option>`).join("")}
           </select>
-          <select id="fltCat" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm">
-                <option value="">كل التخصصات</option>
+          <select id="fltCat" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs">
+                <option value="">كل التصنيفات</option>
                 ${db.categories.filter(c => c.is_active).map(c => `<option value="${c.id}" ${Number(dr.categoryId) === c.id ? "selected" : ""}>${c.name_ar}</option>`).join("")}
               </select>
-              <input id="fltPrice" type="number" value="${dr.maxPrice}" placeholder="أقصى سعر (${getCountryObj(db.selectedCountry || "SA").currency})" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm" />
-              <select id="fltRating" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm">
+              <select id="fltRating" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs">
                 <option value="">كل التقييمات</option>
                 <option value="4.5" ${dr.minRating === "4.5" ? "selected" : ""}>4.5 نجوم فأعلى</option>
                 <option value="4" ${dr.minRating === "4" ? "selected" : ""}>4.0 نجوم فأعلى</option>
               </select>
+              <input id="fltQ" type="text" value="${esc(dr.q)}" placeholder="اسم مقدم الخدمة أو الخدمة..." class="service-filter-field service-filter-name px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs" />
+              <input id="fltPrice" type="number" value="${dr.maxPrice}" placeholder="أقصى سعر (${getCountryObj(db.selectedCountry || "SA").currency})" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs" />
+              <button id="searchNowBtn" aria-label="بحث في مقدمي الخدمات" class="btn-primary service-filter-action px-4 py-2 rounded-xl text-xs font-bold">🔍</button>
+              <button id="clearFiltersBtn" class="service-filter-clear text-[#B3746E] font-bold text-xs hover:underline">مسح</button>
+              </div>
             </div>
             <div class="flex items-center justify-between text-xs text-[#735447]">
               <span>النتائج المطابقة: <strong>${results.length}</strong> مقدم خدمة معتمد</span>
-              <span class="flex items-center gap-3"><button id="searchNowBtn" class="btn-primary px-5 py-2 rounded-xl text-sm font-bold">🔍 ابحث الآن</button><button id="clearFiltersBtn" class="text-[#B3746E] font-bold hover:underline">مسح الفلاتر</button></span>
             </div>
           </div>
 
@@ -5424,7 +5456,7 @@ async function showDisputeDetail(id, box) {
               <div class="space-y-2">
                 <span class="text-xs font-bold text-[#735447]">التخصصات</span>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  ${db.categories.filter(c => c.is_active).map(c => `<label class="flex items-center gap-2 p-2 rounded-xl bg-[#FBF7F2] border border-[#E8DACA] text-xs font-semibold"><input type="checkbox" name="service_category" value="${esc(c.name_ar)}" ${Array.isArray(p.specialties) && p.specialties.includes(c.name_ar) ? "checked" : ""} class="h-4 w-4 accent-[#6D1A36]" />${esc(c.icon || "✨")} ${esc(c.name_ar)}</label>`).join("")}
+                  ${db.categories.filter(c => c.is_active).map(c => `<label class="flex items-start gap-2 p-2 rounded-xl bg-[#FBF7F2] border border-[#E8DACA] text-xs font-semibold"><input type="checkbox" name="service_category" value="${esc(c.name_ar)}" ${Array.isArray(p.specialties) && p.specialties.includes(c.name_ar) ? "checked" : ""} class="h-4 w-4 mt-0.5 shrink-0 accent-[#6D1A36]" /><span><span class="block">${esc(c.icon || "✨")} ${esc(c.name_ar)}</span>${c.desc_ar ? `<span class="block mt-0.5 text-[10px] leading-4 font-normal text-[#735447]">${esc(c.desc_ar)}</span>` : ""}</span></label>`).join("")}
                 </div>
               </div>
               <textarea name="bio" rows="2" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="نبذة عن خبرتك">${esc(p.bio)}</textarea>
@@ -5437,6 +5469,7 @@ async function showDisputeDetail(id, box) {
               <select name="category_id" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm">
                 ${db.categories.filter(c => c.is_active).map(c => `<option value="${c.id}">${c.name_ar}</option>`).join("")}
               </select>
+              <div id="addServiceCategoryDesc" class="text-[11px] leading-4 text-[#735447]" aria-live="polite"></div>
               <input name="title" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="اسم الخدمة" required />
               <div class="grid grid-cols-2 gap-2">
                 <input name="price_sar" type="number" min="0" step="0.01" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="السعر (${currencyForProvider(p)})" required />
@@ -7705,7 +7738,16 @@ async function showDisputeDetail(id, box) {
 
       // Explore service tabs and filters
       document.querySelectorAll("[data-service-tab]").forEach(b => {
-        b.onclick = () => { appState.serviceTab = b.dataset.serviceTab || "general"; appState.fdraft = null; renderMain(); };
+        b.onclick = () => { appState.serviceTab = b.dataset.serviceTab || "general"; appState.filters.categoryId = ""; appState.fdraft = null; renderMain(); };
+      });
+      document.querySelectorAll("[data-service-category]").forEach(b => {
+        b.onclick = () => {
+          const id = String(b.dataset.serviceCategory || "");
+          appState.filters.categoryId = String(appState.filters.categoryId || "") === id ? "" : id;
+          appState.fdraft = null;
+          renderMain();
+          setTimeout(() => { const selected = document.querySelector(`[data-service-category="${id}"]`); if (selected && appState.filters.categoryId === id) selected.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); }, 0);
+        };
       });
       // Explore filters
       const exGet = id => { const el = document.getElementById(id); return el ? el.value : "" };
@@ -7817,6 +7859,10 @@ async function showDisputeDetail(id, box) {
       document.querySelectorAll(".svc-retry-btn").forEach(b => { b.onclick = async () => { const s = db.services.find(x => x.id === Number(b.dataset.svcRetry)); const p0 = s && db.providerProfiles.find(x => x.id === s.provider_id); if (!s || !p0) return; b.disabled = true; const ok = await persistServiceToSupabase(s, p0); if (ok) { saveDB(); renderMain(); showToast("✓ تم حفظ الخدمة على الخادم"); } else { b.disabled = false; showSvcSaveBanner(s, p0); } }; });
       const addSvcForm = document.getElementById("addServiceForm");
       if (addSvcForm) {
+        const svcCatSelect = addSvcForm.querySelector('select[name="category_id"]');
+        const svcCatDesc = document.getElementById("addServiceCategoryDesc");
+        const updateSvcCatDesc = () => { const cat = db.categories.find(c => Number(c.id) === Number(svcCatSelect && svcCatSelect.value)); if (svcCatDesc) svcCatDesc.textContent = cat && cat.desc_ar ? cat.desc_ar : ""; };
+        if (svcCatSelect) { svcCatSelect.addEventListener("change", updateSvcCatDesc); updateSvcCatDesc(); }
         addSvcForm.onsubmit = async e => {
           e.preventDefault(); const sbtn = e.target.querySelector("button[type=submit]"); if (sbtn) { if (sbtn.disabled) return; sbtn.disabled = true; }
           const fd = new FormData(e.target);
