@@ -142,6 +142,38 @@
     @media (min-width: 640px) {
       .header-user-menu, .header-guest-menu { display: none !important; }
     }
+    .shop-search-shell { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; }
+    .shop-search-shell #shopSearch { flex: 1 1 auto; min-width: 0; height: 50px; padding-left: 52px; padding-right: 48px; }
+    .shop-search-shell #shopSearchBtn { position: absolute; left: 6px; top: 6px; width: 38px; height: 38px; padding: 0; border-radius: 12px; background: #4A332A; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1.05rem; }
+    .shop-country-trigger { position: absolute; right: 6px; top: 6px; z-index: 2; width: 38px; height: 38px; border: 0; background: transparent; color: #4A332A; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 1.2rem; cursor: pointer; }
+    .shop-country-native { position: absolute; right: 6px; top: 6px; width: 38px; height: 38px; opacity: 0; cursor: pointer; z-index: 3; }
+    .shop-filter-strip { min-width: 0; }
+    .shop-filter-strip > div { min-width: 0; }
+    #shopAudienceChips, #shopCatChips { display: flex; flex-wrap: nowrap; align-items: center; gap: 18px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 7px; }
+    #shopAudienceChips::-webkit-scrollbar, #shopCatChips::-webkit-scrollbar { display: none; }
+    #shopAudienceChips button, #shopCatChips button { flex: 0 0 auto; border: 0 !important; background: transparent !important; color: #735447 !important; border-radius: 0 !important; padding: 5px 1px !important; position: relative; white-space: nowrap; }
+    #shopAudienceChips button:hover, #shopCatChips button:hover { color: #4A332A !important; }
+    #shopAudienceChips button.bg-\[\#4A332A\], #shopCatChips button.bg-\[\#4A332A\] { color: #4A332A !important; }
+    #shopAudienceChips button.bg-\[\#4A332A\]::after, #shopCatChips button.bg-\[\#4A332A\]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px; background: #C89D54; }
+    .shop-category-icons { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, minmax(118px, auto)); grid-auto-columns: 92px; gap: 12px 10px; overflow-x: auto; scrollbar-width: thin; padding: 2px 2px 8px; }
+    .shop-category-icons::-webkit-scrollbar { height: 5px; }
+    .shop-category-icons button { width: 92px; min-width: 92px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #735447; }
+    .shop-category-icons .shop-cat-icon-circle { width: 64px; height: 64px; border-radius: 999px; background: #F3EAE0; display: inline-flex; align-items: center; justify-content: center; font-size: 1.8rem; border: 2px solid transparent; }
+    .shop-category-icons button[data-selected="1"] .shop-cat-icon-circle { border-color: #C89D54; box-shadow: 0 0 0 2px rgba(200,157,84,.15); }
+    .shop-category-icons button[data-selected="1"] .shop-cat-name { color: #4A332A; font-weight: 800; }
+    .shop-cat-name { width: 92px; font-size: 11px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+    @media (max-width: 767px) {
+      .shop-page-shell { padding-left: 12px !important; padding-right: 12px !important; padding-top: 18px !important; }
+      .shop-page-title { font-size: 1.35rem; }
+      .shop-search-shell #shopSearch { height: 50px; border-radius: 16px; }
+      .shop-filter-strip { margin-top: 2px; }
+      .shop-category-icons { margin-left: -2px; margin-right: -2px; }
+    }
+    @media (min-width: 768px) {
+      .shop-search-shell { max-width: 420px; }
+      .shop-filter-strip { flex: 1 1 100%; order: 3; }
+      .shop-category-icons { grid-template-rows: repeat(2, minmax(110px, auto)); }
+    }
 </style>
   <link rel="stylesheet" href="assets/css/home-market.css" />
 </head>
@@ -1295,13 +1327,22 @@
     }
     function renderShop() {
       return `
-        <section class="max-w-6xl mx-auto px-4 py-8 space-y-5">
+        <section class="shop-page-shell max-w-6xl mx-auto px-4 py-8 space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <h1 class="text-2xl font-extrabold text-[#4A332A]">🛍️ المتجر</h1>
-            <select id="shopCountry" class="px-3 py-2 rounded-xl bg-white border text-sm"><option value="">🌍 الكل</option>${COUNTRY_LIST.map(c => `<option value="${c.code}">${c.flag} ${c.name}</option>`).join("")}</select>
-            <input id="shopSearch" placeholder="ابحث: منتج، متجر، دولة، مدينة..." enterkeyhint="search" class="px-3 py-2 rounded-xl bg-white border text-sm w-full sm:w-64" /><button id="shopSearchBtn" type="button" class="btn-rose px-4 py-2 rounded-xl font-bold text-sm">ابحث</button>
+            <h1 class="shop-page-title text-2xl font-extrabold text-[#4A332A]">🛍️ المتجر</h1>
+            <div class="shop-search-shell order-3 sm:order-none">
+              <input id="shopSearch" placeholder="ابحث: منتج، متجر، دولة، مدينة..." enterkeyhint="search" class="px-3 py-2 rounded-xl bg-white border text-sm w-full" />
+              <button id="shopCountryTrigger" type="button" class="shop-country-trigger" title="اختيار الدولة" aria-label="اختيار الدولة">🌍</button>
+              <select id="shopCountry" class="shop-country-native" aria-label="اختيار الدولة"><option value="">🌍 الكل</option>${COUNTRY_LIST.map(c => `<option value="${c.code}">${c.flag} ${c.name}</option>`).join("")}</select>
+              <button id="shopSearchBtn" type="button" title="ابحث" aria-label="ابحث">🔍</button>
+            </div>
+            <div class="shop-filter-strip order-4 w-full">
+              <div id="shopAudienceChips"></div>
+              <div id="shopCatChips"></div>
+            </div>
           </div>
-          <div id="shopCatChips" class="flex flex-wrap items-center gap-2"></div><div id="shopStoreHead"></div><div id="shopGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"><p class="text-sm text-[#735447]">جاري التحميل...</p></div>
+          <div id="shopCatIcons" class="shop-category-icons" aria-label="تصنيفات المتجر"></div>
+          <div id="shopStoreHead"></div><div id="shopGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"><p class="text-sm text-[#735447]">جاري التحميل...</p></div>
         </section>`;
     }
     function storeQrHtml(m) { return m.merchantQr ? '<div class="mt-2 inline-block text-center"><img src="' + esc(m.merchantQr) + '" alt="QR" class="w-24 h-24 rounded-xl border border-[#E8DACA] bg-white object-contain" /><div class="text-[10px] text-[#735447] mt-1">امسحي الرمز لزيارة حسابنا</div></div>' : ""; }
@@ -1363,8 +1404,12 @@
     function drawShop() {
       const grid = document.getElementById("shopGrid"); if (!grid) return;
       const chips = document.getElementById("shopCatChips");
-      if (chips) { chips.innerHTML = ["", ...SHOP_CATS].map(c => '<button type="button" data-shop-cat="' + esc(c) + '" class="px-3 py-1.5 rounded-full text-xs font-bold border ' + (c === shopCat ? "bg-[#4A332A] text-white border-[#4A332A]" : "bg-white text-[#4A332A] border-[#E8DACA]") + '">' + (c ? catLbl(c) : "🛍️ الكل") + "</button>").join("");
+      if (chips) { chips.innerHTML = ["", ...SHOP_CATS].map(c => '<button type="button" data-shop-cat="' + esc(c) + '" class="text-sm font-extrabold ' + (c === shopCat ? "bg-[#4A332A]" : "") + '">' + (c ? catLbl(c) : "الكل") + "</button>").join("");
         chips.querySelectorAll("[data-shop-cat]").forEach(b => { b.onclick = () => { shopCat = b.dataset.shopCat; drawShop(); }; }); }
+      const icons = document.getElementById("shopCatIcons");
+      if (icons) { icons.innerHTML = ["", ...SHOP_CATS].map(c => '<button type="button" data-shop-cat-icon="' + esc(c) + '" data-selected="' + (c === shopCat ? "1" : "0") + '" aria-label="' + esc(c ? catLbl(c) : "الكل") + '"><span class="shop-cat-icon-circle">' + (c ? (SHOP_CAT_ICON[c] || "✨") : "🛍️") + '</span><span class="shop-cat-name">' + (c ? catLbl(c) : "الكل") + "</span></button>").join("");
+        icons.querySelectorAll("[data-shop-cat-icon]").forEach(b => { b.onclick = () => { shopCat = b.dataset.shopCatIcon; drawShop(); }; });
+      }
       if (shopCat === "براندات" && !appState.shopMerchant && supabaseClient) { drawShopBrands(grid); return; }
       const q = (document.getElementById("shopSearch")?.value || "").trim().toLowerCase();
       const qt = normAr(q).split(/\s+/).filter(Boolean); const cSel = document.getElementById("shopCountry")?.value || "";
@@ -1739,7 +1784,7 @@ function purgeDemoProv() {
       box.querySelectorAll("[data-home-brand]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.homeBrand }); window.scrollTo(0, 0); }; });
     }
     async function loadShop() {
-      const search = document.getElementById("shopSearch"); if (search) { search.oninput = drawShop; search.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); drawShop(); search.blur(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); } }; } const shopBtn = document.getElementById("shopSearchBtn"); if (shopBtn) shopBtn.onclick = () => { drawShop(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); }; const shopSel = document.getElementById("shopCountry"); if (shopSel) shopSel.onchange = drawShop;
+      const search = document.getElementById("shopSearch"); if (search) { search.oninput = drawShop; search.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); drawShop(); search.blur(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); } }; } const shopBtn = document.getElementById("shopSearchBtn"); if (shopBtn) shopBtn.onclick = () => { drawShop(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); }; const shopSel = document.getElementById("shopCountry"); const shopCountryIcon = document.getElementById("shopCountryTrigger"); if (shopSel) { shopSel.onchange = () => { const c = COUNTRY_LIST.find(x => x.code === shopSel.value); if (shopCountryIcon) shopCountryIcon.textContent = c ? c.flag : "🌍"; drawShop(); }; if (shopCountryIcon) shopCountryIcon.onclick = () => { if (shopSel.showPicker) shopSel.showPicker(); else shopSel.click(); }; }
       if (!supabaseClient) return;
       const pr = await supabaseClient.from("products").select("id, merchant_id, name, description, category, audience, price, currency, image_url, status").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(200);
       const grid = document.getElementById("shopGrid");
