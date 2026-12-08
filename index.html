@@ -1196,6 +1196,28 @@
       const knownSlug = SERVICE_TAB_CATEGORIES.women.has(rawSlug) || SERVICE_TAB_CATEGORIES.men.has(rawSlug) || SERVICE_TAB_CATEGORIES.general.has(rawSlug);
       return serviceTabForSlug(knownSlug ? rawSlug : ((cat && cat.slug) || rawSlug));
     }
+    function normalizeProviderName(value) {
+      return String(value || "").trim().toLowerCase().replace(/[أإآٱ]/g, "ا").replace(/[ؤ]/g, "و").replace(/[ئ]/g, "ي").replace(/\s+/g, " ");
+    }
+    function providerHasPhoto(p) {
+      const src = String(p && p.avatar_url || "").trim();
+      return !!src && !/assets\/hero\.jpg$/.test(src);
+    }
+    function providerTabsAndCategories(p, services) {
+      const tabs = new Set();
+      const categoryIds = new Set();
+      (services || []).forEach(s => {
+        const tab = serviceTabForService(s);
+        tabs.add(tab);
+        if (s.category_id != null) categoryIds.add(Number(s.category_id));
+      });
+      (Array.isArray(p && p.specialties) ? p.specialties : []).forEach(name => {
+        const cat = db.categories.find(c => String(c.name_ar || "") === String(name || ""));
+        if (cat) { tabs.add(serviceTabForSlug(cat.slug)); categoryIds.add(Number(cat.id)); }
+      });
+      if (!tabs.size) tabs.add("women");
+      return { tabs, categoryIds };
+    }
     function bindServiceCategoryGroups() {
       document.querySelectorAll('form [name="service_category"]').forEach(function () {
         const form = this.closest("form");
@@ -2815,6 +2837,7 @@ async function showAdminUserDetail(uid) {
 
     const CORE_REMOTE_ID_OFFSET = 1000000000;
     let coreSyncInFlight = null;
+    let coreSyncSucceeded = false;
     function remoteUiId(rawId) { const n = Number(rawId); return Number.isFinite(n) ? CORE_REMOTE_ID_OFFSET + n : rawId; }
     async function sha256Hex(value) { const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)); return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join(""); }
     function createSecureInviteToken() { const bytes = new Uint8Array(32); crypto.getRandomValues(bytes); return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(""); }
@@ -3068,9 +3091,18 @@ async function showDisputeDetail(id, box) {
         if (p && !p.is_demo) p.reviews_count = db.reviews.filter(r => r.provider_id === id && !r.is_hidden).length;
       });
     }
+    const VISITOR_PROVIDER_COLUMNS = "id, display_name, bio, service_categories, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, created_at";
+    const VISITOR_SERVICE_COLUMNS = "id, provider_id, title, description, category, price, currency, duration_minutes, image_url, discount_percent, ends_at, status, audience";
     async function selProv(cols) {
       let r = await supabaseClient.from("service_providers").select(cols);
-      if (r.error && /permission denied/i.test(r.error.message || "")) r = await supabaseClient.from("service_providers").select(cols.replace("id, user_id,", "id,"));
+      if (r.error && /permission denied/i.test(r.error.message || "") && !(currentUser() && currentUser().auth_user_id)) {
+        r = await supabaseClient.from("service_providers").select(VISITOR_PROVIDER_COLUMNS);
+      }
+      return r;
+    }
+    async function selPublishedServices() {
+      let r = await supabaseClient.from("service_offers").select("*").eq("status", "published");
+      if (r.error && /permission denied/i.test(r.error.message || "")) r = await supabaseClient.from("service_offers").select(VISITOR_SERVICE_COLUMNS).eq("status", "published");
       return r;
     }
     async function syncCoreDataFromSupabase() {
@@ -3078,12 +3110,17 @@ async function showDisputeDetail(id, box) {
       if (coreSyncInFlight) return coreSyncInFlight;
       coreSyncInFlight = (async () => {
         try {
-          const [{ data: remoteProviders, error: pe }, { data: remoteServices, error: se }, { data: remoteWorks }] = await Promise.all([
+          const [{ data: remoteProviders, error: pe }, { data: remoteServices, error: se }, { data: remoteWorks }, { data: merchantRows }, { data: merchantProducts }] = await Promise.all([
             selProv("id, user_id, display_name, bio, service_categories, contact_phone, working_hours, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused"),
-            supabaseClient.from("service_offers").select("*").eq("status", "published"),
-            supabaseClient.from("portfolio_items").select("id, provider_id, image_url, caption, created_at")
+            selPublishedServices(),
+            supabaseClient.from("portfolio_items").select("id, provider_id, image_url, caption, created_at"),
+            supabaseClient.from("merchants").select("id, business_name, display_name"),
+            supabaseClient.from("products").select("merchant_id, status").in("status", ["published", "sold"])
           ]);
           if (pe || se) { console.warn("Supabase core read unavailable:", pe?.message || se?.message); return false; }
+          const liveMerchantIds = new Set((merchantProducts || []).map(x => String(x.merchant_id)));
+          const merchantNames = new Set((merchantRows || []).filter(x => liveMerchantIds.has(String(x.id))).flatMap(x => [x.business_name, x.display_name]).map(normalizeProviderName).filter(Boolean));
+          const explicitStoreProviderIds = new Set(["901c4a08", "1e308d43", "2be3fec4"]);
           const authToLocal = new Map(db.users.filter(u => u.auth_user_id).map(u => [u.auth_user_id, u.id]));
           (remoteProviders || []).forEach(row => {
             const localUserId0 = authToLocal.get(row.user_id) || null;
@@ -3091,7 +3128,9 @@ async function showDisputeDetail(id, box) {
             const localUserId = localUserId0 || local?.user_id || null;
             if (!local) { local = { id: db.providerProfiles.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1, user_id: localUserId }; db.providerProfiles.push(local); }
             const cityName = row.city || local.city || "";
-            Object.assign(local, { subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", contact_phone: row.contact_phone || local.contact_phone || "", working_hours: row.working_hours || local.working_hours || "", specialties: Array.isArray(row.service_categories) ? row.service_categories : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ASSETS.hero), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false });
+            const normalizedName = normalizeProviderName(row.display_name);
+            const isStoreProvider = explicitStoreProviderIds.has(String(row.id).slice(0, 8)) || merchantNames.has(normalizedName);
+            Object.assign(local, { subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", contact_phone: row.contact_phone || local.contact_phone || "", working_hours: row.working_hours || local.working_hours || "", specialties: Array.isArray(row.service_categories) ? row.service_categories : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ""), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false, is_store_provider: isStoreProvider });
           });
           if (Array.isArray(remoteProviders)) {
             const remoteIds = new Set(remoteProviders.map(r => r.id));
@@ -3113,6 +3152,7 @@ async function showDisputeDetail(id, box) {
             if (!local) { local = { id: db.portfolio.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1 }; db.portfolio.push(local); }
             Object.assign(local, { supabase_id: row.id, provider_id: provider.id, category_id: local.category_id || 1, title: row.caption || "عمل من المعرض", caption: row.caption || "", media_type: "image", media_url: row.image_url, is_promoted: false, is_demo: false });
           });
+          coreSyncSucceeded = true;
           const { data: authData } = await supabaseClient.auth.getUser();
           if (authData?.user?.id) {
             const meCust = await supabaseClient.from("customers").select("id").eq("user_id", authData.user.id).maybeSingle();
@@ -4439,15 +4479,22 @@ async function showDisputeDetail(id, box) {
       `;
     }
 
+    function providerAvatarMarkup(p, classes) {
+      if (providerHasPhoto(p)) return `<img src="${esc(p.avatar_url)}" alt="${esc(p.display_name)}" class="${classes} object-cover" />`;
+      const initial = String(p && p.display_name || "م").trim().charAt(0) || "م";
+      return `<div class="${classes} bg-gradient-to-br from-[#6D1A36] via-[#B3746E] to-[#E6C98A] flex items-center justify-center text-white text-5xl font-extrabold" aria-label="${esc(p.display_name)}">${esc(initial)}</div>`;
+    }
     function renderProviderCard(p) {
-      const svcs = db.services.filter(s => s.provider_id === p.id && (!window.audienceMatches || window.audienceMatches(s)));
+      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && (!window.audienceMatches || window.audienceMatches(s)));
       const minPrice = svcs.length ? Math.min(...svcs.map(s => s.price_sar)) : null;
       const isFav = db.favorites.includes(p.id);
+      const isOwner = !!(currentUser() && currentUser().auth_user_id && p.auth_user_id === currentUser().auth_user_id);
+      const bioEmpty = !String(p.bio || "").trim();
       return `
         <div class="glass-card rounded-3xl overflow-hidden flex flex-col justify-between hover:shadow-xl transition">
           <div>
             <div class="relative h-44">
-              <img src="${providerPhoto(p)}" alt="${esc(p.display_name)}" class="${providerPhotoCls(p, 'w-full h-full object-cover')}" />
+              ${providerAvatarMarkup(p, 'w-full h-full')}
               ${p.is_promoted ? `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-full badge-gold text-[11px] font-bold shadow">✨ إعلان مميز</span>` : ""}
               <button data-fav="${p.id}" class="fav-btn absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 flex items-center justify-center shadow text-sm">${isFav ? "❤️" : "🤍"}</button>
             </div>
@@ -4457,14 +4504,18 @@ async function showDisputeDetail(id, box) {
                 <span class="shrink-0 text-xs font-bold bg-[#EFE0C3] px-2 py-0.5 rounded-lg">★ ${p.avg_rating || "جديد"}</span>
               </div>
               <p class="text-xs text-[#735447]">${getCountryObj(p.country || getCountryByCity(p.city)).flag} ${esc(p.city)} · ${p.reviews_count || 0} تقييمًا · ${p.completed_bookings_count || 0} حجزاً</p>
+              ${bioEmpty ? '<p class="text-xs font-bold text-[#6D1A36]">الملف قيد الاستكمال</p><p class="text-[11px] text-[#735447]">ستضيف صاحبة الملف نبذتها وخدماتها قريباً</p>' : ''}
               <div class="flex flex-wrap gap-1">
-                ${p.specialties.slice(0, 2).map(sp => `<span class="px-2 py-0.5 rounded-md bg-[#F3EAE0] text-[11px] text-[#4A332A]">${esc(sp)}</span>`).join("")}
+                ${(Array.isArray(p.specialties) ? p.specialties : []).slice(0, 2).map(sp => `<span class="px-2 py-0.5 rounded-md bg-[#F3EAE0] text-[11px] text-[#4A332A]">${esc(sp)}</span>`).join("")}
               </div>
             </div>
           </div>
           <div class="px-4 pb-4 pt-2 border-t border-[#F3EAE0] flex items-center justify-between">
             <span class="text-xs font-bold text-[#B3746E]">${minPrice !== null ? `تبدأ من ${minPrice} ${currencyForProvider(p)}` : "تواصل للاستفسار"}</span>
-            <button data-provider="${p.id}" class="view-provider-btn btn-primary px-3 py-1.5 rounded-xl text-xs font-bold">عرض الملف والحجز</button>
+            <div class="flex flex-wrap justify-end gap-2">
+              ${isOwner ? '<a href="/dashboard" data-nav="dashboard" class="px-3 py-1.5 rounded-xl border border-[#C89D54] text-[#4A332A] text-xs font-bold">إكمال/تعديل ملفي</a>' : ''}
+              <button data-provider="${p.id}" class="view-provider-btn btn-primary px-3 py-1.5 rounded-xl text-xs font-bold">${minPrice !== null ? "عرض الملف والحجز" : "عرض الملف"}</button>
+            </div>
           </div>
         </div>
       `;
@@ -4541,22 +4592,21 @@ async function showDisputeDetail(id, box) {
       const dr = (appState.fdraft && appState.fdraft.base === JSON.stringify(f)) ? appState.fdraft.v : f;
       const results = db.providerProfiles.filter(p => {
         const u = db.users.find(x => x.id === p.user_id);
-        if (p.approval_status !== "approved" || !(p.is_demo || (u ? u.is_active : !!p.supabase_id)) || p.subscription_paused) return false;
+        if (p.approval_status !== "approved" || !(coreSyncSucceeded ? p.supabase_id : (p.is_demo || (u ? u.is_active : !!p.supabase_id))) || p.subscription_paused || p.is_store_provider) return false;
         const pCountry = p.country || getCountryByCity(p.city);
         if (f.country && pCountry !== f.country) return false;
         if (f.city && p.city !== f.city) return false;
         if (f.district && normDistrict(p.district) !== f.district) return false;
         if (f.minRating && p.avg_rating < Number(f.minRating)) return false;
-        let svcs = db.services.filter(s => s.provider_id === p.id && (!window.audienceMatches || window.audienceMatches(s)));
-        svcs = svcs.filter(s => serviceTabForService(s) === appState.serviceTab);
-        if (!svcs.length) return false;
-        if (window.stAudience && window.stAudience() !== "all" && !svcs.length) return false;
-        if (f.categoryId && !svcs.some(s => s.category_id === Number(f.categoryId))) return false;
-        if (f.maxPrice && !svcs.some(s => s.price_sar <= Number(f.maxPrice))) return false;
+        const liveSvcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && (!window.audienceMatches || window.audienceMatches(s)));
+        const { tabs, categoryIds } = providerTabsAndCategories(p, liveSvcs);
+        if (!tabs.has(appState.serviceTab)) return false;
+        if (f.categoryId && !categoryIds.has(Number(f.categoryId))) return false;
+        if (f.maxPrice && !liveSvcs.some(s => s.price_sar <= Number(f.maxPrice))) return false;
         if (f.q) {
           const q = f.q.toLowerCase();
-          const inProfile = p.display_name.toLowerCase().includes(q) || p.bio.toLowerCase().includes(q);
-          const inSvcs = svcs.some(s => s.title.toLowerCase().includes(q));
+          const inProfile = String(p.display_name || "").toLowerCase().includes(q) || String(p.bio || "").toLowerCase().includes(q);
+          const inSvcs = liveSvcs.some(s => String(s.title || "").toLowerCase().includes(q));
           if (!inProfile && !inSvcs) return false;
         }
         return true;
@@ -4893,9 +4943,11 @@ async function showDisputeDetail(id, box) {
     function renderProviderDetail() {
       const p = db.providerProfiles.find(x => x.id === appState.selectedProviderId);
       if (!p) return `<div class="p-8 text-center">لم يتم العثور على مقدم الخدمة.</div>`;
-      const svcs = db.services.filter(s => s.provider_id === p.id);
+      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
       const works = db.portfolio.filter(w => w.provider_id === p.id);
       const revs = db.reviews.filter(r => r.provider_id === p.id && !r.is_hidden);
+      const isOwner = !!(currentUser() && currentUser().auth_user_id && p.auth_user_id === currentUser().auth_user_id);
+      const bioEmpty = !String(p.bio || "").trim();
 
       return `
         <section class="max-w-6xl mx-auto px-4 py-8 space-y-8">
@@ -4903,7 +4955,7 @@ async function showDisputeDetail(id, box) {
 
           <!-- Profile Header -->
           <div class="glass-card rounded-3xl p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-            <img src="${providerPhoto(p)}" class="${providerPhotoCls(p, 'md:col-span-4 w-full h-64 object-cover rounded-2xl shadow')}" />
+            ${providerAvatarMarkup(p, 'md:col-span-4 w-full h-64 rounded-2xl shadow')}
             <div class="md:col-span-8 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-[#4A332A]">${esc(p.display_name)} ${p.is_demo ? '<span class="mr-1 px-2 py-0.5 rounded-full bg-[#EFE0C3] text-[#4A332A] text-[10px] font-bold">نموذج</span>' : ""}</h1>
@@ -4914,12 +4966,13 @@ async function showDisputeDetail(id, box) {
               </div>
               <p class="text-sm font-semibold text-[#735447]">📍 ${esc(p.city)} · ${p.reviews_count || 0} تقييمًا · ${p.completed_bookings_count || 0} حجزاً • 🕒 ${esc(p.working_hours || "حسب الاتفاق")}</p>
               ${svcs.length ? `<p class="text-sm font-extrabold text-[#6D1A36]">تبدأ الخدمات من ${Math.min(...svcs.map(x => Number(x.price_sar) || 0))} ${currencyForProvider(p)}</p>` : ""}
-              <p class="text-sm leading-relaxed text-[#4A332A]">${esc(p.bio)}</p>
+              ${bioEmpty ? '<div class="text-sm leading-relaxed text-[#6D1A36] font-bold">الملف قيد الاستكمال</div><p class="text-xs text-[#735447]">ستضيف صاحبة الملف نبذتها وخدماتها قريباً</p>' : `<p class="text-sm leading-relaxed text-[#4A332A]">${esc(p.bio)}</p>`}
               <div class="flex flex-wrap gap-2">
-                ${p.specialties.map(sp => `<span class="px-3 py-1 rounded-xl bg-[#F3EAE0] text-xs font-bold text-[#4A332A]">${esc(sp)}</span>`).join("")}
+                ${(Array.isArray(p.specialties) ? p.specialties : []).map(sp => `<span class="px-3 py-1 rounded-xl bg-[#F3EAE0] text-xs font-bold text-[#4A332A]">${esc(sp)}</span>`).join("")}
               </div>
               <div class="pt-2 flex flex-wrap gap-3">
-                <button type="button" id="provBookScroll" class="btn-rose px-4 py-2 rounded-xl text-sm font-bold">🗓️ احجزي الآن</button>
+                ${svcs.length ? '<button type="button" id="provBookScroll" class="btn-rose px-4 py-2 rounded-xl text-sm font-bold">🗓️ احجزي الآن</button>' : '<span class="px-4 py-2 rounded-xl bg-[#F3EAE0] text-[#735447] text-sm font-bold">الحجز متاح بعد إضافة الخدمات</span>'}
+                ${isOwner ? '<a href="/dashboard" data-nav="dashboard" class="px-4 py-2 rounded-xl border border-[#C89D54] text-[#4A332A] text-sm font-bold">إكمال/تعديل ملفي</a>' : ''}
                 <button id="msgProviderBtn" data-sbid="${p.supabase_id || ""}" data-uid="${p.auth_user_id || ""}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-sm font-bold hover:bg-[#F3EAE0]">💬 مراسلة مقدم الخدمة</button>
                 <button data-waitlist-prov="${p.id}" class="waitlist-prov-btn px-4 py-2 rounded-xl bg-[#EFE0C3] text-sm font-bold text-[#4A332A] hover:bg-[#E6C98A]">🔔 قائمة الانتظار الذكية</button>
                 <span class="text-xs text-[#735447] self-center">🔒 رقم الهاتف محمي ولا يُعرض للعامة</span>
@@ -4929,7 +4982,7 @@ async function showDisputeDetail(id, box) {
 
           <!-- Services -->
           <div class="space-y-4">
-            <h2 id="provServices" class="text-xl font-extrabold text-[#4A332A]">قائمة الخدمات والأسعار</h2>${svcs.length ? "" : '<p class="text-sm text-[#735447]">لم يضف مقدم الخدمة خدماته بعد. يمكنك مراسلته للاتفاق على الحجز.</p>'}
+            <h2 id="provServices" class="text-xl font-extrabold text-[#4A332A]">قائمة الخدمات والأسعار</h2>${svcs.length ? "" : '<p class="text-sm text-[#735447]">لم تُضف الخدمات بعد</p><p class="text-xs text-[#735447]">الحجز متاح بعد إضافة الخدمات</p>'}
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               ${svcs.map(s => `
                 <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
