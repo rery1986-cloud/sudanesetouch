@@ -1161,7 +1161,7 @@
       filters: { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
       dashboardTab: "overview",
       chatWithUserId: null,
-      serviceTab: "general"
+      serviceTab: "women"
     };
 
     const SERVICE_TAB_CATEGORIES = {
@@ -1178,7 +1178,9 @@
     }
     function serviceTabForService(service) {
       const cat = db.categories.find(c => Number(c.id) === Number(service && service.category_id));
-      return serviceTabForSlug((service && service.category) || (cat && cat.slug));
+      const rawSlug = service && service.category ? String(service.category).trim() : "";
+      const knownSlug = SERVICE_TAB_CATEGORIES.women.has(rawSlug) || SERVICE_TAB_CATEGORIES.men.has(rawSlug) || SERVICE_TAB_CATEGORIES.general.has(rawSlug);
+      return serviceTabForSlug(knownSlug ? rawSlug : ((cat && cat.slug) || rawSlug));
     }
     function bindServiceCategoryGroups() {
       document.querySelectorAll('form [name="service_category"]').forEach(function () {
@@ -4530,9 +4532,9 @@ async function showDisputeDetail(id, box) {
         if (f.city && p.city !== f.city) return false;
         if (f.district && normDistrict(p.district) !== f.district) return false;
         if (f.minRating && p.avg_rating < Number(f.minRating)) return false;
-        const svcs = db.services.filter(s => s.provider_id === p.id && (!window.audienceMatches || window.audienceMatches(s)));
-        if (appState.serviceTab !== "general") svcs.splice(0, svcs.length, ...svcs.filter(s => serviceTabForService(s) === appState.serviceTab));
-        if (appState.serviceTab !== "general" && !svcs.length) return false;
+        let svcs = db.services.filter(s => s.provider_id === p.id && (!window.audienceMatches || window.audienceMatches(s)));
+        svcs = svcs.filter(s => serviceTabForService(s) === appState.serviceTab);
+        if (!svcs.length) return false;
         if (window.stAudience && window.stAudience() !== "all" && !svcs.length) return false;
         if (f.categoryId && !svcs.some(s => s.category_id === Number(f.categoryId))) return false;
         if (f.maxPrice && !svcs.some(s => s.price_sar <= Number(f.maxPrice))) return false;
@@ -4548,8 +4550,12 @@ async function showDisputeDetail(id, box) {
       return `
         <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
           <div class="glass-card p-5 rounded-3xl space-y-4">
-            <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="تبويبات الخدمات">
-              ${["general", "men", "women"].map(tab => `<button type="button" data-service-tab="${tab}" class="px-4 py-2 rounded-full border text-sm font-bold transition ${appState.serviceTab === tab ? "bg-[#4A332A] text-white border-[#4A332A]" : "bg-white text-[#4A332A] border-[#E2D3C1]"}" aria-selected="${appState.serviceTab === tab ? "true" : "false"}">${SERVICE_TAB_LABELS[tab]}</button>`).join("")}
+            <div class="grid grid-cols-3 gap-2 sm:gap-3" role="tablist" aria-label="تبويبات الخدمات">
+              ${[
+                { key: "women", icon: "🌸", title: "خدمات نساء", desc: "حناء ونقش وشعر ومكياج وعناية بالبشرة" },
+                { key: "men", icon: "💈", title: "خدمات رجال", desc: "حلاقة ومساج وتجهيز عريس" },
+                { key: "general", icon: "🌍", title: "خدمات عامة", desc: "توصيل وشحن وتصوير وتجهيز مناسبات وطب وتجميل" }
+              ].map(tab => `<button type="button" role="tab" data-service-tab="${tab.key}" class="glass-card min-w-0 rounded-2xl p-2.5 sm:p-4 text-right transition border-2 ${appState.serviceTab === tab.key ? "border-[#C89D54] bg-[#F8E8E5]" : "border-transparent"}" aria-selected="${appState.serviceTab === tab.key ? "true" : "false"}"><span class="block text-lg sm:text-2xl mb-1">${tab.icon}</span><strong class="block text-[11px] sm:text-sm font-extrabold text-[#4A332A]">${tab.title}</strong><span class="block mt-1 text-[9px] sm:text-xs leading-4 text-[#735447]" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${tab.desc}</span></button>`).join("")}
             </div>
             <h1 class="text-2xl font-extrabold text-[#4A332A]">البحث وتصفية مقدمي الخدمات</h1>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
@@ -4582,7 +4588,7 @@ async function showDisputeDetail(id, box) {
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]">نضيف المزيد من مقدمي الخدمات قريباً. تصفح المتجر والعروض في الأثناء. <span class="block mt-3"><a href="/store" data-nav="shop" class="nav-btn inline-block px-4 py-2 rounded-xl bg-[#6D1A36] text-white font-bold ml-2">المتجر</a><a href="/offers" data-nav="offers" class="nav-btn inline-block px-4 py-2 rounded-xl border border-[#6D1A36] text-[#6D1A36] font-bold">العروض</a></span></div>`}
+            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]"><p class="font-bold">لا يوجد مقدمو خدمة في هذا القسم بعد، وسنضيفهم قريباً.</p><span class="block mt-2 text-xs">جرّب تبويباً آخر أو عد لاحقاً.</span></div>`}
           </div>
         </section>
       `;
