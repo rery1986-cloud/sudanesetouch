@@ -6454,11 +6454,11 @@ function merchantDashboardView() {
           <input name="confirm_password" type="password" minlength="6" required placeholder="تأكيد كلمة المرور" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <label class="flex items-start gap-2 text-xs leading-6 text-[#4A332A]">
             <input name="accept_terms" type="checkbox" value="1" required class="mt-1 h-4 w-4 accent-[#6D1A36]" />
-            <span>أوافق على <button type="button" data-legal-open="terms" class="font-bold underline underline-offset-2">الشروط والاستخدام المقبول</button> و<button type="button" data-legal-open="privacy" class="font-bold underline underline-offset-2">سياسة الخصوصية</button></span>
+            <span>أوافق على <button type="button" data-legal-open="terms" class="font-bold underline underline-offset-2">شروط الاستخدام العامة</button>، <button type="button" data-legal-open="privacy" class="font-bold underline underline-offset-2">سياسة الخصوصية وحماية البيانات</button>، <button type="button" data-legal-open="returns" class="font-bold underline underline-offset-2">سياسة الاسترجاع والاسترداد والإلغاء</button>، <button type="button" data-legal-open="aup" class="font-bold underline underline-offset-2">سياسة الاستخدام المقبول والمحتوى</button>، و<button type="button" data-legal-open="complaints" class="font-bold underline underline-offset-2">سياسة الشكاوى والنزاعات</button></span>
           </label>
           <label id="regMerchantConsentWrap" class="hidden items-start gap-2 text-xs leading-6 text-[#4A332A]">
             <input name="accept_merchant_terms" type="checkbox" value="1" class="mt-1 h-4 w-4 accent-[#6D1A36]" />
-            <span>أوافق على <button type="button" data-legal-open="merchant" class="font-bold underline underline-offset-2">الشروط الإضافية للتجار ومقدمي الخدمات</button></span>
+            <span>أوافق على <button type="button" data-legal-open="merchant" class="font-bold underline underline-offset-2">اتفاقية التجار والتاجرات</button> أو <button type="button" data-legal-open="provider" class="font-bold underline underline-offset-2">اتفاقية مقدمي ومقدمات الخدمات</button> بحسب نوع الحساب</span>
           </label>
           <button type="submit" class="btn-rose w-full py-2.5 rounded-xl font-bold text-sm">إنشاء الحساب</button>
         </form>
@@ -6525,7 +6525,7 @@ function merchantDashboardView() {
                 city: String(fd.get("city") || ""), district: String(fd.get("district") || "").trim(),
                 specialty: String(fd.get("specialty") || "").trim(), store_name: String(fd.get("store_name") || "").trim(),
                 referred_by: referredBy, registration_source: registrationSource,
-                terms_version: window.LAMSA_LEGAL?.version || "2026-12-06-v1", terms_accepted: true
+                terms_version: window.LAMSA_LEGAL?.version || "2026-12-08-v2", terms_accepted: true
               }
             }
           });
