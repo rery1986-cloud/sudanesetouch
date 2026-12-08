@@ -67,7 +67,7 @@
   };
   const keys = Object.keys(titles);
   const related = ["privacy", "returns", "merchant", "provider", "aup", "complaints"];
-  const placeholderHtml = text => escText(text).replace(new RegExp(String.fromCharCode(92) + 'x5B[^' + String.fromCharCode(92) + 'x5D]+' + String.fromCharCode(92) + 'x5D', 'g'), '<mark style="background:#FFF3B0;color:#4A332A;font-weight:800;padding:0 .2em;border-radius:.25em">$1</mark>');
+  const placeholderHtml = text => escText(text).replace(new RegExp(String.fromCharCode(92) + 'x5B[^' + String.fromCharCode(92) + 'x5D]+' + String.fromCharCode(92) + 'x5D', 'g'), '<mark style="background:#FFF3B0;color:#4A332A;font-weight:800;padding:0 .2em;border-radius:.25em">$&</mark>');
   const documentHtml = key => sections[key].map(section => `<section><h2 class="text-xl font-extrabold mb-2">${escText(section.title)}</h2><ol class="list-decimal pr-6 space-y-2">${section.points.map(point => `<li>${placeholderHtml(point)}</li>`).join("")}</ol></section>`).join("");
   const relatedHtml = key => key === "terms" ? `<nav aria-label="الوثائق القانونية الأخرى" style="display:flex;flex-wrap:wrap;gap:.6rem;margin-top:2rem;padding-top:1rem;border-top:1px solid #E8DACA">${related.map(item => `<button type="button" data-legal-related="${item}" style="color:#7A4A3D;font-weight:800;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0">${escText(titles[item])}</button>`).join("")}</nav>` : key === "privacy" ? `<p style="margin-top:1.5rem"><button type="button" data-legal-related="returns" style="color:#7A4A3D;font-weight:800;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0">${escText(titles.returns)}</button></p>` : "";
   const html = key => {
