@@ -1175,7 +1175,8 @@
       filters: { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
       dashboardTab: "overview",
       chatWithUserId: null,
-      serviceTab: "women"
+      serviceTab: "women",
+      merchantView: "home"
     };
 
     const SERVICE_TAB_CATEGORIES = {
@@ -1251,165 +1252,61 @@
     const SHOP_CAT_ICON = { "أزياء وعبايات": "👗", "الثوب السوداني": "👘", "باقات العروس والجرتق": "👑", "مكياج": "💄", "براندات": "🏷️", "عطور وبخور": "🌸", "عناية بالبشرة والجسم": "🧴", "شعر": "💇", "أكل وأسر منتجة": "🍲", "هدايا ومناسبات": "🎁", "هاند ميد": "🧶", "أواني منزلية": "🍽️", "ثوب وعمة ومركوب": "👘", "حلاقة ولحية": "💈", "عطور وعود رجالي": "🪔", "تجهيز العريس": "🤵", "ساعات وإكسسوارات": "⌚", "عناية رجالية بالبشرة": "🧴", "إلكترونيات": "🔌", "جوالات": "📱", "ملابس نسائية": "👚", "فساتين": "👗", "عبايات": "🧥", "مقاسات كبيرة": "📏", "ملابس نوم وداخلي": "🛌", "ملابس رجالية": "👔", "أطفال": "🧒", "أحذية": "👟", "حقائب": "👜", "مجوهرات وإكسسوارات": "💍", "منزل ومعيشة": "🏠", "منزل ومطبخ": "🍳", "أجهزة منزلية": "📺", "أطعمة سودانية": "🍲", "أقمشة وتقليدي": "🧵", "مستلزمات سيارات": "🚗", "رياضة ولياقة": "🏋️", "ألعاب": "🧸", "أدوات مكتبية": "✏️", "مستلزمات حيوانات أليفة": "🐾", "أخرى": "✨" };
     const catLbl = c => (SHOP_CAT_ICON[c] ? SHOP_CAT_ICON[c] + " " : "") + c;
     const shopCatOf = p => (SHOP_CATS.includes(p && p.category) ? p.category : "أخرى");
-    async function loadMyProducts() {
+    async function loadMyProducts(view = "products") {
       const box = document.getElementById("myProductsBox"); const user = currentUser();
       if (!box) return;
-      if (!supabaseClient || !user?.auth_user_id) { box.textContent = "سجّل الدخول بحسابك الحقيقي لإدارة منتجاتك."; return; }
+      const supportError = msg => { box.innerHTML = '<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm font-bold text-rose-800">' + esc(msg) + '<p class="mt-2 text-xs font-normal">إن استمرت المشكلة تواصلي مع الدعم.</p><button type="button" data-merchant-support class="mt-3 px-4 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">فتح الدعم</button></div>'; const b = box.querySelector('[data-merchant-support]'); if (b) b.onclick = () => navigate("messages"); };
+      if (!supabaseClient || !user?.auth_user_id) return supportError("سجّل الدخول بحسابك الحقيقي لإدارة منتجاتك.");
       let mr = await supabaseClient.from("merchants").select("id, business_name, verification_status, is_available").eq("user_id", user.auth_user_id).maybeSingle();
       if (!mr.data) mr = await supabaseClient.rpc("ensure_my_merchant", { p_business_name: user.store_name || user.full_name || "", p_city: user.city || "" });
       const m = Array.isArray(mr.data) ? mr.data[0] : mr.data;
-      if (mr.error || !m) { box.textContent = "تعذر تجهيز حساب التاجر: " + (mr.error ? mr.error.message : ""); return; }
-      const pr = await supabaseClient.from("products").select("id, name, description, category, audience, price, currency, image_url, status").eq("merchant_id", m.id).order("created_at", { ascending: false }).limit(200);
-      if (pr.error) { box.textContent = "تعذر تحميل المنتجات: " + pr.error.message; return; }
-      const curs = Array.from(new Set(Object.values(CURRENCY_BY_COUNTRY)));
-      const defCur = CURRENCY_BY_COUNTRY[user.country] || "SAR";
+      if (mr.error || !m) return supportError("تعذر تجهيز حساب التاجر: " + (mr.error ? mr.error.message : ""));
+      const pr = await supabaseClient.from("products").select("id, name, description, category, audience, price, currency, image_url, status, created_at").eq("merchant_id", m.id).order("created_at", { ascending: false }).limit(200);
+      if (pr.error) return supportError("تعذر تحميل المنتجات: " + pr.error.message);
+      const rows = pr.data || [], curs = Array.from(new Set(Object.values(CURRENCY_BY_COUNTRY))), defCur = CURRENCY_BY_COUNTRY[user.country] || "SAR";
       const approved = m.verification_status === "approved";
-      const prof = ((await supabaseClient.from("merchants").select("business_name, description, city, district, avatar_url, cover_url, store_email, social_links, qr_url").eq("id", m.id).maybeSingle()).data) || {};
-      box.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-lg font-extrabold text-[#4A332A]">🛍️ منتجاتي (${pr.data.length})</h2>
-          <span class="px-3 py-1 rounded-full text-xs font-bold ${approved ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">حساب التاجر: ${esc(MERCHANT_STATUS[m.verification_status] || m.verification_status)}</span>
-        </div>
-        ${approved ? "" : '<p class="text-xs text-[#735447]">يمكنك إضافة منتجاتك الآن، وستظهر للجميع في صفحة المتجر بعد اعتماد الإدارة لحسابك.</p>'}
-        <form id="storeProfileForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA] text-xs">
-          <div class="sm:col-span-6 font-extrabold text-sm text-[#4A332A]">🏪 ملف متجري (يظهر في أعلى صفحة متجرك)</div>
-          <input name="business_name" required maxlength="100" value="${esc(prof.business_name || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم المتجر" />
-          <input name="city" maxlength="80" value="${esc(prof.city || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" placeholder="الموقع: الدولة أو المدينة (مثل مصر، جدة)" />
-          <input name="district" maxlength="80" value="${esc(prof.district || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" placeholder="الحي (اختياري)" />
-          <input name="contact_phone" maxlength="30" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="رقم التواصل (اتركيه فارغاً للإبقاء على رقمك الحالي)" />
-          <input name="store_email" type="text" inputmode="email" autocomplete="email" maxlength="120" dir="ltr" value="${esc(prof.store_email || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="بريد المتجر (يظهر للزوار، اختياري)" />
-          <input name="tiktok" maxlength="200" value="${esc((prof.social_links || {}).tiktok || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="TikTok: @اسم_الحساب أو رابط" />
-          <input name="instagram" maxlength="200" value="${esc((prof.social_links || {}).instagram || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="Instagram: @اسم_الحساب أو رابط" />
-          <input name="snapchat" maxlength="200" value="${esc((prof.social_links || {}).snapchat || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="Snapchat: اسم الحساب أو رابط" />
-          <input name="facebook" maxlength="200" value="${esc((prof.social_links || {}).facebook || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="Facebook: رابط https://" />
-          <input name="x" maxlength="200" value="${esc((prof.social_links || {}).x || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="X: @اسم_الحساب أو رابط" />
-          <input name="website" maxlength="200" value="${esc((prof.social_links || {}).website || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="الموقع: رابط https://" />
-          <textarea name="description" rows="3" maxlength="600" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="نبذة عن المتجر: ماذا يبيع وما يميزه">${esc(prof.description || "")}</textarea>
-          <label class="sm:col-span-3 text-[11px] font-bold">الشعار ${prof.avatar_url ? "(يوجد شعار، اختر صورة لتغييره)" : ""}<input name="logo" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
-          <label class="sm:col-span-6 text-[11px] font-bold">رمز QR لحسابك (مثل تيك توك أو انستغرام، اختياري) ${prof.qr_url ? "(يوجد رمز، اختر صورة لتغييره)" : ""}<input name="qr" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
-          <label class="sm:col-span-3 text-[11px] font-bold">صورة الغلاف ${prof.cover_url ? "(يوجد غلاف، اختر صورة لتغييره)" : ""}<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
-          <button type="submit" class="sm:col-span-6 btn-primary py-2 rounded-xl text-xs font-extrabold">حفظ ملف المتجر</button>
-        </form>
-        <form id="prodAddForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA] text-xs">
-          <input name="name" required maxlength="150" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم المنتج" />
-          <select name="category" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border">${SHOP_CATS.map(c => `<option value="${c}"${c === "أخرى" ? " selected" : ""}>${catLbl(c)}</option>`).join("")}</select>
-          <select name="audience" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border"><option value="all" selected>موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select>
-          <input name="price" type="number" min="0" step="0.01" required class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="السعر" />
-          <select name="currency" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold">${curs.map(c => `<option value="${c}"${c === defCur ? " selected" : ""}>${c}</option>`).join("")}</select>
-          <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="sm:col-span-2 text-[11px]" />
-          <textarea name="description" rows="2" maxlength="1000" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="وصف المنتج"></textarea>
-          <button type="submit" class="sm:col-span-6 btn-primary py-2 rounded-xl text-xs font-extrabold">+ إضافة المنتج</button>
-        </form>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          ${pr.data.map(p => `
-            <div class="p-3 rounded-2xl bg-white border space-y-2 ${p.status !== "published" ? "opacity-60" : ""}">
-              ${p.image_url ? `<img src="${esc(p.image_url)}" class="w-full h-36 object-cover rounded-xl" />` : ""}
-              <div class="font-extrabold text-sm text-[#4A332A]">${esc(p.name)} ${window.audienceBadgeHtml ? window.audienceBadgeHtml(p) : ""}${p.status === "sold" ? ' <span class="text-[11px] text-emerald-700">✅ تم البيع</span>' : ""}</div>
-              <select data-prod-cat="${esc(p.id)}" class="prod-cat-sel text-xs px-2 py-1 rounded-lg bg-white border">${SHOP_CATS.map(c => `<option value="${c}"${c === shopCatOf(p) ? " selected" : ""}>${catLbl(c)}</option>`).join("")}</select>
-              <div class="text-sm font-bold text-[#6D1A36]">${esc(p.price)} ${esc(p.currency)}</div>
-              <div class="flex gap-2 text-[11px] font-bold">
-                <button data-prod-toggle="${esc(p.id)}" data-prod-st="${p.status === "published" ? "draft" : "published"}" class="prod-toggle-btn px-3 py-1 rounded-lg bg-[#EFE0C3]">${p.status === "published" ? "إخفاء" : p.status === "sold" ? "إعادة عرض" : "إظهار"}</button>
-                ${p.status === "sold" ? "" : `<button data-prod-toggle="${esc(p.id)}" data-prod-st="sold" class="prod-toggle-btn px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700">تم البيع</button>`}
-                <button data-prod-edit="${esc(p.id)}" class="prod-edit-btn px-3 py-1 rounded-lg bg-[#EFE0C3]">تعديل</button><button data-prod-del="${esc(p.id)}" class="prod-del-btn px-3 py-1 rounded-lg bg-rose-50 text-rose-700">حذف</button>
-              </div>
-            </div>`).join("") || '<p class="text-xs text-[#735447]">لا توجد منتجات بعد.</p>'}
-        </div>`;
+      const prof = ((await supabaseClient.from("merchants").select("business_name, description, city, district, contact_phone, avatar_url, cover_url, store_email, social_links, qr_url").eq("id", m.id).maybeSingle()).data) || {};
+      const sold = rows.filter(x => x.status === "sold");
+      const totals = sold.reduce((a, x) => { const k = x.currency || "SAR"; a[k] = (a[k] || 0) + Number(x.price || 0); return a; }, {});
+      const productCards = rows.map(p => `<div class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-3 ${p.status !== "published" ? "opacity-70" : ""}">
+        ${p.image_url ? `<img src="${esc(p.image_url)}" class="w-full h-40 object-cover rounded-xl" />` : ""}
+        <div class="font-extrabold text-sm text-[#4A332A]">${esc(p.name)} ${window.audienceBadgeHtml ? window.audienceBadgeHtml(p) : ""}${p.status === "sold" ? ' <span class="text-[11px] text-emerald-700">✅ تم البيع</span>' : ""}</div>
+        <select data-prod-cat="${esc(p.id)}" class="prod-cat-sel w-full text-xs px-2 py-2 rounded-lg bg-white border">${SHOP_CATS.map(c => `<option value="${c}"${c === shopCatOf(p) ? " selected" : ""}>${catLbl(c)}</option>`).join("")}</select>
+        <div class="text-sm font-bold text-[#6D1A36]">${esc(p.price)} ${esc(p.currency)}</div>
+        <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+          <button data-prod-edit="${esc(p.id)}" class="prod-edit-btn px-3 py-2 rounded-lg bg-[#EFE0C3]">تعديل السعر والصورة</button>
+          <button data-prod-toggle="${esc(p.id)}" data-prod-st="${p.status === "published" ? "draft" : "published"}" class="prod-toggle-btn px-3 py-2 rounded-lg bg-[#EFE0C3]">${p.status === "published" ? "إخفاء" : p.status === "sold" ? "إعادة عرض" : "إظهار"}</button>
+          ${p.status === "sold" ? "" : `<button data-prod-toggle="${esc(p.id)}" data-prod-st="sold" class="prod-toggle-btn px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700">تم البيع</button>`}
+          <button data-prod-del="${esc(p.id)}" class="prod-del-btn px-3 py-2 rounded-lg bg-rose-50 text-rose-700">حذف</button>
+        </div></div>`).join("");
+      const storeHtml = `<details open class="bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA]"><summary class="cursor-pointer font-extrabold text-sm text-[#4A332A]">الأساسيات</summary><form id="storeProfileForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 mt-3 text-xs">
+        <input name="business_name" required maxlength="100" value="${esc(prof.business_name || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم المتجر" />
+        <input name="city" maxlength="80" value="${esc(prof.city || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" placeholder="الموقع: الدولة أو المدينة" />
+        <input name="district" maxlength="80" value="${esc(prof.district || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" placeholder="الحي (اختياري)" />
+        <input name="contact_phone" maxlength="30" value="${esc(prof.contact_phone || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="رقم التواصل" />
+        <textarea name="description" rows="3" maxlength="600" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="نبذة عن المتجر">${esc(prof.description || "")}</textarea>
+        <label class="sm:col-span-3 text-[11px] font-bold">الشعار<input name="logo" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
+        <button type="submit" class="sm:col-span-6 btn-primary py-2 rounded-xl text-xs font-extrabold">حفظ الأساسيات</button></form></details>
+        <details class="bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA]"><summary class="cursor-pointer font-extrabold text-sm text-[#4A332A]">حسابات التواصل والإضافات</summary><form id="storeExtrasForm" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 text-xs">
+        ${["tiktok","instagram","snapchat","facebook","x","website"].map(k => `<input name="${k}" maxlength="200" value="${esc((prof.social_links || {})[k] || "")}" class="px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="${k}" />`).join("")}
+        <input name="store_email" value="${esc(prof.store_email || "")}" class="px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="بريد المتجر" /><label class="text-[11px] font-bold">QR<input name="qr" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label><label class="text-[11px] font-bold">الغلاف<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>
+        <button type="submit" class="sm:col-span-2 btn-primary py-2 rounded-xl text-xs font-extrabold">حفظ الإضافات</button></form></details>`;
+      const addHtml = `<form id="prodAddForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA] text-xs">
+        <input name="name" required maxlength="150" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم المنتج" /><select name="category" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border">${SHOP_CATS.map(c => `<option value="${c}"${c === "أخرى" ? " selected" : ""}>${catLbl(c)}</option>`).join("")}</select>
+        <select name="audience" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select><input name="price" type="number" min="0" step="0.01" required class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="السعر" /><select name="currency" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border">${curs.map(c => `<option value="${c}"${c === defCur ? " selected" : ""}>${c}</option>`).join("")}</select><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="sm:col-span-2 text-[11px]" /><textarea name="description" rows="2" maxlength="1000" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="وصف المنتج"></textarea><button type="submit" class="sm:col-span-6 btn-primary py-2 rounded-xl text-xs font-extrabold">+ إضافة المنتج</button></form>`;
+      const empty = '<p class="text-sm text-[#735447]">لا توجد منتجات بعد.</p>';
+      let body = view === "store" ? storeHtml : view === "add" ? addHtml : view === "sales" ? `<h2 class="text-xl font-extrabold text-[#4A332A]">💰 مبيعاتي</h2><p class="text-xs text-[#735447]">حسب أسعار المنتجات التي علّمتِها مباعة، وليست مبيعات مؤكدة أو طلبات مدفوعة.</p>${sold.length ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${Object.entries(totals).map(([c,n]) => `<div class="p-3 rounded-xl bg-[#FBF7F2] border"><strong>${n}</strong><div class="text-xs">${esc(c)}</div></div>`).join("")}</div><div class="space-y-2">${sold.map(x => `<div class="p-3 rounded-xl bg-white border flex justify-between gap-2 text-sm"><span>${esc(x.name)}</span><strong>${esc(x.price)} ${esc(x.currency)}</strong></div>`).join("")}</div>` : '<p class="text-sm text-[#735447]">لم تعلّمي أي منتج كمباع بعد.</p>'}` : view === "returns" ? '<h2 class="text-xl font-extrabold text-[#4A332A]">↩️ المرتجعات</h2><p class="text-sm text-[#735447]">لا يوجد نظام طلبات أو مرتجعات في المنصة حالياً. إن واجهتِ مشكلة مع زبونة فتواصلي مع الدعم.</p><button type="button" data-merchant-support class="px-4 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">فتح الدعم</button>' : view === "top" ? `<h2 class="text-xl font-extrabold text-[#4A332A]">⭐ الأكثر مبيعاً وطلباً</h2><p class="text-sm text-[#735447]">الأكثر مبيعاً: ترتيب المنتجات المعلّمة مباعة فقط، دون ادعاء كميات.</p>${sold.length ? `<div class="space-y-2">${sold.slice().sort((a,b) => Number(b.price||0)-Number(a.price||0)).map(x => `<div class="p-3 rounded-xl bg-white border flex justify-between"><span>${esc(x.name)}</span><strong>${esc(x.price)} ${esc(x.currency)}</strong></div>`).join("")}</div>` : '<p class="text-sm text-[#735447]">لا توجد منتجات معلّمة مباعة بعد.</p>'}<p class="mt-4 text-sm text-[#735447]">إحصاءات الطلب والزيارات ستظهر هنا قريباً.</p>` : `<h2 class="text-xl font-extrabold text-[#4A332A]">🛍️ منتجاتي (${rows.length})</h2><a href="/dashboard?view=add" data-merchant-view="add" class="merchant-shortcut btn-primary inline-block px-4 py-2 rounded-xl text-xs font-bold">➕ إضافة منتج</a>${rows.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${productCards}</div>` : empty}`;
+      box.innerHTML = body;
+      box.querySelectorAll('[data-merchant-support]').forEach(b => b.onclick = () => navigate("messages"));
       bindEmailInput(document.querySelector('#storeProfileForm input[name="store_email"]'));
-      document.getElementById("prodAddForm").onsubmit = async e => {
-        e.preventDefault();
-        const fd = new FormData(e.target); const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true;
-        let imageUrl = null; const file = fd.get("photo");
-        if (file && file.size) {
-          if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { btn.disabled = false; return showToast("الصيغ المسموحة: JPG أو PNG أو WEBP فقط", "error"); }
-          if (file.size > 25 * 1024 * 1024) { btn.disabled = false; return showToast("حجم الصورة أكبر من 25 ميغابايت", "error"); }
-          const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg");
-          const path = user.auth_user_id + "/p" + Date.now() + "." + ext;
-          const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false });
-          if (up.error) { btn.disabled = false; return showToast("تعذر رفع الصورة: " + up.error.message, "error"); }
-          imageUrl = supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl;
-        }
-        const ins = await supabaseClient.from("products").insert({ merchant_id: m.id, name: String(fd.get("name")).trim(), description: String(fd.get("description") || ""), category: String(fd.get("category") || ""), price: Number(fd.get("price")), currency: fd.get("currency"), image_url: imageUrl, status: "published", audience: String(fd.get("audience") || "all") });
-        btn.disabled = false;
-        if (ins.error) return showToast("تعذر حفظ المنتج: " + ins.error.message, "error");
-        showToast(approved ? "تمت إضافة المنتج" : "تمت إضافة المنتج، وسيظهر بعد اعتماد الإدارة");
-        void loadMyProducts();
-      };
-      document.getElementById("storeProfileForm").onsubmit = async e => {
-        e.preventDefault();
-        const fd = new FormData(e.target); const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true;
-        const upImg = async (file, tag) => {
-          if (!file || !file.size) return null;
-          if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("الصيغ المسموحة: JPG أو PNG أو WEBP فقط");
-          if (file.size > 25 * 1024 * 1024) throw new Error("حجم الصورة أكبر من 25 ميغابايت");
-          const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg");
-          const path = user.auth_user_id + "/" + tag + Date.now() + "." + ext;
-          const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false });
-          if (up.error) throw new Error("تعذر رفع الصورة: " + up.error.message);
-          return supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl;
-        };
-        try {
-          const upd = { business_name: String(fd.get("business_name") || "").trim(), city: String(fd.get("city") || "").trim(), district: String(fd.get("district") || "").trim(), description: String(fd.get("description") || "").trim() };
-          const ph = String(fd.get("contact_phone") || "").trim(); if (ph) upd.contact_phone = ph;
-          const storeEmail = cleanEmail(fd.get("store_email"));
-          if (storeEmail && !isValidEmail(storeEmail)) { btn.disabled = false; return showToast("تأكد من صيغة البريد الإلكتروني", "error"); }
-          upd.store_email = storeEmail;
-          const sl = {}; ["tiktok", "instagram", "snapchat", "facebook", "x", "website"].forEach(k => { const v = String(fd.get(k) || "").trim(); if (v) sl[k] = v; }); upd.social_links = sl;
-          const lg = await upImg(fd.get("logo"), "logo"); if (lg) upd.avatar_url = lg;
-          const cv = await upImg(fd.get("cover"), "cover"); if (cv) upd.cover_url = cv;
-          const qr = await upImg(fd.get("qr"), "qr"); if (qr) upd.qr_url = qr;
-          const r = await supabaseClient.from("merchants").update(upd).eq("id", m.id);
-          if (r.error) throw new Error(r.error.message);
-          showToast("تم حفظ ملف المتجر");
-          void loadMyProducts();
-        } catch (err) { showToast("تعذر الحفظ: " + err.message, "error"); }
-        btn.disabled = false;
-      };
-      box.querySelectorAll(".prod-cat-sel").forEach(sel => { sel.onchange = async () => {
-        const r = await supabaseClient.from("products").update({ category: sel.value }).eq("id", sel.dataset.prodCat);
-        if (r.error) return showToast("تعذر تحديث القسم: " + r.error.message, "error"); showToast("تم تحديث القسم"); }; });
-      box.querySelectorAll(".prod-toggle-btn").forEach(b => { b.onclick = async () => {
-        const r = await supabaseClient.from("products").update({ status: b.dataset.prodSt }).eq("id", b.dataset.prodToggle);
-        if (r.error) return showToast("تعذر التحديث: " + r.error.message, "error"); void loadMyProducts(); }; });
-      box.querySelectorAll(".prod-del-btn").forEach(b => { b.onclick = async () => {
-        if (!confirm("حذف هذا المنتج؟")) return;
-        const r = await supabaseClient.from("products").delete().eq("id", b.dataset.prodDel);
-        if (r.error) return showToast("تعذر الحذف: " + r.error.message, "error"); void loadMyProducts(); }; });
-      box.querySelectorAll(".prod-edit-btn").forEach(b => { b.onclick = () => {
-        const p = pr.data.find(x => String(x.id) === String(b.dataset.prodEdit)); if (!p) return;
-        const ov = document.createElement("div"); ov.className = "fixed inset-0 z-[300] bg-black/50 flex items-center justify-center p-4";
-        ov.innerHTML = '<form class="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 text-sm" dir="rtl"><h3 class="font-extrabold text-base">تعديل المنتج</h3>'
-          + '<input name="p_name" required maxlength="150" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم المنتج" />'
-          + '<div class="grid grid-cols-2 gap-2"><input name="p_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><select name="p_cur" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"></select></div>'
-          + '<textarea name="p_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea>'
-          + '<select name="p_audience" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select>'
-          + '<label class="block text-xs font-bold">صورة المنتج (اختر صورة لتغييرها)<input name="p_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
-          + '<div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="p-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>';
-        document.body.appendChild(ov);
-        const fm = ov.querySelector("form"); const sel = fm.elements.p_cur; const cl = curs.includes(p.currency) ? curs : curs.concat([p.currency]);
-        cl.forEach(c => { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); });
-        fm.elements.p_name.value = p.name || ""; fm.elements.p_price.value = p.price; sel.value = p.currency; fm.elements.p_desc.value = p.description || ""; fm.elements.p_audience.value = p.audience || "all";
-        ov.querySelector(".p-edit-cancel").onclick = () => ov.remove();
-        fm.onsubmit = async e => {
-          e.preventDefault(); const btn = fm.querySelector("button[type=submit]"); if (btn.disabled) return; btn.disabled = true;
-          try {
-            const fd = new FormData(fm); const upd = { name: String(fd.get("p_name") || "").trim(), price: Number(fd.get("p_price")), currency: fd.get("p_cur"), description: String(fd.get("p_desc") || ""), audience: String(fd.get("p_audience") || "all") };
-            if (!upd.name || !(upd.price >= 0)) throw new Error("بيانات غير صحيحة");
-            const file = fd.get("p_img");
-            if (file && file.size) {
-              if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("الصيغ المسموحة: JPG أو PNG أو WEBP فقط");
-              if (file.size > 25 * 1024 * 1024) throw new Error("حجم الصورة أكبر من 25 ميغابايت");
-              const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg");
-              const path = user.auth_user_id + "/p" + Date.now() + "." + ext;
-              const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false });
-              if (up.error) throw new Error("تعذر رفع الصورة: " + up.error.message);
-              upd.image_url = supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl;
-            }
-            const r = await supabaseClient.from("products").update(upd).eq("id", p.id).select("id").maybeSingle();
-            if (r.error || !r.data) throw new Error(r.error ? r.error.message : "غير مسموح");
-            ov.remove(); showToast("✓ تم حفظ التعديل"); void loadMyProducts();
-          } catch (err) { btn.disabled = false; showToast("تعذر الحفظ: " + err.message, "error"); }
-        };
-      }; });
+      const add = document.getElementById("prodAddForm");
+      if (add) add.onsubmit = async e => { e.preventDefault(); const fd = new FormData(e.target), btn = e.target.querySelector("button[type=submit]"); btn.disabled = true; let imageUrl = null; const file = fd.get("photo"); if (file && file.size) { if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { btn.disabled = false; return showToast("الصيغ المسموحة: JPG أو PNG أو WEBP فقط", "error"); } if (file.size > 25 * 1024 * 1024) { btn.disabled = false; return showToast("حجم الصورة أكبر من 25 ميغابايت", "error"); } const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg"); const path = user.auth_user_id + "/p" + Date.now() + "." + ext; const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false }); if (up.error) { btn.disabled = false; return showToast("تعذر رفع الصورة: " + up.error.message, "error"); } imageUrl = supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl; } const ins = await supabaseClient.from("products").insert({ merchant_id: m.id, name: String(fd.get("name")).trim(), description: String(fd.get("description") || ""), category: String(fd.get("category") || ""), price: Number(fd.get("price")), currency: fd.get("currency"), image_url: imageUrl, status: "published", audience: String(fd.get("audience") || "all") }); btn.disabled = false; if (ins.error) return showToast("تعذر حفظ المنتج: " + ins.error.message, "error"); showToast(approved ? "تمت إضافة المنتج" : "تمت إضافة المنتج، وسيظهر بعد اعتماد الإدارة"); void loadMyProducts("products"); };
+      const saveProfile = async (form, extras) => { const fd = new FormData(form), btn = form.querySelector("button[type=submit]"); btn.disabled = true; try { const upd = {}; if (!extras) { upd.business_name = String(fd.get("business_name") || "").trim(); upd.city = String(fd.get("city") || "").trim(); upd.district = String(fd.get("district") || "").trim(); upd.description = String(fd.get("description") || "").trim(); const ph = String(fd.get("contact_phone") || "").trim(); if (ph) upd.contact_phone = ph; } else { const sl = {}; ["tiktok","instagram","snapchat","facebook","x","website"].forEach(k => { const v = String(fd.get(k) || "").trim(); if (v) sl[k] = v; }); upd.social_links = sl; upd.store_email = cleanEmail(fd.get("store_email")); } const upImg = async (file, tag) => { if (!file || !file.size) return null; if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("الصيغ المسموحة: JPG أو PNG أو WEBP فقط"); if (file.size > 25 * 1024 * 1024) throw new Error("حجم الصورة أكبر من 25 ميغابايت"); const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg"); const path = user.auth_user_id + "/" + tag + Date.now() + "." + ext; const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false }); if (up.error) throw up.error; return supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl; }; if (!extras) { const lg = await upImg(fd.get("logo"), "logo"); if (lg) upd.avatar_url = lg; } else { const qr = await upImg(fd.get("qr"), "qr"); const cv = await upImg(fd.get("cover"), "cover"); if (qr) upd.qr_url = qr; if (cv) upd.cover_url = cv; } const r = await supabaseClient.from("merchants").update(upd).eq("id", m.id); if (r.error) throw r.error; showToast("تم حفظ بيانات المتجر"); void loadMyProducts("store"); } catch (err) { showToast("تعذر الحفظ: " + err.message, "error"); } finally { btn.disabled = false; } };
+      const sf = document.getElementById("storeProfileForm"), se = document.getElementById("storeExtrasForm"); if (sf) sf.onsubmit = e => { e.preventDefault(); void saveProfile(e.target, false); }; if (se) se.onsubmit = e => { e.preventDefault(); void saveProfile(e.target, true); };
+      box.querySelectorAll(".prod-cat-sel").forEach(sel => sel.onchange = async () => { const r = await supabaseClient.from("products").update({ category: sel.value }).eq("id", sel.dataset.prodCat); if (r.error) return showToast("تعذر تحديث القسم: " + r.error.message, "error"); showToast("تم تحديث القسم"); });
+      box.querySelectorAll(".prod-toggle-btn").forEach(b => b.onclick = async () => { const r = await supabaseClient.from("products").update({ status: b.dataset.prodSt }).eq("id", b.dataset.prodToggle); if (r.error) return showToast("تعذر التحديث: " + r.error.message, "error"); void loadMyProducts("products"); });
+      box.querySelectorAll(".prod-del-btn").forEach(b => b.onclick = async () => { if (!confirm("حذف هذا المنتج؟")) return; const r = await supabaseClient.from("products").delete().eq("id", b.dataset.prodDel); if (r.error) return showToast("تعذر الحذف: " + r.error.message, "error"); void loadMyProducts("products"); });
+      box.querySelectorAll(".prod-edit-btn").forEach(b => { b.onclick = () => { const p = rows.find(x => String(x.id) === String(b.dataset.prodEdit)); if (!p) return; const ov = document.createElement("div"); ov.className = "fixed inset-0 z-[300] bg-black/50 flex items-center justify-center p-4"; ov.innerHTML = '<form class="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 text-sm"><h3 class="font-extrabold text-base">تعديل السعر والصورة</h3><input name="p_name" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم المنتج" /><input name="p_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><select name="p_cur" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border">${curs.map(c => `<option value="${c}">${c}</option>`).join("")}</select><textarea name="p_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea><select name="p_audience" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select><input name="p_img" type="file" accept="image/jpeg,image/png,image/webp" /><div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="p-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>'; document.body.appendChild(ov); const fm = ov.querySelector("form"); fm.elements.p_name.value = p.name || ""; fm.elements.p_price.value = p.price; fm.elements.p_cur.value = p.currency || "SAR"; fm.elements.p_desc.value = p.description || ""; fm.elements.p_audience.value = p.audience || "all"; ov.querySelector(".p-edit-cancel").onclick = () => ov.remove(); fm.onsubmit = async e => { e.preventDefault(); const fd = new FormData(fm), upd = { name: String(fd.get("p_name") || "").trim(), price: Number(fd.get("p_price")), currency: fd.get("p_cur"), description: String(fd.get("p_desc") || ""), audience: String(fd.get("p_audience") || "all") }; const file = fd.get("p_img"); if (file && file.size) { if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return showToast("الصيغ المسموحة: JPG أو PNG أو WEBP فقط", "error"); if (file.size > 25 * 1024 * 1024) return showToast("حجم الصورة أكبر من 25 ميغابايت", "error"); const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg"); const path = user.auth_user_id + "/p" + Date.now() + "." + ext; const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false }); if (up.error) return showToast("تعذر رفع الصورة: " + up.error.message, "error"); upd.image_url = supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl; } const r = await supabaseClient.from("products").update(upd).eq("id", p.id).select("id").maybeSingle(); if (r.error || !r.data) return showToast("تعذر حفظ التعديل: " + (r.error ? r.error.message : "غير مسموح"), "error"); ov.remove(); showToast("تم حفظ التعديل"); void loadMyProducts("products"); }; }; });
     }
     function renderShop() {
       return `
@@ -4125,13 +4022,15 @@ async function showDisputeDetail(id, box) {
       const protectedHash = h.startsWith("#invite=") || h.startsWith("#open_invite=") || h.startsWith("#ref=") || hasAuthRecoveryHash();
       const route = !protectedHash ? routeFromPath(window.location.pathname) : null;
       appState.route = route || "home";
-      appState.clientView = route === "dashboard" ? (new URLSearchParams(window.location.search).get("view") || "home") : "home";
+      const initialView = new URLSearchParams(window.location.search).get("view") || "home";
+      appState.clientView = route === "dashboard" ? initialView : "home";
+      appState.merchantView = route === "dashboard" ? initialView : "home";
       if (route === "dashboard" && !currentUser()) { appState.route = "home"; window.__routeLoginPending = true; }
       const path = ROUTE_PATHS[appState.route] || "/";
       try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, "", path + window.location.search + window.location.hash); } catch (e) {}
     }
     var navDepth = 0, navRestoring = false;
-    function navPush() { if (navRestoring) return; try { const st = JSON.stringify(appState); const cur = history.state; if (cur && cur.st === st) return; navDepth += 1; const path = ROUTE_PATHS[appState.route]; const query = appState.route === "dashboard" ? (appState.clientView && appState.clientView !== "home" ? "?view=" + encodeURIComponent(appState.clientView) : "") : (window.productPageQuery ? window.productPageQuery(appState) : (appState.route === "messages" ? "" : window.location.search)); history.pushState({ st, d: navDepth }, "", (path || window.location.pathname) + query + window.location.hash); } catch (e) {} }
+    function navPush() { if (navRestoring) return; try { const st = JSON.stringify(appState); const cur = history.state; if (cur && cur.st === st) return; navDepth += 1; const path = ROUTE_PATHS[appState.route]; const query = appState.route === "dashboard" ? (((currentUser() || {}).role === "merchant" ? appState.merchantView : appState.clientView) && ((currentUser() || {}).role === "merchant" ? appState.merchantView : appState.clientView) !== "home" ? "?view=" + encodeURIComponent((currentUser() || {}).role === "merchant" ? appState.merchantView : appState.clientView) : "") : (window.productPageQuery ? window.productPageQuery(appState) : (appState.route === "messages" ? "" : window.location.search)); history.pushState({ st, d: navDepth }, "", (path || window.location.pathname) + query + window.location.hash); } catch (e) {} }
     window.addEventListener("popstate", ev => { const s = ev.state; if (!s || !s.st) return; try { navDepth = s.d || 0; const o = JSON.parse(s.st); try { closeModal(); } catch (e) {} navRestoring = true; navigate(o.route, o); navRestoring = false; } catch (e) { navRestoring = false; } });
     try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, ""); } catch (e) {}
     // G46: usage tracking (page names and click counts only, no content) + presence heartbeat. Logged-in users only.
@@ -5814,106 +5713,33 @@ async function showDisputeDetail(id, box) {
       `;
     }
 
-    function renderMerchantDashboard(user) {
+function merchantDashboardView() {
+      const q = new URLSearchParams(window.location.search);
+      return String(appState.merchantView || q.get("view") || "home");
+    }
+    function merchantHeader(user) {
+      const name = String(user.store_name || user.full_name || "متجري").trim();
+      const status = user.is_active === false ? "الحساب معطل" : "الحساب نشط";
+      return `<section class="glass-card p-5 sm:p-6 rounded-3xl border border-[#E8DACA] bg-gradient-to-l from-[#FFF9F1] to-white"><div class="flex flex-wrap items-center justify-between gap-4"><div class="flex items-center gap-3 min-w-0"><div class="w-16 h-16 rounded-full bg-[#6D1A36] text-white flex items-center justify-center text-2xl font-extrabold shrink-0">${esc(name.charAt(0) || "م")}</div><div><h1 class="text-xl sm:text-2xl font-extrabold text-[#4A332A]">${esc(name)}</h1><p class="text-sm font-bold text-[#735447] mt-1">متجر وتاجر • ${esc(status)}</p></div></div><button type="button" id="merchantLogoutBtn" class="px-3 py-2 rounded-xl border border-[#C98E88] text-[#A96B65] text-xs font-bold">تسجيل الخروج</button></div></section>`;
+    }
+    function merchantTile(key, icon, title, desc) { return `<a href="/dashboard?view=${key}" data-merchant-view="${key}" class="merchant-shortcut glass-card p-4 sm:p-5 rounded-2xl border border-[#E8DACA] hover:border-[#C89D54] transition text-right"><span class="flex items-center justify-center w-14 h-14 rounded-2xl bg-[#F3EAE0] text-3xl mb-3">${icon}</span><strong class="block text-sm text-[#4A332A]">${title}</strong><span class="block mt-1 text-[11px] leading-4 text-[#735447]">${desc}</span></a>`; }
+    function renderMerchantTiles() { return `<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${merchantTile("products", "🛍️", "منتجاتي", "إدارة الاسم والسعر والصورة والظهور")}${merchantTile("add", "➕", "إضافة منتج", "أضف منتجاً جديداً إلى متجرك")}${merchantTile("store", "🏪", "بيانات متجري", "الأساسيات والتواصل والإضافات")}${merchantTile("sales", "💰", "مبيعاتي", "المنتجات التي علّمتها مباعة")}${merchantTile("returns", "↩️", "المرتجعات", "حالة الطلبات والمرتجعات")}${merchantTile("top", "⭐", "الأكثر مبيعاً وطلباً", "ترتيب صادق وإحصاءات لاحقة")}${merchantTile("ads", "📣", "إعلاناتي وبازاراتي", "راجع إعلاناتك وحالتها")}${merchantTile("add-ad", "➕", "إضافة إعلان", "أرسل إعلاناً للمراجعة")}${merchantTile("messages", "💬", "رسائل الزبائن", "المحادثات داخل المنصة")}${merchantTile("referrals", "🎁", "الإحالات", "رابط الدعوات وإحصاءاتك")}${merchantTile("account", "👤", "بياناتي", "ملخص بيانات الحساب")}${merchantTile("support", "🎫", "الدعم", "افتح رسائل الدعم")}</div>`; }
+    function renderMerchantAdPanel(user, addOnly = false) {
       const myAds = getVisualAds().filter(ad => Number(ad.owner_user_id) === Number(user.id));
-      return `
-        <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
-          ${renderAccountSummary(user)}
-          ${renderReferralCard(user)}
-          ${renderOperationsPanel(user)}
-          <div class="glass-card p-6 rounded-3xl flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div class="flex flex-wrap items-center gap-2 mb-1">
-                <h1 class="text-2xl font-extrabold text-[#4A332A]">لوحة تحكم التاجر — ${esc(user.store_name || user.full_name)}</h1>
-                <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-[#EFE0C3] text-[#4A332A] border border-[#C89D54]">🛍️ حساب تاجر / صاحب بازار • ${esc(user.city || "عام")}</span>
-              </div>
-              <p class="text-xs text-[#735447]">أنشئي إعلاناتك وبازاراتك (بخور، كابيه، شعاري، إكسسوارات، ثياب، وكل شيء) وعدّلي صورها وتفاصيلها في أي وقت.</p>
-            </div>
-            <div class="text-center px-4 py-2 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA]">
-              <div class="text-xl font-extrabold text-[#6D1A36]">${myAds.length}</div>
-              <div class="text-[11px] font-bold text-[#735447]">إعلاناتي وبازاراتي</div>
-            </div>
-          </div>
-
-          <div id="myProductsBox" class="glass-card p-6 rounded-3xl space-y-4">جاري تحميل منتجاتي...</div>
-
-          <div class="glass-card p-6 rounded-3xl space-y-4">
-            <h2 class="text-lg font-extrabold text-[#4A332A]">+ إضافة إعلان / بازار جديد</h2>
-            <form id="merchantAddAdForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA] text-xs">
-              <select id="mAdType" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold">
-                <option value="bazaar">🎪 بازار / فعالية</option>
-                <option value="product">🛍️ منتجات (بخور، كابيه، شعاري، إكسسوارات، ثياب)</option>
-                <option value="general">✨ عرض / إعلان عام</option>
-              </select>
-              <input id="mAdTitle" class="sm:col-span-4 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم البازار أو الإعلان (مثال: بازار عبق للبخور والثياب)" required />
-              <input id="mAdSubtitle" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="وصف مختصر يظهر في الشريط المتحرك (المكان، السعر، الموعد)" required />
-              <textarea id="mAdDetails" rows="2" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="تفاصيل البازار الكاملة (الأقسام: بخور، كابيه، شعاري، إكسسوارات، ثياب، أوقات الزيارة...)"></textarea>
-              <input id="mAdOwnerName" value="${esc(user.full_name)}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم صاحب البازار" required />
-              <div class="sm:col-span-2 flex flex-col gap-1">
-                <label class="text-[11px] font-bold text-[#4A332A]">صورة البازار / الإعلان:</label>
-                <input id="mAdFile" type="file" accept="image/*" class="text-[11px] file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:bg-[#EFE0C3] file:text-[#4A332A] file:font-bold" />
-              </div>
-              <div class="sm:col-span-2 flex flex-col gap-1">
-                <label class="text-[11px] font-bold text-[#4A332A]">شعار البازار / المتجر (Logo):</label>
-                <input id="mAdLogoFile" type="file" accept="image/*" class="text-[11px] file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:bg-[#EFE0C3] file:text-[#4A332A] file:font-bold" />
-              </div>
-              <div class="sm:col-span-3 flex flex-col gap-1">
-                <label class="text-[11px] font-bold text-[#4A332A]">صورة صاحب البازار:</label>
-                <input id="mAdOwnerAvatarFile" type="file" accept="image/*" class="text-[11px] file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:bg-[#EFE0C3] file:text-[#4A332A] file:font-bold" />
-              </div>
-              <input id="mAdCta" value="استكشفي البازار" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="نص زر الإعلان" />
-              <button type="submit" class="sm:col-span-6 btn-primary py-2.5 rounded-xl font-extrabold">+ نشر الإعلان في الشريط المتحرك</button>
-            </form>
-          </div>
-
-          <div class="glass-card p-6 rounded-3xl space-y-4">
-            <h2 class="text-lg font-extrabold text-[#4A332A]">إعلاناتي وبازاراتي (${myAds.length})</h2>
-            <div class="space-y-3">
-              ${myAds.length ? myAds.map(ad => {
-                const meta = AD_TYPE_META[ad.ad_type] || AD_TYPE_META.general;
-                return `
-                  <div class="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] space-y-3 text-xs">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                      <div class="flex items-center gap-3 min-w-0 flex-1">
-                        <img src="${esc(ad.image_url || ASSETS.logo)}" class="w-14 h-14 rounded-2xl object-cover border bg-white shrink-0" />
-                        <div class="min-w-0">
-                          <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${meta.badgeCls}">${meta.label}</span>
-                            <span class="font-extrabold text-sm text-[#4A332A]">${esc(ad.title)}</span>
-                          </div>
-                          <div class="text-[11px] text-[#735447] truncate">${esc(ad.subtitle)}</div>
-                        </div>
-                      </div>
-                      <div class="flex flex-wrap items-center gap-1.5">
-                        <button data-ad-id="${ad.id}" class="ad-strip-cta-btn px-3 py-1.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">👁️ عرض الصفحة</button>
-                        <button data-edit-ad-modal="${ad.id}" class="px-3 py-1.5 rounded-xl bg-[#C89D54] text-white font-bold">✏️ تعديل الصورة والتفاصيل</button>
-                        <button data-toggle-vis-ad="${ad.id}" class="toggle-vis-ad-btn px-3 py-1.5 rounded-xl font-bold ${ad.is_active !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-700'}">${ad.is_active !== false ? 'نشط ✓' : 'مخفي'}</button>
-                      </div>
-                    </div>
-
-                    <div class="bg-white p-3 rounded-xl border border-[#E8DACA] space-y-2">
-                      <div class="font-bold text-[#4A332A]">🛍️ المنتجات المعروضة داخل هذا البازار / الإعلان (${(ad.items || []).length})</div>
-                      <div class="flex flex-wrap gap-1.5">
-                        ${(ad.items || []).map(it => `<span class="px-2 py-0.5 rounded-lg bg-[#FBF7F2] border border-[#E8DACA]">${esc(it.name)} (${it.price_sar} ر.س)</span>`).join("") || `<span class="text-[#735447]">أضف منتجاتك الآن (بخور، كابيه، شعاري، إكسسوارات، ثياب...)</span>`}
-                      </div>
-                      <form data-add-ad-item-form="${ad.id}" class="add-ad-item-form grid grid-cols-1 sm:grid-cols-5 gap-1.5 pt-1">
-                        <input name="item_name" class="px-2 py-1.5 rounded-lg bg-[#FBF7F2] border text-[11px]" placeholder="اسم المنتج (بخور، ثوب، كابيه...)" required />
-                        <input name="vendor_name" value="${esc(ad.owner_name || user.full_name)}" class="px-2 py-1.5 rounded-lg bg-[#FBF7F2] border text-[11px]" placeholder="اسم التاجر" required />
-                        <input name="price_sar" type="number" min="1" class="px-2 py-1.5 rounded-lg bg-[#FBF7F2] border text-[11px]" placeholder="السعر (ر.س)" required />
-                        <input name="item_desc" class="px-2 py-1.5 rounded-lg bg-[#FBF7F2] border text-[11px]" placeholder="وصف مختصر" />
-                        <div class="flex gap-1">
-                          <input name="item_file" type="file" accept="image/*" class="w-24 text-[10px]" />
-                          <button type="submit" class="btn-primary px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0">+ أضف</button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-                `;
-              }).join("") : `<p class="text-xs text-[#735447]">لم تنشئي أي إعلان أو بازار بعد. استخدمي النموذج أعلاه لإضافة أول بازار أو منتج.</p>`}
-            </div>
-          </div>
-        </section>
-      `;
+      const form = `<div class="glass-card p-5 rounded-3xl space-y-4"><h2 class="text-lg font-extrabold text-[#4A332A]">+ إضافة إعلان / بازار جديد</h2><form id="merchantAddAdForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA] text-xs"><select id="mAdType" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold"><option value="bazaar">🎪 بازار / فعالية</option><option value="product">🛍️ منتجات</option><option value="general">✨ عرض / إعلان عام</option></select><input id="mAdTitle" class="sm:col-span-4 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم البازار أو الإعلان" required /><input id="mAdSubtitle" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="وصف مختصر" required /><textarea id="mAdDetails" rows="2" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="تفاصيل الإعلان"></textarea><input id="mAdOwnerName" value="${esc(user.full_name)}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم صاحب البازار" required /><input id="mAdFile" type="file" accept="image/*" class="sm:col-span-2 text-[11px]" /><input id="mAdLogoFile" type="file" accept="image/*" class="sm:col-span-2 text-[11px]" /><input id="mAdOwnerAvatarFile" type="file" accept="image/*" class="sm:col-span-3 text-[11px]" /><input id="mAdCta" value="استكشفي البازار" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="نص زر الإعلان" /><button type="submit" class="sm:col-span-6 btn-primary py-2.5 rounded-xl font-extrabold">+ نشر الإعلان في الشريط المتحرك</button></form></div>`;
+      if (addOnly) return form;
+      return form + `<div class="glass-card p-5 rounded-3xl space-y-4"><h2 class="text-lg font-extrabold text-[#4A332A]">إعلاناتي وبازاراتي (${myAds.length})</h2><div class="space-y-3">${myAds.map(ad => `<div class="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] flex flex-wrap items-center justify-between gap-3 text-xs"><div class="flex items-center gap-3"><img src="${esc(ad.image_url || ASSETS.logo)}" class="w-14 h-14 rounded-2xl object-cover border bg-white" /><div><div class="font-extrabold text-sm text-[#4A332A]">${esc(ad.title || "إعلان بدون عنوان")}</div><div class="text-[11px] text-[#735447]">${esc(ad.subtitle || "")}</div></div></div><div class="flex flex-wrap gap-2"><button data-ad-id="${ad.id}" class="ad-strip-cta-btn px-3 py-2 rounded-xl bg-[#EFE0C3] font-bold">👁️ عرض الصفحة</button><button data-edit-ad-modal="${ad.id}" class="px-3 py-2 rounded-xl bg-[#C89D54] text-white font-bold">✏️ تعديل</button><button data-toggle-vis-ad="${ad.id}" class="toggle-vis-ad-btn px-3 py-2 rounded-xl font-bold ${ad.is_active !== false ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}">${ad.is_active !== false ? "نشط ✓" : "مخفي"}</button></div></div>`).join("") || '<p class="text-xs text-[#735447]">لم تنشري إعلانات أو بازارات بعد.</p>'}</div></div>`;
+    }
+    function renderMerchantDashboard(user) {
+      const view = merchantDashboardView();
+      const shell = content => `<section class="max-w-7xl mx-auto px-4 py-8 space-y-6">${merchantHeader(user)}${content}</section>`;
+      if (view === "home") return shell(`${renderMerchantTiles()}${renderReferralCard(user)}${renderOperationsPanel(user)}`);
+      if (view === "products" || view === "add" || view === "store" || view === "sales" || view === "returns" || view === "top") return shell(`<div class="flex items-center justify-between gap-3"><h2 class="text-2xl font-extrabold text-[#4A332A]">لوحة التاجر</h2><a href="/dashboard" data-merchant-view="home" class="merchant-shortcut px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold">رجوع للوحة</a></div><div id="myProductsBox" class="glass-card p-5 rounded-3xl space-y-4">جاري التحميل...</div>`);
+      if (view === "ads" || view === "add-ad") return shell(`<div class="flex items-center justify-between gap-3"><h2 class="text-2xl font-extrabold text-[#4A332A]">${view === "ads" ? "إعلاناتي وبازاراتي" : "إضافة إعلان"}</h2><a href="/dashboard" data-merchant-view="home" class="merchant-shortcut px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold">رجوع للوحة</a></div>${renderMerchantAdPanel(user, view === "add-ad")}`);
+      if (view === "referrals") return shell(`<div class="flex items-center justify-between"><h2 class="text-2xl font-extrabold text-[#4A332A]">🎁 الإحالات</h2><a href="/dashboard" data-merchant-view="home" class="merchant-shortcut px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold">رجوع للوحة</a></div>${renderReferralCard(user)}`);
+      if (view === "account") return shell(`<div class="flex items-center justify-between"><h2 class="text-2xl font-extrabold text-[#4A332A]">👤 بياناتي</h2><a href="/dashboard" data-merchant-view="home" class="merchant-shortcut px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold">رجوع للوحة</a></div>${renderAccountSummary(user)}`);
+      if (view === "messages" || view === "support") return shell(`<div class="glass-card p-6 rounded-3xl text-center space-y-3"><h2 class="text-xl font-extrabold text-[#4A332A]">${view === "support" ? "🎫 الدعم" : "💬 رسائل الزبائن"}</h2><p class="text-sm text-[#735447]">تُفتح المحادثات والدعم في صفحة الرسائل الحالية.</p><a href="/messages" data-nav="messages" class="nav-btn inline-block px-5 py-3 rounded-xl bg-[#4A332A] text-white font-bold">فتح الرسائل</a><a href="/dashboard" data-merchant-view="home" class="merchant-shortcut block text-sm font-bold text-[#A96B65]">رجوع للوحة</a></div>`);
+      return shell(renderMerchantTiles());
     }
 
     async function loadModeratorWorkCounts() {
@@ -6481,6 +6307,7 @@ async function showDisputeDetail(id, box) {
           <button type="button" id="adminResendConfirmationBtn" class="hidden w-full text-xs font-bold text-[#735447] hover:underline">إعادة إرسال رسالة تأكيد البريد الإلكتروني</button>
           <a id="adminCredentialsLink" href="admin-credentials.html" target="_blank" rel="noopener noreferrer" class="hidden block w-full rounded-xl border border-[#C89D54]/60 bg-[#EFE0C3]/60 px-3 py-2.5 text-center text-xs font-extrabold text-[#4A332A] hover:bg-[#EFE0C3]">تهيئة حساب الإدارة بالبريد</a>
         </form>
+        <p class="text-[11px] leading-5 text-[#735447] mb-3">إن سجّلتِ بحساب جوجل فاضغطي المتابعة بجوجل. نسيتِ كلمة المرور؟ اضغطي نسيت كلمة المرور وستصلك رسالة على بريدك.</p>
         <div class="flex items-center gap-2 my-3 text-[11px] text-[#735447]"><span class="h-px bg-[#E8DACA] flex-1"></span><span>أو</span><span class="h-px bg-[#E8DACA] flex-1"></span></div>
         <button type="button" id="googleLoginBtn" class="w-full py-2.5 rounded-xl border border-[#C89D54] bg-white text-[#4A332A] font-bold text-sm">المتابعة بحساب Google</button>
         <button type="button" id="loginToRegisterBtn" class="mt-3 w-full text-xs font-bold text-[#A96B65] hover:underline">ليس لديك حساب؟ أنشئ حساباً</button>
@@ -7640,7 +7467,8 @@ async function showDisputeDetail(id, box) {
       if (appState.route === "shop") void loadShop();
       if (appState.route === "messages") void renderMessagesPage();
       if (document.getElementById("offerForm") || document.querySelector("[data-offer-stop]")) bindOfferForm();
-      if (document.getElementById("myProductsBox")) void loadMyProducts();
+      const merchantUser = currentUser();
+      if (document.getElementById("myProductsBox") && merchantUser && merchantUser.role === "merchant") void loadMyProducts(merchantDashboardView());
       if (document.getElementById("adminMerchantsBox")) void loadAdminMerchants();
       if (document.getElementById("adminPendingAdsBox")) void loadAdminPendingAds();
       if (document.getElementById("platformReviewsBody")) void loadPlatformReviews();
@@ -7668,6 +7496,11 @@ async function showDisputeDetail(id, box) {
       document.querySelectorAll(".client-shortcut").forEach(b => {
         b.onclick = ev => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button !== 0) return; ev.preventDefault(); navigate("dashboard", { clientView: b.dataset.clientView || "home" }); };
       });
+      document.querySelectorAll(".merchant-shortcut").forEach(b => {
+        b.onclick = ev => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button !== 0) return; ev.preventDefault(); const v = b.dataset.merchantView || "home"; navigate("dashboard", { merchantView: v }); };
+      });
+      const merchantLogoutBtn = document.getElementById("merchantLogoutBtn");
+      if (merchantLogoutBtn) merchantLogoutBtn.onclick = () => document.getElementById("logoutBtn")?.click();
       const clientAccountDataBtn = document.getElementById("clientAccountDataBtn");
       if (clientAccountDataBtn) clientAccountDataBtn.onclick = () => navigate("dashboard", { clientView: "account" });
       const clientLogoutBtn = document.getElementById("clientLogoutBtn");
