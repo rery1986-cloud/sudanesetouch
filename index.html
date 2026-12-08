@@ -925,7 +925,12 @@
           { id: 10, slug: "medical", name_ar: "طب وتجميل", icon: "🩺", is_active: true },
           { id: 11, slug: "mens-hair-beard", name_ar: "حلاقة ولحية", icon: "💈", is_active: true },
           { id: 12, slug: "grooming", name_ar: "تجهيز العريس", icon: "🤵", is_active: true },
-          { id: 13, slug: "mens-skincare", name_ar: "عناية رجالية", icon: "🧴", is_active: true }
+          { id: 13, slug: "mens-skincare", name_ar: "عناية رجالية", icon: "🧴", is_active: true },
+          { id: 14, slug: "massage", name_ar: "المساج والاسترخاء", icon: "💆", is_active: true },
+          { id: 15, slug: "delivery", name_ar: "التوصيل", icon: "🛵", is_active: true },
+          { id: 16, slug: "shipping", name_ar: "الشحن", icon: "📦", is_active: true },
+          { id: 17, slug: "photography", name_ar: "التصوير", icon: "📷", is_active: true },
+          { id: 18, slug: "events", name_ar: "تجهيز المناسبات", icon: "🎉", is_active: true }
         ],
         users: [
           { id: 1, full_name: "إدارة منصة لمسة", email: "admin@lamsa.sa", phone_private: "+966500000001", password: null, role: "admin", city: "الرياض", is_active: true, is_demo: true },
@@ -1155,14 +1160,57 @@
       selectedProviderId: null,
       filters: { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
       dashboardTab: "overview",
-      chatWithUserId: null
+      chatWithUserId: null,
+      serviceTab: "general"
     };
+
+    const SERVICE_TAB_CATEGORIES = {
+      women: new Set(["henna", "makeup", "hair", "lashes", "brows", "nails", "waxing", "skincare", "bridal"]),
+      men: new Set(["mens-hair-beard", "grooming", "mens-skincare", "massage"]),
+      general: new Set(["delivery", "shipping", "photography", "events", "medical"])
+    };
+    const SERVICE_TAB_LABELS = { general: "خدمات عامة", men: "خدمات رجال", women: "خدمات نساء" };
+    function serviceTabForSlug(slug) {
+      if (SERVICE_TAB_CATEGORIES.women.has(slug)) return "women";
+      if (SERVICE_TAB_CATEGORIES.men.has(slug)) return "men";
+      if (SERVICE_TAB_CATEGORIES.general.has(slug)) return "general";
+      return "general";
+    }
+    function serviceTabForService(service) {
+      const cat = db.categories.find(c => Number(c.id) === Number(service && service.category_id));
+      return serviceTabForSlug((service && service.category) || (cat && cat.slug));
+    }
+    function bindServiceCategoryGroups() {
+      document.querySelectorAll('form [name="service_category"]').forEach(function () {
+        const form = this.closest("form");
+        const grid = this.closest(".grid");
+        if (!form || !grid || grid.dataset.serviceGroupsBound === "1") return;
+        const labels = Array.from(grid.querySelectorAll("label")).filter(label => label.querySelector('[name="service_category"]'));
+        if (!labels.length) return;
+        const groups = { women: [], men: [], general: [] };
+        labels.forEach(function (label) {
+          const input = label.querySelector('[name="service_category"]');
+          const cat = db.categories.find(c => String(c.name_ar) === String(input && input.value));
+          groups[serviceTabForSlug(cat && cat.slug)].push(label);
+        });
+        grid.innerHTML = "";
+        ["women", "men", "general"].forEach(function (key) {
+          if (!groups[key].length) return;
+          const heading = document.createElement("div");
+          heading.className = "col-span-full pt-2 text-sm font-extrabold text-[#4A332A] border-b border-[#E8DACA] pb-1";
+          heading.textContent = SERVICE_TAB_LABELS[key];
+          grid.appendChild(heading);
+          groups[key].forEach(label => grid.appendChild(label));
+        });
+        grid.dataset.serviceGroupsBound = "1";
+      });
+    }
 
     const MERCHANT_STATUS = { pending: "قيد المراجعة", approved: "معتمدة", rejected: "مرفوضة" };
     let shopData = [];
     let shopCat = "";
-    const SHOP_CATS = ["أزياء وعبايات", "الثوب السوداني", "باقات العروس والجرتق", "مكياج", "براندات", "عطور وبخور", "عناية بالبشرة والجسم", "شعر", "أكل وأسر منتجة", "هدايا ومناسبات", "هاند ميد", "أواني منزلية", "ثوب وعمة ومركوب", "حلاقة ولحية", "عطور وعود رجالي", "تجهيز العريس", "ساعات وإكسسوارات", "عناية رجالية بالبشرة", "أخرى"];
-    const SHOP_CAT_ICON = { "أزياء وعبايات": "👗", "الثوب السوداني": "👘", "باقات العروس والجرتق": "👑", "مكياج": "💄", "براندات": "🏷️", "عطور وبخور": "🌸", "عناية بالبشرة والجسم": "🧴", "شعر": "💇", "أكل وأسر منتجة": "🍲", "هدايا ومناسبات": "🎁", "هاند ميد": "🧶", "أواني منزلية": "🍽️", "ثوب وعمة ومركوب": "👘", "حلاقة ولحية": "💈", "عطور وعود رجالي": "🪔", "تجهيز العريس": "🤵", "ساعات وإكسسوارات": "⌚", "عناية رجالية بالبشرة": "🧴", "أخرى": "✨" };
+    const SHOP_CATS = ["أزياء وعبايات", "الثوب السوداني", "باقات العروس والجرتق", "مكياج", "براندات", "عطور وبخور", "عناية بالبشرة والجسم", "شعر", "أكل وأسر منتجة", "هدايا ومناسبات", "هاند ميد", "أواني منزلية", "ثوب وعمة ومركوب", "حلاقة ولحية", "عطور وعود رجالي", "تجهيز العريس", "ساعات وإكسسوارات", "عناية رجالية بالبشرة", "إلكترونيات", "جوالات", "ملابس نسائية", "فساتين", "عبايات", "مقاسات كبيرة", "ملابس نوم وداخلي", "ملابس رجالية", "أطفال", "أحذية", "حقائب", "مجوهرات وإكسسوارات", "منزل ومعيشة", "منزل ومطبخ", "أجهزة منزلية", "أطعمة سودانية", "أقمشة وتقليدي", "مستلزمات سيارات", "رياضة ولياقة", "ألعاب", "أدوات مكتبية", "مستلزمات حيوانات أليفة", "أخرى"];
+    const SHOP_CAT_ICON = { "أزياء وعبايات": "👗", "الثوب السوداني": "👘", "باقات العروس والجرتق": "👑", "مكياج": "💄", "براندات": "🏷️", "عطور وبخور": "🌸", "عناية بالبشرة والجسم": "🧴", "شعر": "💇", "أكل وأسر منتجة": "🍲", "هدايا ومناسبات": "🎁", "هاند ميد": "🧶", "أواني منزلية": "🍽️", "ثوب وعمة ومركوب": "👘", "حلاقة ولحية": "💈", "عطور وعود رجالي": "🪔", "تجهيز العريس": "🤵", "ساعات وإكسسوارات": "⌚", "عناية رجالية بالبشرة": "🧴", "إلكترونيات": "🔌", "جوالات": "📱", "ملابس نسائية": "👚", "فساتين": "👗", "عبايات": "🧥", "مقاسات كبيرة": "📏", "ملابس نوم وداخلي": "🛌", "ملابس رجالية": "👔", "أطفال": "🧒", "أحذية": "👟", "حقائب": "👜", "مجوهرات وإكسسوارات": "💍", "منزل ومعيشة": "🏠", "منزل ومطبخ": "🍳", "أجهزة منزلية": "📺", "أطعمة سودانية": "🍲", "أقمشة وتقليدي": "🧵", "مستلزمات سيارات": "🚗", "رياضة ولياقة": "🏋️", "ألعاب": "🧸", "أدوات مكتبية": "✏️", "مستلزمات حيوانات أليفة": "🐾", "أخرى": "✨" };
     const catLbl = c => (SHOP_CAT_ICON[c] ? SHOP_CAT_ICON[c] + " " : "") + c;
     const shopCatOf = p => (SHOP_CATS.includes(p && p.category) ? p.category : "أخرى");
     async function loadMyProducts() {
@@ -4483,6 +4531,8 @@ async function showDisputeDetail(id, box) {
         if (f.district && normDistrict(p.district) !== f.district) return false;
         if (f.minRating && p.avg_rating < Number(f.minRating)) return false;
         const svcs = db.services.filter(s => s.provider_id === p.id && (!window.audienceMatches || window.audienceMatches(s)));
+        if (appState.serviceTab !== "general") svcs.splice(0, svcs.length, ...svcs.filter(s => serviceTabForService(s) === appState.serviceTab));
+        if (appState.serviceTab !== "general" && !svcs.length) return false;
         if (window.stAudience && window.stAudience() !== "all" && !svcs.length) return false;
         if (f.categoryId && !svcs.some(s => s.category_id === Number(f.categoryId))) return false;
         if (f.maxPrice && !svcs.some(s => s.price_sar <= Number(f.maxPrice))) return false;
@@ -4498,6 +4548,9 @@ async function showDisputeDetail(id, box) {
       return `
         <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
           <div class="glass-card p-5 rounded-3xl space-y-4">
+            <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="تبويبات الخدمات">
+              ${["general", "men", "women"].map(tab => `<button type="button" data-service-tab="${tab}" class="px-4 py-2 rounded-full border text-sm font-bold transition ${appState.serviceTab === tab ? "bg-[#4A332A] text-white border-[#4A332A]" : "bg-white text-[#4A332A] border-[#E2D3C1]"}" aria-selected="${appState.serviceTab === tab ? "true" : "false"}">${SERVICE_TAB_LABELS[tab]}</button>`).join("")}
+            </div>
             <h1 class="text-2xl font-extrabold text-[#4A332A]">البحث وتصفية مقدمي الخدمات</h1>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
               <input id="fltQ" type="text" value="${esc(dr.q)}" placeholder="اسم مقدم الخدمة أو الخدمة..." class="px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-sm" />
@@ -7416,6 +7469,7 @@ async function showDisputeDetail(id, box) {
       if (appState.route === "shop" && window.productPageRouteHook) window.productPageRouteHook();
       if (appState.route !== "home") { main.insertAdjacentHTML("afterbegin", '<div class="max-w-7xl mx-auto px-4 pt-3"><button type="button" id="navBackBtn" class="px-3 py-1.5 rounded-xl bg-white border border-[#E8DACA] text-sm font-bold text-[#4A332A]">→ رجوع</button></div>'); const nb = document.getElementById("navBackBtn"); if (nb) nb.onclick = () => { if (navDepth > 0) history.back(); else navigate("home"); }; }
       bindEvents();
+      bindServiceCategoryGroups();
       if (appState.route === "shop") void loadShop();
       if (appState.route === "messages") void renderMessagesPage();
       if (document.getElementById("offerForm") || document.querySelector("[data-offer-stop]")) bindOfferForm();
@@ -7643,6 +7697,10 @@ async function showDisputeDetail(id, box) {
         };
       });
 
+      // Explore service tabs and filters
+      document.querySelectorAll("[data-service-tab]").forEach(b => {
+        b.onclick = () => { appState.serviceTab = b.dataset.serviceTab || "general"; appState.fdraft = null; renderMain(); };
+      });
       // Explore filters
       const exGet = id => { const el = document.getElementById(id); return el ? el.value : "" };
       const exSave = from => {
