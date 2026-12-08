@@ -4043,7 +4043,7 @@ async function showDisputeDetail(id, box) {
       }
     }
 
-    const ROUTE_PATHS = Object.freeze({ home: "/", explore: "/experts", offers: "/offers", shop: "/store", dashboard: "/dashboard", privacy: "/privacy", terms: "/terms" });
+    const ROUTE_PATHS = Object.freeze({ home: "/", explore: "/experts", offers: "/offers", shop: "/store", dashboard: "/dashboard", messages: "/messages", privacy: "/privacy", terms: "/terms" });
     const ROUTE_META = {
       home: { title: "سودانيز تاتش | سوق سوداني للجمال والمتجر والخدمات", description: "سودانيز تاتش سوق سوداني مفتوح للجميع لاكتشاف خدمات الجمال والمتاجر والمنتجات والبازارات." },
       explore: { title: "مقدمو خدمات الجمال السودانيون | سودانيز تاتش", description: "اكتشف مقدمي خدمات الجمال السودانيين وخدمات الحنة والمكياج والشعر واحجز بسهولة." },
@@ -4085,12 +4085,13 @@ async function showDisputeDetail(id, box) {
       const protectedHash = h.startsWith("#invite=") || h.startsWith("#open_invite=") || h.startsWith("#ref=") || hasAuthRecoveryHash();
       const route = !protectedHash ? routeFromPath(window.location.pathname) : null;
       appState.route = route || "home";
+      appState.clientView = route === "dashboard" ? (new URLSearchParams(window.location.search).get("view") || "home") : "home";
       if (route === "dashboard" && !currentUser()) { appState.route = "home"; window.__routeLoginPending = true; }
       const path = ROUTE_PATHS[appState.route] || "/";
       try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, "", path + window.location.search + window.location.hash); } catch (e) {}
     }
     var navDepth = 0, navRestoring = false;
-    function navPush() { if (navRestoring) return; try { const st = JSON.stringify(appState); const cur = history.state; if (cur && cur.st === st) return; navDepth += 1; const path = ROUTE_PATHS[appState.route]; const query = window.productPageQuery ? window.productPageQuery(appState) : window.location.search; history.pushState({ st, d: navDepth }, "", (path || window.location.pathname) + query + window.location.hash); } catch (e) {} }
+    function navPush() { if (navRestoring) return; try { const st = JSON.stringify(appState); const cur = history.state; if (cur && cur.st === st) return; navDepth += 1; const path = ROUTE_PATHS[appState.route]; const query = appState.route === "dashboard" ? (appState.clientView && appState.clientView !== "home" ? "?view=" + encodeURIComponent(appState.clientView) : "") : (window.productPageQuery ? window.productPageQuery(appState) : (appState.route === "messages" ? "" : window.location.search)); history.pushState({ st, d: navDepth }, "", (path || window.location.pathname) + query + window.location.hash); } catch (e) {} }
     window.addEventListener("popstate", ev => { const s = ev.state; if (!s || !s.st) return; try { navDepth = s.d || 0; const o = JSON.parse(s.st); try { closeModal(); } catch (e) {} navRestoring = true; navigate(o.route, o); navRestoring = false; } catch (e) { navRestoring = false; } });
     try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, ""); } catch (e) {}
     // G46: usage tracking (page names and click counts only, no content) + presence heartbeat. Logged-in users only.
@@ -5242,7 +5243,7 @@ async function showDisputeDetail(id, box) {
       }
       return "";
     }
-    function renderClientDashboard(user) {
+    function renderClientLegacyDashboard(user) {
       const myBookings = db.bookings.filter(b => b.client_id === user.id).slice().reverse();
       const myFavs = db.providerProfiles.filter(p => db.favorites.includes(p.id));
       const myMsgs = db.messages.filter(m => m.sender_id === user.id || m.receiver_id === user.id);
@@ -5366,6 +5367,80 @@ async function showDisputeDetail(id, box) {
           </div>
         </section>
       `;
+    }
+
+    function clientDashboardView() {
+      const q = new URLSearchParams(window.location.search);
+      return String(appState.clientView || q.get("view") || "home");
+    }
+    function renderClientAccountHeader(user) {
+      const name = String(user.full_name || "مستخدم لمسة").trim() || "مستخدم لمسة";
+      const avatar = user.avatar_url || user.profile_image_url || "";
+      const country = user.country ? getCountryObj(user.country).name : "الدولة غير محددة";
+      const location = [user.city || "المدينة غير محددة", country].join(" • ");
+      return `
+        <section class="glass-card p-5 sm:p-6 rounded-3xl border border-[#E8DACA] bg-gradient-to-l from-[#FFF9F1] to-white">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+              ${avatar ? `<img src="${esc(avatar)}" alt="" class="w-16 h-16 rounded-full object-cover border-2 border-[#C89D54] shrink-0" />` : `<div class="w-16 h-16 rounded-full bg-[#6D1A36] text-white flex items-center justify-center text-2xl font-extrabold shrink-0">${esc(name.charAt(0) || "م")}</div>`}
+              <div class="min-w-0">
+                <h1 class="text-xl sm:text-2xl font-extrabold text-[#4A332A] truncate">مرحباً ${esc(name)} 🌷</h1>
+                <p class="text-sm font-bold text-[#735447] mt-1">عميل • ${esc(location)}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="clientAccountDataBtn" class="px-3 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">تعديل بياناتي</button>
+              <button type="button" id="clientLogoutBtn" class="px-3 py-2 rounded-xl border border-[#C98E88] text-[#A96B65] text-xs font-bold">تسجيل الخروج</button>
+            </div>
+          </div>
+        </section>`;
+    }
+    function renderClientShortcut(key, icon, title, desc, href, nav) {
+      return `<a href="${href}" ${nav ? `data-nav="${nav}"` : `data-client-view="${key}"`} class="${nav ? "nav-btn" : "client-shortcut"} group glass-card p-4 rounded-2xl border border-[#E8DACA] hover:border-[#C89D54] transition text-right">
+        <span class="flex items-center justify-center w-11 h-11 rounded-2xl bg-[#F3EAE0] text-2xl mb-3">${icon}</span>
+        <strong class="block text-sm text-[#4A332A]">${title}</strong><span class="block mt-1 text-[11px] leading-4 text-[#735447]">${desc}</span>
+      </a>`;
+    }
+    function renderClientShortcuts() {
+      return `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        ${renderClientShortcut("bookings", "📅", "طلباتي وحجوزاتي", "تابع الطلبات والمواعيد", "/dashboard?view=bookings")}
+        ${renderClientShortcut("favorites", "♡", "المفضلة", "مقدمو الخدمة المحفوظون", "/dashboard?view=favorites")}
+        ${renderClientShortcut("messages", "💬", "رسائلي", "المحادثات داخل المنصة", "/messages", "messages")}
+        ${renderClientShortcut("complaints", "⚖️", "المرتجعات والشكاوى", "الشكاوى والنزاعات الحالية", "/dashboard?view=complaints")}
+        ${renderClientShortcut("support", "🎫", "خدمة العملاء", "تذاكر الدعم والمساعدة", "/dashboard?view=support")}
+        ${renderClientShortcut("settings", "⚙️", "الإعدادات", "الدولة واللغة", "/dashboard?view=settings")}
+        ${renderClientShortcut("account", "👤", "بياناتي", "عرض بيانات الحساب", "/dashboard?view=account")}
+      </div>`;
+    }
+    function renderClientBookingsView(user) {
+      const bookings = db.bookings.filter(b => b.client_id === user.id).slice().reverse();
+      return `<section class="glass-card p-5 rounded-3xl space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-xl font-extrabold text-[#4A332A]">طلباتي وحجوزاتي</h2><p class="text-xs text-[#735447] mt-1">تابع حالة طلبات الخدمات ومواعيدك الأخيرة.</p></div><a href="/experts" data-nav="explore" class="nav-btn btn-rose px-3 py-2 rounded-xl text-xs font-bold">+ طلب خدمة جديدة</a></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs"><div class="p-3 rounded-2xl bg-[#FBF7F2]"><div class="text-lg font-extrabold">${bookings.length}</div><div>كل الطلبات</div></div><div class="p-3 rounded-2xl bg-amber-50"><div class="text-lg font-extrabold">${bookings.filter(b => b.status === "pending").length}</div><div>قيد الانتظار</div></div><div class="p-3 rounded-2xl bg-indigo-50"><div class="text-lg font-extrabold">${bookings.filter(b => ["accepted", "confirmed"].includes(b.status)).length}</div><div>قادمة</div></div><div class="p-3 rounded-2xl bg-emerald-50"><div class="text-lg font-extrabold">${bookings.filter(b => b.status === "completed").length}</div><div>مكتملة</div></div></div><div class="space-y-3">${bookings.length ? bookings.map(b => { const svc = db.services.find(s => s.id === b.service_id); const prov = db.providerProfiles.find(p => p.id === b.provider_id); const st = BOOKING_STATUS_MAP[b.status] || BOOKING_STATUS_MAP.pending; const reviewed = db.reviews.some(r => r.booking_id === b.id); return `<div class="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] flex flex-wrap items-center justify-between gap-4"><div class="space-y-1"><div class="flex items-center gap-2"><span class="font-bold text-[#4A332A]">${esc(svc ? svc.title : "خدمة")}</span><span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${st.cls}">${st.label}</span></div><p class="text-xs text-[#735447]">مقدم الخدمة: ${esc(prov ? prov.display_name : "")} • 📅 ${esc(b.booking_date)} الساعة ${esc(b.booking_time || "")}</p><p class="text-xs text-[#735447]">المكان: ${lamsaBookingPlace(b, prov)} • السعر: <strong>${esc(String(b.total_price_sar || 0))} ${curOfProv(b.provider_id)}</strong></p>${(b.status === "confirmed" || b.status === "completed") ? `<p class="text-xs font-bold text-emerald-800" data-bk-phone="${b.id}">📞 جاري جلب رقم مقدم الخدمة...</p>` : b.status === "pending" ? `<p class="text-[11px] text-[#735447]">🔒 يظهر رقم مقدم الخدمة بعد قبول الحجز</p>` : ""}</div><div class="flex flex-wrap gap-2"><button data-msg-prov="${prov && prov.supabase_id ? prov.supabase_id : ""}" class="msg-prov-bk-btn px-3 py-1.5 rounded-xl border border-[#4A332A] text-xs font-bold">💬 مراسلة مقدم الخدمة</button>${["pending", "accepted", "confirmed"].includes(b.status) ? `<button data-cancel-bk="${b.id}" class="cancel-bk-btn px-3 py-1.5 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold">إلغاء الحجز</button>` : ""}${b.status === "completed" && !reviewed ? `<button data-review-bk="${b.id}" class="review-bk-btn btn-primary px-3 py-1.5 rounded-xl text-xs font-bold">⭐ تقييم الخدمة</button>` : ""}${reviewed ? `<span class="text-xs font-bold text-emerald-700">✓ تم التقييم</span>` : ""}<button data-dispute-bk="${b.id}" class="dispute-bk-btn px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold">⚖️ شكوى / نزاع</button></div></div>`; }).join("") : `<p class="text-sm text-[#735447]">لا توجد حجوزات حتى الآن.</p>`}</div></section>`;
+    }
+    function renderClientFavoritesView(user) {
+      const favs = db.providerProfiles.filter(p => db.favorites.includes(p.id));
+      return `<section class="glass-card p-5 rounded-3xl space-y-4"><h2 class="text-xl font-extrabold text-[#4A332A]">المفضلة</h2><p class="text-xs text-[#735447]">مقدمو الخدمة الذين حفظتهم للرجوع إليهم بسرعة.</p><div class="space-y-2">${favs.map(p => `<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA]"><span class="font-bold text-sm">${esc(p.display_name)} (${esc(p.city)})</span><button data-provider="${p.id}" class="view-provider-btn text-xs font-bold text-[#B3746E]">عرض</button></div>`).join("") || `<p class="text-xs text-[#735447]">لا توجد عناصر محفوظة بعد.</p>`}</div></section>`;
+    }
+    function renderClientComplaintsView(user) {
+      const disputes = (db.disputes || []).filter(d => d.opened_by === user.id);
+      return `<section class="glass-card p-5 rounded-3xl space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-xl font-extrabold text-[#4A332A]">المرتجعات والشكاوى</h2><p class="text-xs text-[#735447] mt-1">تظهر هنا الشكاوى والنزاعات التي يدعمها النظام حالياً.</p></div><button type="button" data-action="complaints" class="footer-action-btn btn-primary px-3 py-2 rounded-xl text-xs font-bold">فتح شكوى</button></div><div class="space-y-2">${disputes.map(d => { const prov = db.providerProfiles.find(p => p.id === d.provider_id); return `<div class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] text-xs"><div class="flex items-center justify-between gap-2"><span class="font-bold">#${esc(String(d.booking_id))} • ${esc(prov ? prov.display_name : "")}</span><span class="px-2 py-0.5 rounded-full font-bold ${d.status === "resolved" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">${d.status === "resolved" ? "تمت التسوية" : "قيد المراجعة"}</span></div><p class="mt-1">${esc(d.details)}</p>${d.resolution ? `<p class="text-emerald-800 font-bold mt-1">رد الإدارة: ${esc(d.resolution)}</p>` : ""}</div>`; }).join("") || `<p class="text-xs text-[#735447]">لا توجد شكاوى أو نزاعات حالياً.</p>`}</div></section>`;
+    }
+    function renderClientSupportView() {
+      return `<section class="glass-card p-5 rounded-3xl space-y-4"><h2 class="text-xl font-extrabold text-[#4A332A]">خدمة العملاء</h2><p class="text-sm text-[#735447]">افتح مركز الدعم لإنشاء تذكرة، أو متابعة التذاكر السابقة والردود.</p><button type="button" data-action="support" class="btn-primary px-4 py-2.5 rounded-xl text-sm font-bold">🎫 فتح مركز تذاكر الدعم</button></section>`;
+    }
+    function renderClientSettingsView() {
+      return `<section class="glass-card p-5 rounded-3xl space-y-4"><h2 class="text-xl font-extrabold text-[#4A332A]">الإعدادات</h2><label class="block text-sm font-bold text-[#4A332A]">الدولة<select id="clientSettingsCountry" class="mt-1 w-full px-3 py-2.5 rounded-xl bg-[#FBF7F2] border border-[#E8DACA]"><option value="">اختر الدولة</option>${renderCountryOptions(db.selectedCountry || "SA", false)}</select></label><div class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA]"><div class="text-xs text-[#735447]">اللغة</div><strong class="text-sm text-[#4A332A]">العربية</strong></div></section>`;
+    }
+    function renderClientDashboard(user) {
+      const view = clientDashboardView();
+      if (view === "bookings") return `<section class="max-w-6xl mx-auto px-4 py-8 space-y-5"><h1 class="text-2xl font-extrabold text-[#4A332A]">طلباتي وحجوزاتي</h1>${renderClientBookingsView(user)}</section>`;
+      if (view === "favorites") return `<section class="max-w-6xl mx-auto px-4 py-8 space-y-5"><h1 class="text-2xl font-extrabold text-[#4A332A]">المفضلة</h1>${renderClientFavoritesView(user)}</section>`;
+      if (view === "complaints") return `<section class="max-w-6xl mx-auto px-4 py-8 space-y-5"><h1 class="text-2xl font-extrabold text-[#4A332A]">المرتجعات والشكاوى</h1>${renderClientComplaintsView(user)}</section>`;
+      if (view === "support") return `<section class="max-w-6xl mx-auto px-4 py-8 space-y-5"><h1 class="text-2xl font-extrabold text-[#4A332A]">خدمة العملاء</h1>${renderClientSupportView()}</section>`;
+      if (view === "settings") return `<section class="max-w-6xl mx-auto px-4 py-8 space-y-5"><h1 class="text-2xl font-extrabold text-[#4A332A]">الإعدادات</h1>${renderClientSettingsView()}</section>`;
+      if (view === "account") return `<section class="max-w-6xl mx-auto px-4 py-8 space-y-5"><h1 class="text-2xl font-extrabold text-[#4A332A]">بياناتي</h1>${renderAccountSummary(user)}</section>`;
+      const bookings = db.bookings.filter(b => b.client_id === user.id);
+      const favs = db.providerProfiles.filter(p => db.favorites.includes(p.id));
+      return `<section class="max-w-6xl mx-auto px-4 py-8 space-y-5">${renderClientAccountHeader(user)}${renderClientShortcuts()}<div class="grid grid-cols-1 md:grid-cols-2 gap-4"><div class="glass-card p-5 rounded-3xl space-y-3"><h2 class="text-lg font-extrabold text-[#4A332A]">ملخص حسابي</h2><div class="grid grid-cols-3 gap-2 text-center text-xs"><div class="p-3 rounded-2xl bg-[#FBF7F2]"><strong class="block text-lg">${bookings.length}</strong>طلباتي</div><div class="p-3 rounded-2xl bg-[#F3EAE0]"><strong class="block text-lg">${favs.length}</strong>المفضلة</div><div class="p-3 rounded-2xl bg-[#EFE0C3]"><strong class="block text-lg">${db.messages.filter(m => m.sender_id === user.id || m.receiver_id === user.id).length}</strong>الرسائل</div></div><a href="/experts" data-nav="explore" class="nav-btn inline-block btn-rose px-3 py-2 rounded-xl text-xs font-bold">+ حجز خدمة جديدة</a></div><div id="clientDiscountBox" class="glass-card p-5 rounded-3xl hidden"></div></div></section>`;
     }
 
     function renderReferralCard(user) {
@@ -7537,6 +7612,15 @@ async function showDisputeDetail(id, box) {
           navigate(b.dataset.nav, b.dataset.nav === "shop" ? { shopMerchant: null } : {});
         };
       });
+      document.querySelectorAll(".client-shortcut").forEach(b => {
+        b.onclick = ev => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button !== 0) return; ev.preventDefault(); navigate("dashboard", { clientView: b.dataset.clientView || "home" }); };
+      });
+      const clientAccountDataBtn = document.getElementById("clientAccountDataBtn");
+      if (clientAccountDataBtn) clientAccountDataBtn.onclick = () => navigate("dashboard", { clientView: "account" });
+      const clientLogoutBtn = document.getElementById("clientLogoutBtn");
+      if (clientLogoutBtn) clientLogoutBtn.onclick = () => document.getElementById("logoutBtn")?.click();
+      const clientSettingsCountry = document.getElementById("clientSettingsCountry");
+      if (clientSettingsCountry) clientSettingsCountry.onchange = e => { db.selectedCountry = e.target.value; db.selectedCity = getCitiesByCountry(e.target.value)[0] || ""; saveDB(); renderMain(); showToast("تم تحديث الدولة"); };
       document.querySelectorAll(".footer-action-btn").forEach(b => {
         b.onclick = () => {
           const u = currentUser();
