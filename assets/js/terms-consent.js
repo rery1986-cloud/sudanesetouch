@@ -15,7 +15,7 @@ const startConsentGate = () => {
     gate.setAttribute("role", "dialog"); gate.setAttribute("aria-modal", "true");
     const rows = errorMode
       ? `<p class="rounded-xl bg-white p-4 text-sm leading-7 text-red-800">${safeEsc(message || "تعذر التحقق من الموافقات القانونية. لن نسمح بالمتابعة حتى ينجح التحقق.")}</p>`
-      : `<div class="space-y-2 mb-5">${docs.map(key => `<label class="flex items-start gap-3 rounded-xl border border-[#E8DACA] bg-white/70 p-3 text-sm font-bold text-[#4A332A]"><input type="checkbox" class="lamsaConsentDoc mt-1 h-5 w-5 accent-[#6D1A36]" data-doc-key="${key}"><span class="flex-1">${safeEsc("أوافق على " + docTitles(key))}<span class="block text-[11px] font-normal text-[#735447]">الإصدار: ${safeEsc(VERSIONS[key])}</span></span><button type="button" data-consent-legal="${key}" class="shrink-0 font-bold text-[#7A4A3D] underline">${safeEsc("قراءة")}</button></label>`).join("")}</div>`;
+      : `<div class="space-y-2 mb-5">${docs.map(doc => { const key = typeof doc === "string" ? doc : doc.key; const version = typeof doc === "string" ? VERSIONS[key] : (doc.version || "غير متاح"); const approved = typeof doc === "object" && doc.status === "approved"; const stateText = approved ? "إصدار معتمد" : (doc.status === "draft" ? "مسودة — لا يمكن الموافقة عليها" : "لا يوجد إصدار معتمد — الموافقة غير متاحة"); return `<label class="flex items-start gap-3 rounded-xl border border-[#E8DACA] bg-white/70 p-3 text-sm font-bold text-[#4A332A]"><input type="checkbox" class="lamsaConsentDoc mt-1 h-5 w-5 accent-[#6D1A36]" data-doc-key="${key}" ${approved ? "" : "disabled"}><span class="flex-1">${safeEsc("أوافق على " + (typeof doc === "object" && doc.title ? doc.title : docTitles(key)))}<span class="block text-[11px] font-normal text-[#735447]">الإصدار: ${safeEsc(version)} · ${safeEsc(stateText)}</span></span><button type="button" data-consent-legal="${key}" class="shrink-0 font-bold text-[#7A4A3D] underline">${safeEsc("قراءة")}</button></label>`; }).join("")}</div>`;
     gate.innerHTML = `<div class="mx-auto max-w-xl rounded-3xl bg-[#F8F1E9] p-6 sm:p-8 shadow-2xl text-right" dir="rtl">
       <p class="text-xs font-bold text-[#B3746E] mb-2">Sudanese Touch – سودانيز تاتش</p>
       <h2 class="text-2xl font-extrabold text-[#4A332A] mb-2">${safeEsc(errorMode ? "التحقق من الموافقات مطلوب" : "الموافقة على الوثائق القانونية")}</h2>
@@ -65,8 +65,7 @@ const startConsentGate = () => {
     const { data: statusData, error: statusError } = await supabaseClient.functions.invoke("legal-consent", { body: { action: "status" } });
     if (statusError || !statusData) throw statusError || new Error("Consent status unavailable");
     if (statusData.consent_gate_exempt === true) { checkedUserId = userId; document.getElementById("lamsaConsentGate")?.remove(); return; }
-    const required = (statusData.required || []).map(doc => doc.key);
-    const missing = (statusData.missing || []).map(doc => doc.key);
+    const missing = Array.isArray(statusData.missing) ? statusData.missing : [];
     if (missing.length) showGate({ userId, docs: missing });
     else { checkedUserId = userId; document.getElementById("lamsaConsentGate")?.remove(); }
   };
