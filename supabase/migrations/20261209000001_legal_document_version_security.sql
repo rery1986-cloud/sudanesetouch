@@ -3,6 +3,7 @@ begin;
 -- Isolated legal-document version catalogue. Existing acceptance rows are not rewritten.
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to legal_consent_writer, legal_document_approver;
 
 do $$
 begin
