@@ -80,7 +80,7 @@ jobs:
         run: node tests/legal-consent/http-test.mjs
       - name: Verify authenticated cannot assume private writer role
         run: |
-          if psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -c "set role authenticated; set role legal_consent_writer"; then
+          if PGPASSWORD=test-authenticated-password psql -h localhost -U authenticated_login -d lamsa_test -v ON_ERROR_STOP=1 -c "set role authenticated; set role legal_consent_writer"; then
             echo "authenticated unexpectedly assumed writer role"; exit 1
           else
             echo "SET ROLE protection: PASS"
