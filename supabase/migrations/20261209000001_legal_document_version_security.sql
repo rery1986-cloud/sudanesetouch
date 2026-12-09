@@ -46,6 +46,9 @@ alter table public.legal_document_current enable row level security;
 revoke all on public.legal_document_catalog, public.legal_document_current from public, anon, authenticated, service_role;
 
 grant usage on schema public to legal_consent_writer, legal_document_approver;
+grant usage on schema auth, extensions to legal_consent_writer, legal_document_approver;
+grant execute on function auth.uid() to legal_consent_writer;
+grant execute on function extensions.digest(bytea, text) to legal_document_approver;
 grant select on public.legal_document_catalog, public.legal_document_current to legal_consent_writer;
 grant select, insert, update on public.legal_document_catalog to legal_document_approver;
 grant select, insert, update on public.legal_document_current to legal_document_approver;
