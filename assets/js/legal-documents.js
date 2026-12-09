@@ -78,7 +78,7 @@ export function canAcceptLegalDocuments(keys) {
   );
 }
 export const DRAFT_NOTE = "مسودة تنتظر المراجعة القانونية";
-export const DOCUMENT_KEYS = Object.freeze(["terms", "privacy", "returns", "aup", "complaints", "merchant", "provider"]);
+export const DOCUMENT_KEYS = Object.freeze(["terms", "privacy", "returns", "aup", "complaints", "merchant", "provider"] as const);
 
 // Canonical representation: fixed-order JSON over document identity and the exact
 // legal text. Hash UTF-8 bytes of this string on the server. Page chrome is excluded.
