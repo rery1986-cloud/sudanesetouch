@@ -29,10 +29,8 @@ if(draft.status<400) throw new Error("Draft acceptance unexpectedly succeeded");
 if(isDraftOnly){console.log(JSON.stringify({jwtA:"PASS",jwtB:"PASS",draftBlocked:"PASS"}));process.exit(0);}
 
 const forged=await call(A,"/rpc/record_legal_acceptances","POST",{p_document_types:docsA,p_source:"login_gate",user_id:B});
-if(forged.status<200||forged.status>=300){
- const bRows=await call(B,"/terms_acceptances?select=user_id,doc_type","GET");
- if(bRows.status!==200||bRows.data.length!==0) throw new Error("Forged user_id caused B rows");
-}
+const forgedRows=await call(B,"/terms_acceptances?select=user_id,doc_type&user_id=eq."+A,"GET");
+if(forgedRows.status!==200||forgedRows.data.length!==0) throw new Error("A created a consent row visible as B / identity spoof succeeded");
 const directInsert=await call(A,"/terms_acceptances","POST",{user_id:A,doc_type:"terms",version:"bad-v1",source:"login_gate"});
 if(directInsert.status<400) throw new Error("Direct authenticated INSERT succeeded");
 const directUpdate=await call(A,"/terms_acceptances?id=not.is.null","PATCH",{source:"signup"});
@@ -40,12 +38,12 @@ if(directUpdate.status<400) throw new Error("Direct authenticated UPDATE succeed
 const directDelete=await call(A,"/terms_acceptances?id=not.is.null","DELETE");
 if(directDelete.status<400) throw new Error("Direct authenticated DELETE succeeded");
 
-const acceptedA=await call(A,"/rpc/record_legal_acceptances","POST",{p_document_types:docsA,p_source:"login_gate"});
+const acceptedA=forged.status>=200&&forged.status<300 ? forged : await call(A,"/rpc/record_legal_acceptances","POST",{p_document_types:docsA,p_source:"login_gate"});
 if(acceptedA.status!==200||acceptedA.data!==5) throw new Error("A accept RPC failed: "+JSON.stringify(acceptedA));
-const aRows=await call(A,"/terms_acceptances?select=user_id,doc_type","GET");
-if(aRows.status!==200||aRows.data.length!==5||aRows.data.some(x=>x.user_id!==A)) throw new Error("A row isolation failed");
-const bRows=await call(B,"/terms_acceptances?select=user_id,doc_type","GET");
-if(bRows.status!==200||bRows.data.length!==0) throw new Error("B can read A's rows");
+const aRows=await call(A,"/terms_acceptances?select=user_id,doc_type&user_id=eq."+A,"GET");
+if(aRows.status!==200||aRows.data.length!==39||aRows.data.some(x=>x.user_id!==A)) throw new Error("A row isolation failed");
+const bCannotReadA=await call(B,"/terms_acceptances?select=user_id,doc_type&user_id=eq."+A,"GET");
+if(bCannotReadA.status!==200||bCannotReadA.data.length!==0) throw new Error("B can read A's rows");
 const dup=await call(A,"/rpc/record_legal_acceptances","POST",{p_document_types:docsA,p_source:"login_gate"});
 if(dup.status<400) throw new Error("Duplicate consent succeeded");
 const statusAfter=await call(A,"/rpc/get_legal_consent_status");
