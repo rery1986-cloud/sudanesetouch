@@ -33,7 +33,7 @@ insert into public.profiles(id,role) values
  ('22222222-2222-4222-8222-222222222222','merchant');
 insert into public.terms_acceptances(id,user_id,doc_type,version,source,accepted_at)
 select ('00000000-0000-4000-8000-' || lpad(i::text,12,'0'))::uuid,
-       case when i % 3 = 0 then '22222222-2222-4222-8222-222222222222' else '11111111-1111-4111-8111-111111111111' end,
+       case when i % 3 = 0 then '22222222-2222-4222-8222-222222222222' else '11111111-1111-4111-8111-111111111111' end::uuid,
        case when i % 3 = 0 then 'merchant_terms' when i % 3 = 1 then 'terms' else 'privacy' end,
        'legacy-v1-' || i::text, case when i % 2 = 0 then 'signup' else 'login_gate' end,
        timestamptz '2025-01-01 00:00:00+00' + i * interval '1 minute'
