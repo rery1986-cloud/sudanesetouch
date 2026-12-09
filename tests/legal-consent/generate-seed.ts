@@ -13,8 +13,8 @@ for (const key of DOCUMENT_KEYS) {
 }
 approvals.push("reset role;");
 await Deno.writeTextFile("/tmp/legal-documents-seed.sql",
-  "insert into public.legal_document_catalog(document_type,document_version,document_title,canonical_content,content_hash) values\\n" + rows.join(",\\n") + ";\\n");
-await Deno.writeTextFile("/tmp/legal-documents-approve.sql", approvals.join("\\n") + "\\n");
+  "insert into public.legal_document_catalog(document_type,document_version,document_title,canonical_content,content_hash) values\n" + rows.join(",\n") + ";\n");
+await Deno.writeTextFile("/tmp/legal-documents-approve.sql", approvals.join("\n") + "\n");
 const termsVersion = DOCUMENT_VERSIONS.terms;
 const nextTermsVersion = termsVersion + "-test2";
 const termsObject = JSON.parse(canonicalDocumentContent("terms"));
@@ -41,5 +41,5 @@ const immutable = [
   " if (select canonical_content from public.legal_document_catalog where document_type='terms' and document_version=" + quote(termsVersion) + ") <> old_content or (select content_hash from public.legal_document_catalog where document_type='terms' and document_version=" + quote(termsVersion) + ") <> old_hash then raise exception 'approved previous version content/hash changed'; end if;",
   "end $$;"
 ];
-await Deno.writeTextFile("/tmp/legal-documents-post-approval.sql", immutable.join("\\n") + "\\n");
+await Deno.writeTextFile("/tmp/legal-documents-post-approval.sql", immutable.join("\n") + "\n");
 console.log("Generated seven exact canonical JavaScript documents, UTF-8 SHA-256 values, and isolated approval/immutability SQL.");
