@@ -101,3 +101,13 @@ export const DOCUMENT_VERSIONS = Object.freeze({ ...VERSIONS });
 export const DOCUMENT_TITLES = Object.freeze({ ...titles });
 export const DOCUMENT_INTRODUCTIONS = Object.freeze({ ...introductions });
 export const DOCUMENT_SECTIONS = Object.freeze({ ...sections });
+
+export const BASE_DOCUMENT_KEYS = Object.freeze(["terms", "privacy", "returns", "aup", "complaints"]);
+export function requiredDocumentTypesForRole(role) {
+  if (role === "admin" || role === "moderator") return [];
+  if (role === "merchant") return [...BASE_DOCUMENT_KEYS, "merchant"];
+  if (role === "provider") return [...BASE_DOCUMENT_KEYS, "provider"];
+  if (role === "client") return [...BASE_DOCUMENT_KEYS];
+  return [];
+}
+
