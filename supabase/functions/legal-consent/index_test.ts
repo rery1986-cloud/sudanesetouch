@@ -4,6 +4,7 @@ import {
   DOCUMENT_VERSIONS,
   canonicalDocumentContent,
   requiredDocumentTypesForRole,
+  canAcceptLegalDocuments,
 } from "../../../assets/js/legal-documents.js";
 import {
   getMissingDocs,
@@ -82,4 +83,9 @@ Deno.test("invalid, duplicate, empty and cross-role selections are rejected", ()
   assertEquals(isValidDocSelection("client", ["terms", "terms"]), false);
   assertEquals(isValidDocSelection("client", []), false);
   assertEquals(isValidDocSelection("client", ["terms", "not-a-doc"]), false);
+});
+
+Deno.test("draft documents cannot be accepted as final legal consent", () => {
+  assertEquals(canAcceptLegalDocuments(DOCUMENT_KEYS), false);
+  assertEquals(DOCUMENT_KEYS.every(key => canAcceptLegalDocuments([key])), false);
 });
