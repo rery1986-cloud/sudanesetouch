@@ -6,7 +6,7 @@
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
   const escText = value => typeof window.esc === "function" ? window.esc(value) : fallbackEsc(value);
-  const VERSION = "2026-12-08-v2";
+  const VERSION = "2026-12-09-v1";
   const DRAFT_NOTE = "مسودة تنتظر المراجعة القانونية";
   const titles = {
     terms: "شروط الاستخدام العامة",
@@ -72,7 +72,7 @@
   const relatedHtml = key => key === "terms" ? `<nav aria-label="الوثائق القانونية الأخرى" style="display:flex;flex-wrap:wrap;gap:.6rem;margin-top:2rem;padding-top:1rem;border-top:1px solid #E8DACA">${related.map(item => `<button type="button" data-legal-related="${item}" style="color:#7A4A3D;font-weight:800;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0">${escText(titles[item])}</button>`).join("")}</nav>` : key === "privacy" ? `<p style="margin-top:1.5rem"><button type="button" data-legal-related="returns" style="color:#7A4A3D;font-weight:800;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0">${escText(titles.returns)}</button></p>` : "";
   const html = key => {
     const safeKey = keys.includes(key) ? key : "terms";
-    return `<article class="max-w-4xl mx-auto px-4 py-8 md:py-12 text-right" dir="rtl" data-legal-document="${escText(safeKey)}"><div class="glass-card rounded-3xl p-6 md:p-10 border border-[#E8DACA]"><p class="text-xs font-bold text-[#B3746E] mb-2">${escText("لَمْسَة سودانية")}</p><h1 class="text-3xl md:text-4xl font-extrabold text-[#4A332A] mb-3">${escText(titles[safeKey])}</h1><p class="text-sm font-bold text-[#735447] mb-2">${escText(DRAFT_NOTE)}</p><p class="text-xs font-bold text-[#735447] mb-4">${escText("الإصدار: " + VERSION)}</p><p class="text-sm leading-8 text-[#4A332A] mb-6">${placeholderHtml(introductions[safeKey])}</p><div class="space-y-7 text-sm leading-8 text-[#4A332A]">${documentHtml(safeKey)}</div>${relatedHtml(safeKey)}</div></article>`;
+    return `<article class="max-w-4xl mx-auto px-4 py-8 md:py-12 text-right" dir="rtl" data-legal-document="${escText(safeKey)}"><div class="glass-card rounded-3xl p-6 md:p-10 border border-[#E8DACA]"><p class="text-xs font-bold text-[#B3746E] mb-2">${escText("Sudanese Touch – سودانيز تاتش")}</p><h1 class="text-3xl md:text-4xl font-extrabold text-[#4A332A] mb-3">${escText(titles[safeKey])}</h1><p class="text-sm font-bold text-[#735447] mb-2">${escText(DRAFT_NOTE)}</p><p class="text-xs font-bold text-[#735447] mb-4">${escText("الإصدار: " + VERSION)}</p><p class="text-sm leading-8 text-[#4A332A] mb-6">${placeholderHtml(introductions[safeKey])}</p><div class="space-y-7 text-sm leading-8 text-[#4A332A]">${documentHtml(safeKey)}</div>${relatedHtml(safeKey)}</div></article>`;
   };
   const bindRelated = root => root.querySelectorAll("[data-legal-related]").forEach(button => { button.onclick = () => open(button.dataset.legalRelated); });
   const open = key => {
