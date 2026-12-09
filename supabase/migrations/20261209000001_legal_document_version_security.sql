@@ -107,9 +107,15 @@ begin
     raise exception 'approved legal document versions are immutable' using errcode = '55000';
   end if;
   if tg_op = 'UPDATE'
-     and new.document_status = 'approved'
-     and current_user <> 'legal_document_approver' then
-    raise exception 'only legal_document_approver may approve a document' using errcode = '42501';
+     and old.document_status = 'draft'
+     and new.document_status = 'approved' then
+    if current_user <> 'legal_document_approver' then
+      raise exception 'only legal_document_approver may approve a document' using errcode = '42501';
+    end if;
+    if new.approved_at is null
+       or encode(extensions.digest(convert_to(new.canonical_content, 'UTF8'), 'sha256'), 'hex') <> new.content_hash then
+      raise exception 'approved document content hash is invalid' using errcode = '23514';
+    end if;
   end if;
   if tg_op = 'INSERT' and new.document_status <> 'draft' then
     raise exception 'new legal document versions must start as draft' using errcode = '23514';
