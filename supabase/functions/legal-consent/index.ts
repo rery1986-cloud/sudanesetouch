@@ -1,14 +1,12 @@
+import { DOCUMENT_KEYS, DOCUMENT_VERSIONS, DOCUMENT_TITLES, DOCUMENT_STATUS, canonicalDocumentContent, getLegalDocument } from "../../../assets/js/legal-documents.js";
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
-const DOC_CATALOG = {
-  terms: { version: "2026-12-09-terms-v1", title: "شروط الاستخدام العامة" },
-  privacy: { version: "2026-12-09-privacy-v1", title: "سياسة الخصوصية وحماية البيانات" },
-  returns: { version: "2026-12-09-returns-v1", title: "سياسة الاسترجاع والاسترداد والإلغاء" },
-  aup: { version: "2026-12-09-aup-v1", title: "سياسة الاستخدام المقبول والمحتوى" },
-  complaints: { version: "2026-12-09-complaints-v1", title: "سياسة الشكاوى والنزاعات" },
-  merchant: { version: "2026-12-09-merchant-v1", title: "اتفاقية التجار والتاجرات" },
-  provider: { version: "2026-12-09-provider-v1", title: "اتفاقية مقدمي ومقدمات الخدمات" },
-} as const;
+const DOC_CATALOG = Object.fromEntries(DOCUMENT_KEYS.map((key) => [key, { version: DOCUMENT_VERSIONS[key], title: DOCUMENT_TITLES[key], status: DOCUMENT_STATUS, content: canonicalDocumentContent(key) }]));
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 type DocKey = keyof typeof DOC_CATALOG;
 type Role = "client" | "provider" | "merchant" | "moderator" | "admin";
@@ -28,9 +26,11 @@ export function normalizeRole(value: unknown): Role | null {
 }
 
 export function requiredDocsForRole(role: Role): DocKey[] {
+  if (role === "admin" || role === "moderator") return [];
   if (role === "merchant") return [...BASE_DOCS, "merchant"];
   if (role === "provider") return [...BASE_DOCS, "provider"];
-  return [...BASE_DOCS];
+  if (role === "client") return [...BASE_DOCS];
+  return [];
 }
 
 export function getMissingDocs(role: Role, acceptedRows: Array<{ doc_type: string; version: string }>): DocKey[] {
@@ -96,6 +96,7 @@ async function handleRequest(req: Request): Promise<Response> {
   }
 
   const required = requiredDocsForRole(role);
+  if (required.length === 0) return json({ role, required: [], accepted: [], missing: [], consent_gate_exempt: true });
   if (body.action === "status") {
     const { data: rows, error } = await admin
       .from("terms_acceptances")
@@ -109,9 +110,9 @@ async function handleRequest(req: Request): Promise<Response> {
     const missing = getMissingDocs(role, rows ?? []);
     return json({
       role,
-      required: required.map((key) => ({ key, ...DOC_CATALOG[key] })),
+      required: await Promise.all(required.map(async (key) => ({ key, ...getLegalDocument(key), document_hash: await sha256Hex(canonicalDocumentContent(key)) }))),
       accepted: required.filter((key) => !missing.includes(key)),
-      missing: missing.map((key) => ({ key, ...DOC_CATALOG[key] })),
+      missing: await Promise.all(missing.map(async (key) => ({ key, ...getLegalDocument(key), document_hash: await sha256Hex(canonicalDocumentContent(key)) }))),
     });
   }
 
