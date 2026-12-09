@@ -214,7 +214,7 @@ $$;
 alter function private.record_legal_acceptances(text[],text) owner to legal_consent_writer;
 revoke all on function private.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
 grant usage on schema private to authenticated;
-grant execute on function private.record_legal_acceptances(text[],text) to authenticated;
+-- The internal writer function is intentionally not executable by API roles.
 
 -- Public PostgREST entry point. It runs as the caller and delegates to the
 -- narrowly-owned SECURITY DEFINER writer function; identity still comes from JWT auth.uid().
@@ -224,7 +224,7 @@ create or replace function public.record_legal_acceptances(
 )
 returns integer
 language sql
-security invoker
+security definer
 set search_path = ''
 as $
   select private.record_legal_acceptances(p_document_types, p_source);
