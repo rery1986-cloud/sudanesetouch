@@ -237,7 +237,7 @@ returns integer
 language sql
 security definer
 set search_path = ''
-as $
+as $rpc$
   select private.record_legal_acceptances(p_document_types, p_source);
 $;
 revoke all on function public.record_legal_acceptances(text[],text) from public, anon, service_role;
