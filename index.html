@@ -1134,9 +1134,8 @@
       "سارة الحناوية — نقوش حناء ملكية وعرائس"
     ]);
     function purgeSampleAds(d) {
-      if (!d || typeof d !== "object") return d;
-      d.promotions = (Array.isArray(d.promotions) ? d.promotions : []).filter(p => !p || !SAMPLE_AD_TITLES.has(String(p.title || "")));
-      d.visualAds = (Array.isArray(d.visualAds) ? d.visualAds : []).filter(a => !a || a.supabase_id || !SAMPLE_AD_TITLES.has(String(a.title || "")));
+      // Safety: never delete local user content by matching a title. Legacy sample records
+      // remain untouched until an explicit, backed-up, source-aware cleanup is approved.
       return d;
     }
     function loadDB() {
@@ -1749,12 +1748,10 @@ showNotificationsModal = async function () {
   if (ids.length) { await supabaseClient.from("merchant_notifications").update({ read_at: new Date().toISOString() }).in("id", ids); void welcomeRefreshBadge(); }
 };
 function purgeDemoProv() {
-  try {
-    const ids = new Set((db.providerProfiles || []).filter(p => p && p.is_demo && !p.supabase_id).map(p => p.id));
-    if (!ids.size) return;
-    db.providerProfiles = db.providerProfiles.filter(p => !ids.has(p.id));
-    ["services", "portfolio", "reviews", "bookings"].forEach(k => { if (Array.isArray(db[k])) db[k] = db[k].filter(x => !ids.has(x.provider_id)); });
-  } catch (e) {}
+  // Safety: do not cascade-delete locally stored services, bookings, reviews, or portfolios
+  // using numeric provider IDs. Keep existing records until a verified backup and
+  // unambiguous source/ownership mapping are available.
+  return;
 }
     const shopFeat = {};
     function isFeat(m) { return !!(m && m.is_featured && (!m.featured_until || String(m.featured_until) >= new Date().toISOString().slice(0, 10))); }
