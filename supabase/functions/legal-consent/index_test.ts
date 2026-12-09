@@ -23,20 +23,24 @@ Deno.test("each legal document has its own version", () => {
   assert(versions.every((version) => typeof version === "string" && version.length > 0));
 });
 
-Deno.test("canonical content is stable and excludes page chrome", () => {
+Deno.test("canonical content is stable and binds document identity", () => {
   for (const key of DOCUMENT_KEYS) {
     assertEquals(canonicalDocumentContent(key), canonicalDocumentContent(key));
-    assert(!canonicalDocumentContent(key).includes("<article"));
+    const canonical = canonicalDocumentContent(key);
+    assert(!canonical.includes("<article"));
+    assert(canonical.includes(JSON.stringify(key)));
+    assert(canonical.includes(JSON.stringify(DOCUMENT_VERSIONS[key])));
   }
 });
 
-Deno.test("changing document content changes its SHA-256 fingerprint", async () => {
+Deno.test("document identity and content changes produce different SHA-256 fingerprints", async () => {
   const hash = async (value: string) => {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
     return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
   };
   const content = canonicalDocumentContent("terms");
   assertNotEquals(await hash(content), await hash(content + " "));
+  assertNotEquals(await hash(content), await hash(canonicalDocumentContent("privacy")));
 });
 
 Deno.test("edge function and browser import the same role policy", () => {
@@ -72,7 +76,8 @@ Deno.test("stale versions do not satisfy current consent", () => {
 });
 
 Deno.test("invalid, duplicate, empty and cross-role selections are rejected", () => {
-  assertEquals(isValidDocSelection("client", ["terms"]), true);
+  assertEquals(isValidDocSelection("client", requiredDocsForRole("client")), true);
+  assertEquals(isValidDocSelection("client", ["terms"]), false);
   assertEquals(isValidDocSelection("client", ["merchant"]), false);
   assertEquals(isValidDocSelection("client", ["terms", "terms"]), false);
   assertEquals(isValidDocSelection("client", []), false);
