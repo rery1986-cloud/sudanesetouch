@@ -48,15 +48,16 @@ const startConsentGate = () => {
         const { data, error: authError } = await supabaseClient.auth.getUser();
         const authUser = data?.user;
         if (authError || !authUser?.id || authUser.id !== userId) throw new Error("جلسة الدخول غير صالحة");
-        const acceptedDocs = await Promise.all(checks.map(async check => {
-          const key = check.dataset.docKey;
-          return { user_id: authUser.id, doc_type: key, version: VERSIONS[key], source: "login_gate", document_title: docTitles(key), document_hash: await hashDocument(key) };
-        }));
-        const { error } = await supabaseClient.from("terms_acceptances").insert(acceptedDocs);
+        const doc_types = checks.map(check => check.dataset.docKey);
+        const { data: result, error } = await supabaseClient.functions.invoke("legal-consent", { body: { action: "accept", doc_types } });
         if (error) throw error;
+        if (result?.code === "CONSENT_SCHEMA_NOT_READY") {
+          throw new Error("تعذر حفظ الموافقات: مخطط قاعدة البيانات لا يدعم بصمة الوثيقة بعد. لن يتم تجاوز البوابة.");
+        }
+        if (!result || (result.missing || []).length) throw new Error("لم يؤكد الخادم اكتمال الموافقات");
         checkedUserId = userId;
         gate.remove();
-        if (typeof showToast === "function") showToast("تم حفظ الموافقات المنفصلة.");
+        if (typeof showToast === "function") showToast("أكد الخادم حفظ الموافقات والتحقق منها.");
       } catch (error) {
         console.warn("Legal consent save/check failed:", error);
         accept.disabled = false;
