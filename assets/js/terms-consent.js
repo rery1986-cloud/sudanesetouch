@@ -1,24 +1,17 @@
-(() => {
-  const VERSIONS = {
-    terms: "2026-12-09-terms-v1",
-    privacy: "2026-12-09-privacy-v1",
-    returns: "2026-12-09-returns-v1",
-    aup: "2026-12-09-aup-v1",
-    complaints: "2026-12-09-complaints-v1",
-    merchant: "2026-12-09-merchant-v1",
-    provider: "2026-12-09-provider-v1"
-  };
-  const DOC_KEYS = Object.keys(VERSIONS);
+const startConsentGate = () => {
+  const legalSource = window.LAMSA_LEGAL;
+  const VERSIONS = legalSource.version;
+  const DOC_KEYS = legalSource.keys;
   let checkedUserId = "";
   let checkingUserId = "";
   const safeEsc = value => typeof window.esc === "function" ? window.esc(value) : String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", [String.fromCharCode(34)]: "&quot;", "'": "&#39;" }[ch]));
   const legalOpen = key => { if (window.LAMSA_LEGAL && typeof window.LAMSA_LEGAL.open === "function") window.LAMSA_LEGAL.open(key); };
-  const requiredDocsFor = role => ["terms", "privacy", "returns", "aup", "complaints", ...(role === "merchant" ? ["merchant"] : role === "provider" ? ["provider"] : [])];
-  const docTitles = key => ({ terms: "شروط الاستخدام العامة", privacy: "سياسة الخصوصية وحماية البيانات", returns: "سياسة الاسترجاع والاسترداد والإلغاء", aup: "سياسة الاستخدام المقبول والمحتوى", complaints: "سياسة الشكاوى والنزاعات", merchant: "اتفاقية التجار والتاجرات", provider: "اتفاقية مقدمي ومقدمات الخدمات" }[key] || key);
+  const requiredDocsFor = role => role === "admin" || role === "moderator" ? [] : ["terms", "privacy", "returns", "aup", "complaints", ...(role === "merchant" ? ["merchant"] : role === "provider" ? ["provider"] : [])];
+  const docTitles = key => legalSource.titles[key] || key;
   const hashDocument = async key => {
     const legal = window.LAMSA_LEGAL;
-    if (!legal || typeof legal.html !== "function" || !window.crypto?.subtle || typeof TextEncoder === "undefined") throw new Error("Legal document fingerprinting is unavailable");
-    const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(legal.html(key)));
+    if (!legal?.documents?.[key] || !window.crypto?.subtle || typeof TextEncoder === "undefined") throw new Error("Legal document fingerprinting is unavailable");
+    const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(legal.documents[key].document_content));
     return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
   };
   const showGate = ({ userId, docs = [], errorMode = false, message = "" }) => {
@@ -81,6 +74,7 @@
     if (!appUser) throw new Error("Application profile is not ready");
     const role = ["admin", "moderator", "provider", "merchant", "client"].includes(appUser.role) ? appUser.role : "client";
     const required = requiredDocsFor(role);
+    if (required.length === 0) { checkedUserId = userId; document.getElementById("lamsaConsentGate")?.remove(); return; }
     const { data: rows, error } = await supabaseClient.from("terms_acceptances").select("doc_type,version,document_hash").eq("user_id", userId).in("doc_type", required).limit(100);
     if (error) throw error;
     const expectedHashes = Object.fromEntries(await Promise.all(required.map(async key => [key, await hashDocument(key)])));
@@ -113,4 +107,6 @@
     });
   }
   window.setTimeout(() => { void scheduleFromSession(); }, 1400);
-})();
+};
+if (window.LAMSA_LEGAL) startConsentGate();
+else document.addEventListener("lamsa-legal-ready", startConsentGate, { once: true });
