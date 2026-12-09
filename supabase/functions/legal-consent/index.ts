@@ -1,14 +1,14 @@
 import { DOCUMENT_KEYS, DOCUMENT_VERSIONS, DOCUMENT_TITLES, DOCUMENT_STATUS, canonicalDocumentContent, getLegalDocument, requiredDocumentTypesForRole, canAcceptLegalDocuments } from "../../../assets/js/legal-documents.js";
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
-const DOC_CATALOG = Object.fromEntries(DOCUMENT_KEYS.map((key) => [key, { version: DOCUMENT_VERSIONS[key], title: DOCUMENT_TITLES[key], status: DOCUMENT_STATUS, content: canonicalDocumentContent(key) }]));
+type DocKey = keyof typeof DOCUMENT_VERSIONS;
+const DOC_CATALOG = Object.fromEntries(DOCUMENT_KEYS.map((key) => [key, { version: DOCUMENT_VERSIONS[key as DocKey], title: DOCUMENT_TITLES[key as DocKey], status: DOCUMENT_STATUS, content: canonicalDocumentContent(key) }])) as Record<DocKey, { version: string; title: string; status: string; content: string }>;
 
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-type DocKey = keyof typeof DOC_CATALOG;
 type Role = "client" | "provider" | "merchant" | "moderator" | "admin";
 
 
@@ -33,7 +33,7 @@ export function getMissingDocs(role: Role, acceptedRows: Array<{ doc_type: strin
   const accepted = new Set(
     acceptedRows
       .filter((row) => row.version === DOC_CATALOG[row.doc_type as DocKey]?.version)
-      .map((row) => row.doc_type),
+      .map((row) => row.doc_type as DocKey),
   );
   return requiredDocsForRole(role).filter((key) => !accepted.has(key));
 }
