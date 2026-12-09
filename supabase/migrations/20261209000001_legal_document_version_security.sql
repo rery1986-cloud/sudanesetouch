@@ -114,7 +114,10 @@ begin
   if tg_op = 'INSERT' and new.document_status <> 'draft' then
     raise exception 'new legal document versions must start as draft' using errcode = '23514';
   end if;
-  if tg_op = 'DELETE' then\n    return old;\n  end if;\n  return new;
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
 end;
 $$;
 revoke all on function private.guard_legal_document_immutability() from public, anon, authenticated;
