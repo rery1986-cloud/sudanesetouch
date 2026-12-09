@@ -47,6 +47,7 @@ grant usage on schema public to legal_consent_writer, legal_document_approver;
 grant select on public.legal_document_catalog, public.legal_document_current to legal_consent_writer;
 grant select, insert, update on public.legal_document_catalog to legal_document_approver;
 grant select, insert, update on public.legal_document_current to legal_document_approver;
+grant select on public.legal_document_catalog, public.legal_document_current to service_role;
 
 -- Writer can inspect only the caller's role and can insert acceptances only for auth.uid().
 grant select (id, role) on public.profiles to legal_consent_writer;
@@ -148,7 +149,7 @@ end;
 $$;
 alter function private.approve_legal_document(text,text) owner to legal_document_approver;
 revoke all on function private.approve_legal_document(text,text) from public, anon, authenticated, service_role;
-grant execute on function private.approve_legal_document(text,text) to postgres;
+grant execute on function private.approve_legal_document(text,text) to postgres, legal_document_approver;
 
 create or replace function private.record_legal_acceptances(p_document_types text[], p_source text default 'login_gate')
 returns integer
@@ -214,6 +215,22 @@ alter function private.record_legal_acceptances(text[],text) owner to legal_cons
 revoke all on function private.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
 grant usage on schema private to authenticated;
 grant execute on function private.record_legal_acceptances(text[],text) to authenticated;
+
+-- Public PostgREST entry point. It runs as the caller and delegates to the
+-- narrowly-owned SECURITY DEFINER writer function; identity still comes from JWT auth.uid().
+create or replace function public.record_legal_acceptances(
+  p_document_types text[],
+  p_source text default 'login_gate'
+)
+returns integer
+language sql
+security invoker
+set search_path = ''
+as $
+  select private.record_legal_acceptances(p_document_types, p_source);
+$;
+revoke all on function public.record_legal_acceptances(text[],text) from public, anon, service_role;
+grant execute on function public.record_legal_acceptances(text[],text) to authenticated;
 
 comment on table public.legal_document_catalog is
   'Immutable approved versions; canonical_content is byte-exact UTF-8 JSON text from assets/js/legal-documents.js.';
