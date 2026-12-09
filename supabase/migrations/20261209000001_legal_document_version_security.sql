@@ -114,7 +114,7 @@ begin
   if tg_op = 'INSERT' and new.document_status <> 'draft' then
     raise exception 'new legal document versions must start as draft' using errcode = '23514';
   end if;
-  return case when tg_op = 'DELETE' then old else new end;
+  if tg_op = 'DELETE' then\n    return old;\n  end if;\n  return new;
 end;
 $$;
 revoke all on function private.guard_legal_document_immutability() from public, anon, authenticated;
@@ -267,14 +267,27 @@ begin
   elsif v_role = 'provider' then v_required := array['terms','privacy','returns','aup','complaints','provider'];
   else raise exception 'unsupported profile role' using errcode = '42501'; end if;
 
+  -- Return every required document, including draft/missing versions, so the UI
+  -- cannot treat an absent approved pointer as an empty consent requirement.
   select coalesce(jsonb_agg(jsonb_build_object(
-    'key', c.document_type, 'version', c.document_version, 'title', c.document_title,
-    'status', c.document_status, 'document_hash', c.content_hash, 'content', c.canonical_content
-  ) order by array_position(v_required, c.document_type)), '[]'::jsonb)
+    'key', req.document_type,
+    'version', doc.document_version,
+    'title', doc.document_title,
+    'status', coalesce(doc.document_status, 'missing'),
+    'document_hash', doc.content_hash,
+    'content', doc.canonical_content
+  ) order by array_position(v_required, req.document_type)), '[]'::jsonb)
   into v_required_json
-  from public.legal_document_current cur
-  join public.legal_document_catalog c using (document_type, document_version)
-  where c.document_type = any(v_required) and c.document_status = 'approved';
+  from unnest(v_required) as req(document_type)
+  left join lateral (
+    select c.document_version, c.document_title, c.document_status, c.content_hash, c.canonical_content
+    from public.legal_document_catalog c
+    left join public.legal_document_current cur
+      on cur.document_type = c.document_type and cur.document_version = c.document_version
+    where c.document_type = req.document_type
+    order by (cur.document_version is not null) desc, c.created_at desc
+    limit 1
+  ) doc on true;
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'doc_type', a.doc_type, 'version', a.version, 'document_title', a.document_title,
