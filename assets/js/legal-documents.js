@@ -72,6 +72,11 @@ export const ENGLISH_SUMMARIES = Object.freeze({
 });
 
 export const DOCUMENT_STATUS = "draft";
+export function canAcceptLegalDocuments(keys) {
+  return Array.isArray(keys) && keys.length > 0 && keys.every(key =>
+    DOCUMENT_KEYS.includes(key) && LEGAL_DOCUMENTS[key]?.document_status === "approved"
+  );
+}
 export const DRAFT_NOTE = "مسودة تنتظر المراجعة القانونية";
 export const DOCUMENT_KEYS = Object.freeze(["terms", "privacy", "returns", "aup", "complaints", "merchant", "provider"]);
 
