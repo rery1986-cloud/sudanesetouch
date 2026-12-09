@@ -7,10 +7,10 @@ revoke all on schema private from public, anon, authenticated;
 do $
 begin
   if not exists (select 1 from pg_roles where rolname = 'legal_consent_writer') then
-    create role legal_consent_writer nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
+    execute 'create role legal_consent_writer nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls';
   end if;
   if not exists (select 1 from pg_roles where rolname = 'legal_document_approver') then
-    create role legal_document_approver nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
+    execute 'create role legal_document_approver nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls';
   end if;
 end $;
 
@@ -225,6 +225,7 @@ $$;
 alter function private.record_legal_acceptances(text[],text) owner to legal_consent_writer;
 revoke all on function private.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
 grant usage on schema private to authenticated;
+grant execute on function private.record_legal_acceptances(text[],text) to authenticated;
 -- The internal writer function is intentionally not executable by API roles.
 
 -- Public PostgREST entry point. It runs as the caller and delegates to the
@@ -235,11 +236,11 @@ create or replace function public.record_legal_acceptances(
 )
 returns integer
 language sql
-security definer
+security invoker
 set search_path = ''
 as $rpc$
   select private.record_legal_acceptances(p_document_types, p_source);
-$;
+$rpc$;
 revoke all on function public.record_legal_acceptances(text[],text) from public, anon, service_role;
 grant execute on function public.record_legal_acceptances(text[],text) to authenticated;
 
