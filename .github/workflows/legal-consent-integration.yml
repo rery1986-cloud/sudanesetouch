@@ -90,6 +90,11 @@ jobs:
           psql -h localhost -U postgres -d lamsa_test -c "\\copy (select id,user_id,doc_type,version,source,accepted_at from public.terms_acceptances where id::text like '00000000-0000-4000-8000-%' order by id) to '/tmp/legacy-after.csv' csv header"
           diff -u /tmp/legacy-before.csv /tmp/legacy-after.csv
           echo "50-row exact comparison: PASS"
+      - name: Validate consent UI uses server version status
+        run: |
+          node --check assets/js/terms-consent.js
+          grep -Fq 'doc.status === "approved"' assets/js/terms-consent.js
+          grep -Fq '${approved ? "" : "disabled"}' assets/js/terms-consent.js
       - name: Run existing Deno legal consent unit tests
         run: deno test --allow-env supabase/functions/legal-consent/index_test.ts
       - name: Stop temporary PostgREST
