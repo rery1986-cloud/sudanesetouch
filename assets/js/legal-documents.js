@@ -66,6 +66,11 @@ const sections = {
     ]
   };
 
+export const ENGLISH_SUMMARIES = Object.freeze({
+  terms: "Sudanese Touch (Lamsa Sudaneya) is a technology platform connecting clients with service providers and merchants.\nProviders and merchants are responsible for the accuracy, quality, price, timing, and delivery of their services or products.\nClients should review details and confirm the final arrangement before booking or purchasing.\nUsers must provide accurate information and must not impersonate others, harass users, defraud, or misuse platform data.\nPhone numbers and private account information are not intended for public display.\nWe may restrict accounts or content that violates these Terms, and the latest published version governs use of the platform.",
+  privacy: "We collect account details such as name, email, city, contact number, and account type when needed.\nWe use this information to operate accounts, bookings, messages, listings, safety reviews, and service improvements.\nPhone numbers are hidden from public pages and are shown only when access is appropriate inside the platform.\nWith Google Sign-In, we receive only your name and email address; we do not access other Google data.\nYou may request deletion of your account or data through Support and Contact Us inside the website.\nWe may retain information when required by law or needed to resolve an active dispute."
+});
+
 export const DOCUMENT_STATUS = "draft";
 export const DRAFT_NOTE = "مسودة تنتظر المراجعة القانونية";
 export const DOCUMENT_KEYS = Object.freeze(["terms", "privacy", "returns", "aup", "complaints", "merchant", "provider"]);
