@@ -1,4 +1,4 @@
-import { DOCUMENT_KEYS, DOCUMENT_VERSIONS, DOCUMENT_TITLES, DOCUMENT_STATUS, canonicalDocumentContent, getLegalDocument, requiredDocumentTypesForRole, canAcceptLegalDocuments } from "../../../assets/js/legal-documents.js";
+import { DOCUMENT_KEYS, DOCUMENT_VERSIONS, DOCUMENT_TITLES, canonicalDocumentContent, getLegalDocument, requiredDocumentTypesForRole, canAcceptLegalDocuments } from "../../../assets/js/legal-documents.js";
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
 type DocKey = keyof typeof DOCUMENT_VERSIONS;
@@ -100,7 +100,10 @@ async function handleRequest(req: Request): Promise<Response> {
     const required = requiredDocsForRole(role);
     if (!isValidDocSelection(role, body.doc_types)) return json({ error: "Invalid document selection" }, 400);
     const selected = body.doc_types.filter((key) => required.includes(key));
-    const blockedDrafts = selected.filter((key) => DOCUMENT_STATUS === "draft");
+    const requiredVersions = Array.isArray(statusData.required) ? statusData.required : [];
+    const blockedDrafts = selected.filter((key) =>
+      requiredVersions.find((doc: { key?: string; status?: string }) => doc.key === key)?.status !== "approved"
+    );
     if (blockedDrafts.length) {
       return json({
         error: "Draft legal documents cannot be accepted",
