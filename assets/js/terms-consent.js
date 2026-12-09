@@ -6,7 +6,7 @@ const startConsentGate = () => {
   let checkingUserId = "";
   const safeEsc = value => typeof window.esc === "function" ? window.esc(value) : String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", [String.fromCharCode(34)]: "&quot;", "'": "&#39;" }[ch]));
   const legalOpen = key => { if (window.LAMSA_LEGAL && typeof window.LAMSA_LEGAL.open === "function") window.LAMSA_LEGAL.open(key); };
-  const requiredDocsFor = role => role === "admin" || role === "moderator" ? [] : ["terms", "privacy", "returns", "aup", "complaints", ...(role === "merchant" ? ["merchant"] : role === "provider" ? ["provider"] : [])];
+  const requiredDocsFor = role => legalSource.requiredDocumentTypesForRole(role);
   const docTitles = key => legalSource.titles[key] || key;
   const hashDocument = async key => {
     const legal = window.LAMSA_LEGAL;
@@ -68,18 +68,11 @@ const startConsentGate = () => {
   const checkConsentForUser = async userId => {
     const { data: authData, error: authError } = await supabaseClient.auth.getUser();
     if (authError || !authData?.user?.id || authData.user.id !== userId) throw new Error("Authentication session changed during consent check");
-    let appUser = null;
-    try { appUser = typeof currentUser === "function" ? currentUser() : null; } catch (e) {}
-    if (!appUser && authData.user.email?.toLowerCase() === String(typeof ADMIN_EMAIL !== "undefined" ? ADMIN_EMAIL : "").toLowerCase()) appUser = { role: "admin" };
-    if (!appUser) throw new Error("Application profile is not ready");
-    const role = ["admin", "moderator", "provider", "merchant", "client"].includes(appUser.role) ? appUser.role : "client";
-    const required = requiredDocsFor(role);
-    if (required.length === 0) { checkedUserId = userId; document.getElementById("lamsaConsentGate")?.remove(); return; }
-    const { data: rows, error } = await supabaseClient.from("terms_acceptances").select("doc_type,version,document_hash").eq("user_id", userId).in("doc_type", required).limit(100);
-    if (error) throw error;
-    const expectedHashes = Object.fromEntries(await Promise.all(required.map(async key => [key, await hashDocument(key)])));
-    const accepted = new Set((rows || []).filter(row => row.version === VERSIONS[row.doc_type] && row.document_hash === expectedHashes[row.doc_type]).map(row => row.doc_type));
-    const missing = required.filter(key => !accepted.has(key));
+    const { data: statusData, error: statusError } = await supabaseClient.functions.invoke("legal-consent", { body: { action: "status" } });
+    if (statusError || !statusData) throw statusError || new Error("Consent status unavailable");
+    if (statusData.consent_gate_exempt === true) { checkedUserId = userId; document.getElementById("lamsaConsentGate")?.remove(); return; }
+    const required = (statusData.required || []).map(doc => doc.key);
+    const missing = (statusData.missing || []).map(doc => doc.key);
     if (missing.length) showGate({ userId, docs: missing });
     else { checkedUserId = userId; document.getElementById("lamsaConsentGate")?.remove(); }
   };
