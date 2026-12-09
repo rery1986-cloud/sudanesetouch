@@ -1,4 +1,4 @@
-import { DOCUMENT_KEYS, DOCUMENT_VERSIONS, DOCUMENT_TITLES, DOCUMENT_STATUS, canonicalDocumentContent, getLegalDocument } from "../../../assets/js/legal-documents.js";
+import { DOCUMENT_KEYS, DOCUMENT_VERSIONS, DOCUMENT_TITLES, DOCUMENT_STATUS, canonicalDocumentContent, getLegalDocument, requiredDocumentTypesForRole } from "../../../assets/js/legal-documents.js";
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
 const DOC_CATALOG = Object.fromEntries(DOCUMENT_KEYS.map((key) => [key, { version: DOCUMENT_VERSIONS[key], title: DOCUMENT_TITLES[key], status: DOCUMENT_STATUS, content: canonicalDocumentContent(key) }]));
@@ -11,7 +11,7 @@ async function sha256Hex(value: string): Promise<string> {
 type DocKey = keyof typeof DOC_CATALOG;
 type Role = "client" | "provider" | "merchant" | "moderator" | "admin";
 
-const BASE_DOCS: DocKey[] = ["terms", "privacy", "returns", "aup", "complaints"];
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -26,11 +26,7 @@ export function normalizeRole(value: unknown): Role | null {
 }
 
 export function requiredDocsForRole(role: Role): DocKey[] {
-  if (role === "admin" || role === "moderator") return [];
-  if (role === "merchant") return [...BASE_DOCS, "merchant"];
-  if (role === "provider") return [...BASE_DOCS, "provider"];
-  if (role === "client") return [...BASE_DOCS];
-  return [];
+  return requiredDocumentTypesForRole(role) as DocKey[];
 }
 
 export function getMissingDocs(role: Role, acceptedRows: Array<{ doc_type: string; version: string }>): DocKey[] {
