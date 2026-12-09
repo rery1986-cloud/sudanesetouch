@@ -224,9 +224,7 @@ end;
 $$;
 alter function private.record_legal_acceptances(text[],text) owner to legal_consent_writer;
 revoke all on function private.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
-grant usage on schema private to authenticated;
-grant execute on function private.record_legal_acceptances(text[],text) to authenticated;
--- The internal writer function is intentionally not executable by API roles.
+-- The private writer function is callable only by its owner, legal_consent_writer.
 
 -- Public PostgREST entry point. It runs as the caller and delegates to the
 -- narrowly-owned SECURITY DEFINER writer function; identity still comes from JWT auth.uid().
@@ -236,11 +234,12 @@ create or replace function public.record_legal_acceptances(
 )
 returns integer
 language sql
-security invoker
+security definer
 set search_path = ''
 as $rpc$
   select private.record_legal_acceptances(p_document_types, p_source);
 $rpc$;
+alter function public.record_legal_acceptances(text[],text) owner to legal_consent_writer;
 revoke all on function public.record_legal_acceptances(text[],text) from public, anon, service_role;
 grant execute on function public.record_legal_acceptances(text[],text) to authenticated;
 
@@ -295,7 +294,7 @@ begin
   ) order by a.doc_type), '[]'::jsonb)
   into v_accepted_json
   from public.terms_acceptances a
-  where a.user_id = v_uid and a.doc_type = any(v_required);
+  where a.user_id = v_uid and (a.doc_type = any(v_required) or (v_role = 'merchant' and a.doc_type = 'merchant_terms'));
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'key', req.key, 'version', req.version, 'title', req.title,
@@ -306,8 +305,9 @@ begin
     as req(key text, version text, title text, status text, document_hash text, content text, ordinality bigint)
   where not exists (
     select 1 from public.terms_acceptances a
-    where a.user_id = v_uid and a.doc_type = req.key and a.version = req.version
-      and a.document_hash = req.document_hash
+    where a.user_id = v_uid
+      and (a.doc_type = req.key or (req.key = 'merchant' and a.doc_type = 'merchant_terms'))
+      and a.version = req.version and a.document_hash = req.document_hash
   );
 
   return jsonb_build_object('role', v_role, 'required', v_required_json,
