@@ -307,7 +307,7 @@ jobs:
             ) THEN
               RAISE EXCEPTION 'one or more required legal RLS policies are missing';
             END IF;
-          END $;
+          END $$;
 
           -- Emit the seven required policy definitions for an auditable review of
           -- table mapping, roles, commands, USING, and WITH CHECK expressions.
