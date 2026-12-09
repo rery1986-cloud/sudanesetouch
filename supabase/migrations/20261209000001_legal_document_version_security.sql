@@ -230,7 +230,9 @@ begin
   end loop;
   return v_count;
 end;
-$$;
+$;
+comment on function private.record_legal_acceptances(text[],text) is
+  'Records consent for auth.uid() only; version/title/hash are resolved server-side from the current approved catalogue.';
 -- Ownership transfer is performed together below after all function definitions.
 revoke all on function private.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
 -- The private writer function is callable only by its owner, legal_consent_writer.
@@ -438,7 +440,5 @@ comment on table public.legal_document_catalog is
   'Immutable approved versions; canonical_content is byte-exact UTF-8 JSON text from assets/js/legal-documents.js.';
 comment on table public.legal_document_current is
   'One explicit current approved version per document type.';
-comment on function private.record_legal_acceptances(text[],text) is
-  'Records consent for auth.uid() only; version/title/hash are resolved server-side from the current approved catalogue.';
 
 commit;
