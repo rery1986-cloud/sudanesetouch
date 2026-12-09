@@ -19,7 +19,7 @@ Deno.test("shared source contains exactly seven legal documents", () => {
 });
 
 Deno.test("each legal document has its own version", () => {
-  const versions = DOCUMENT_KEYS.map((key) => DOCUMENT_VERSIONS[key]);
+  const versions = DOCUMENT_KEYS.map((key) => DOCUMENT_VERSIONS[key as keyof typeof DOCUMENT_VERSIONS]);
   assertEquals(new Set(versions).size, 7);
   assert(versions.every((version) => typeof version === "string" && version.length > 0));
 });
