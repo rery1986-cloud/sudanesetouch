@@ -230,7 +230,7 @@ begin
   end loop;
   return v_count;
 end;
-$;
+$$;
 comment on function private.record_legal_acceptances(text[],text) is
   'Records consent for auth.uid() only; version/title/hash are resolved server-side from the current approved catalogue.';
 -- Ownership transfer is performed together below after all function definitions.
