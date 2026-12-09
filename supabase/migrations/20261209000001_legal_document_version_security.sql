@@ -1,0 +1,218 @@
+begin;
+
+-- Isolated legal-document version catalogue. Existing acceptance rows are not rewritten.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'legal_consent_writer') then
+    create role legal_consent_writer nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
+  end if;
+  if not exists (select 1 from pg_roles where rolname = 'legal_document_approver') then
+    create role legal_document_approver nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
+  end if;
+end $$;
+
+create table if not exists public.legal_document_catalog (
+  document_type text not null,
+  document_version text not null,
+  document_title text not null,
+  document_status text not null default 'draft' check (document_status in ('draft','approved')),
+  canonical_content text not null,
+  content_hash text not null check (content_hash ~ '^[0-9a-f]{64}$'),
+  created_at timestamptz not null default now(),
+  approved_at timestamptz,
+  primary key (document_type, document_version),
+  check ((document_status = 'draft' and approved_at is null) or
+         (document_status = 'approved' and approved_at is not null))
+);
+
+create table if not exists public.legal_document_current (
+  document_type text primary key,
+  document_version text not null,
+  changed_at timestamptz not null default now(),
+  constraint legal_document_current_version_fk
+    foreign key (document_type, document_version)
+    references public.legal_document_catalog(document_type, document_version)
+);
+
+alter table public.legal_document_catalog enable row level security;
+alter table public.legal_document_current enable row level security;
+-- Deliberately do NOT enable FORCE RLS here: it would alter owner/bypass behavior
+-- for existing maintenance paths. Neither table is granted to API roles.
+revoke all on public.legal_document_catalog, public.legal_document_current from public, anon, authenticated, service_role;
+
+grant usage on schema public to legal_consent_writer, legal_document_approver;
+grant select on public.legal_document_catalog, public.legal_document_current to legal_consent_writer;
+grant select, update on public.legal_document_catalog to legal_document_approver;
+grant select, insert, update on public.legal_document_current to legal_document_approver;
+
+-- Writer can inspect only the caller's role and can insert acceptances only for auth.uid().
+grant select (id, role) on public.profiles to legal_consent_writer;
+grant insert on public.terms_acceptances to legal_consent_writer;
+grant select (document_type, document_version, document_title, document_status, content_hash)
+  on public.legal_document_catalog to legal_consent_writer;
+grant select (document_type, document_version) on public.legal_document_current to legal_consent_writer;
+
+drop policy if exists profiles_legal_consent_writer_select_own on public.profiles;
+create policy profiles_legal_consent_writer_select_own
+  on public.profiles for select to legal_consent_writer
+  using (id = (select auth.uid()));
+
+drop policy if exists legal_catalog_approver_all on public.legal_document_catalog;
+create policy legal_catalog_approver_all
+  on public.legal_document_catalog for all to legal_document_approver
+  using (true) with check (true);
+
+drop policy if exists legal_current_approver_all on public.legal_document_current;
+create policy legal_current_approver_all
+  on public.legal_document_current for all to legal_document_approver
+  using (true) with check (true);
+
+drop policy if exists terms_acceptances_writer_insert_own on public.terms_acceptances;
+create policy terms_acceptances_writer_insert_own
+  on public.terms_acceptances for insert to legal_consent_writer
+  with check (user_id = (select auth.uid()));
+
+create or replace function private.guard_legal_document_immutability()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'DELETE' and old.document_status = 'approved' then
+    raise exception 'approved legal document versions are immutable' using errcode = '55000';
+  end if;
+  if tg_op = 'UPDATE' and old.document_status = 'approved' then
+    raise exception 'approved legal document versions are immutable' using errcode = '55000';
+  end if;
+  if tg_op = 'UPDATE'
+     and new.document_status = 'approved'
+     and current_user <> 'legal_document_approver' then
+    raise exception 'only legal_document_approver may approve a document' using errcode = '42501';
+  end if;
+  if tg_op = 'INSERT' and new.document_status <> 'draft' then
+    raise exception 'new legal document versions must start as draft' using errcode = '23514';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$$;
+revoke all on function private.guard_legal_document_immutability() from public, anon, authenticated;
+drop trigger if exists legal_document_immutability on public.legal_document_catalog;
+create trigger legal_document_immutability
+before insert or update or delete on public.legal_document_catalog
+for each row execute function private.guard_legal_document_immutability();
+
+create or replace function private.approve_legal_document(p_document_type text, p_document_version text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_hash text;
+  v_content text;
+begin
+  if current_user <> 'legal_document_approver' then
+    raise exception 'approval role required' using errcode = '42501';
+  end if;
+  select canonical_content, content_hash
+    into v_content, v_hash
+    from public.legal_document_catalog
+   where document_type = p_document_type
+     and document_version = p_document_version
+     and document_status = 'draft'
+   for update;
+  if not found then
+    raise exception 'draft document version not found' using errcode = 'P0002';
+  end if;
+  if encode(extensions.digest(convert_to(v_content, 'UTF8'), 'sha256'), 'hex') <> v_hash then
+    raise exception 'canonical content hash mismatch' using errcode = '23514';
+  end if;
+  update public.legal_document_catalog
+     set document_status = 'approved', approved_at = now()
+   where document_type = p_document_type and document_version = p_document_version;
+  insert into public.legal_document_current(document_type, document_version)
+  values (p_document_type, p_document_version)
+  on conflict (document_type) do update
+    set document_version = excluded.document_version, changed_at = now();
+end;
+$$;
+alter function private.approve_legal_document(text,text) owner to legal_document_approver;
+revoke all on function private.approve_legal_document(text,text) from public, anon, authenticated, service_role;
+grant execute on function private.approve_legal_document(text,text) to postgres;
+
+create or replace function private.record_legal_acceptances(p_document_types text[], p_source text default 'login_gate')
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_role text;
+  v_required text[];
+  v_key text;
+  v_version text;
+  v_title text;
+  v_hash text;
+  v_count integer := 0;
+begin
+  if v_uid is null then
+    raise exception 'authenticated JWT subject required' using errcode = '28000';
+  end if;
+  if p_source not in ('signup','login_gate') then
+    raise exception 'invalid consent source' using errcode = '22023';
+  end if;
+  select role into v_role from public.profiles where id = v_uid;
+  if v_role is null then
+    raise exception 'profile role unavailable' using errcode = '42501';
+  end if;
+  if v_role in ('admin','moderator') then
+    return 0;
+  elsif v_role = 'client' then
+    v_required := array['terms','privacy','returns','aup','complaints'];
+  elsif v_role = 'merchant' then
+    v_required := array['terms','privacy','returns','aup','complaints','merchant'];
+  elsif v_role = 'provider' then
+    v_required := array['terms','privacy','returns','aup','complaints','provider'];
+  else
+    raise exception 'unsupported profile role' using errcode = '42501';
+  end if;
+  if p_document_types is null
+     or cardinality(p_document_types) <> cardinality(v_required)
+     or cardinality(array(select distinct unnest(p_document_types))) <> cardinality(p_document_types)
+     or not (p_document_types @> v_required and v_required @> p_document_types) then
+    raise exception 'document selection does not match required documents' using errcode = '22023';
+  end if;
+  foreach v_key in array v_required loop
+    select c.document_version, c.document_title, c.content_hash
+      into v_version, v_title, v_hash
+      from public.legal_document_current cur
+      join public.legal_document_catalog c
+        on c.document_type = cur.document_type and c.document_version = cur.document_version
+     where cur.document_type = v_key and c.document_status = 'approved';
+    if not found then
+      raise exception 'required document is not approved: %', v_key using errcode = '55000';
+    end if;
+    insert into public.terms_acceptances(user_id, doc_type, version, source, accepted_at, document_title, document_hash)
+    values (v_uid, v_key, v_version, p_source, now(), v_title, v_hash);
+    v_count := v_count + 1;
+  end loop;
+  return v_count;
+end;
+$$;
+alter function private.record_legal_acceptances(text[],text) owner to legal_consent_writer;
+revoke all on function private.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
+grant usage on schema private to authenticated;
+grant execute on function private.record_legal_acceptances(text[],text) to authenticated;
+
+comment on table public.legal_document_catalog is
+  'Immutable approved versions; canonical_content is byte-exact UTF-8 JSON text from assets/js/legal-documents.js.';
+comment on table public.legal_document_current is
+  'One explicit current approved version per document type.';
+comment on function private.record_legal_acceptances(text[],text) is
+  'Records consent for auth.uid() only; version/title/hash are resolved server-side from the current approved catalogue.';
+
+commit;
