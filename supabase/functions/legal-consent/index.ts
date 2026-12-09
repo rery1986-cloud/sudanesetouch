@@ -1,4 +1,4 @@
-import { DOCUMENT_KEYS, DOCUMENT_VERSIONS, DOCUMENT_TITLES, DOCUMENT_STATUS, canonicalDocumentContent, getLegalDocument, requiredDocumentTypesForRole } from "../../../assets/js/legal-documents.js";
+import { DOCUMENT_KEYS, DOCUMENT_VERSIONS, DOCUMENT_TITLES, DOCUMENT_STATUS, canonicalDocumentContent, getLegalDocument, requiredDocumentTypesForRole, canAcceptLegalDocuments } from "../../../assets/js/legal-documents.js";
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
 const DOC_CATALOG = Object.fromEntries(DOCUMENT_KEYS.map((key) => [key, { version: DOCUMENT_VERSIONS[key], title: DOCUMENT_TITLES[key], status: DOCUMENT_STATUS, content: canonicalDocumentContent(key) }]));
@@ -117,6 +117,13 @@ async function handleRequest(req: Request): Promise<Response> {
       return json({ error: "Invalid document selection" }, 400);
     }
     const selected = body.doc_types.filter((key) => required.includes(key));
+    if (!canAcceptLegalDocuments(selected)) {
+      return json({
+        error: "Draft legal documents cannot be accepted as final consent",
+        code: "LEGAL_DOCUMENTS_NOT_APPROVED",
+        document_status: DOCUMENT_STATUS,
+      }, 409);
+    }
     const fingerprints = await Promise.all(selected.map(async (key) => ({
       key,
       version: DOCUMENT_VERSIONS[key],
