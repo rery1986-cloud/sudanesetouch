@@ -427,6 +427,78 @@ jobs:
             echo "TEST_USER_C_TOKEN=$C_TOKEN"
           } >> "$GITHUB_ENV"
 
+      - name: Diagnose auth.uid() grants and execute the real consent RPC as the JWT user
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          A_ID="$TEST_USER_A_ID"
+          echo "=== Connection and role identity (before SET ROLE) ==="
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v user_a="$A_ID" <<'SQL'
+          SELECT session_user, current_user, current_setting('role') AS active_role,
+                 current_setting('request.jwt.claim.sub', true) AS jwt_subject;
+          SELECT rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole,
+                 rolinherit, rolbypassrls
+          FROM pg_roles
+          WHERE rolname IN ('legal_consent_writer','authenticated','anon','service_role')
+          ORDER BY rolname;
+
+          SELECT 'auth' AS schema_name,
+                 has_schema_privilege('legal_consent_writer','auth','USAGE') AS writer_auth_usage,
+                 has_schema_privilege('legal_consent_writer','auth','CREATE') AS writer_auth_create,
+                 has_function_privilege('legal_consent_writer','auth.uid()','EXECUTE') AS writer_auth_uid_execute,
+                 has_function_privilege('authenticated','auth.uid()','EXECUTE') AS authenticated_auth_uid_execute;
+
+          SELECT n.nspname, p.proname, pg_get_function_identity_arguments(p.oid) AS identity_arguments,
+                 pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS security_definer,
+                 p.proconfig AS function_settings,
+                 has_function_privilege('legal_consent_writer',p.oid,'EXECUTE') AS writer_can_execute
+          FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE (n.nspname,p.proname) IN
+            (('public','get_legal_consent_status'),('private','get_legal_consent_status'))
+          ORDER BY n.nspname,p.proname;
+
+          SELECT n.nspname, COALESCE(r.rolname,'PUBLIC') AS grantee,
+                 a.privilege_type, a.is_grantable
+          FROM pg_namespace n
+          CROSS JOIN LATERAL aclexplode(COALESCE(n.nspacl, acldefault('n',n.nspowner))) a
+          LEFT JOIN pg_roles r ON r.oid=a.grantee
+          WHERE n.nspname='auth'
+          ORDER BY grantee, privilege_type;
+
+          SELECT p.oid::regprocedure AS function_name,
+                 pg_get_userbyid(p.proowner) AS owner,
+                 p.prosecdef AS security_definer, p.proconfig AS function_settings,
+                 pg_get_functiondef(p.oid) AS full_definition
+          FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE (n.nspname,p.proname) IN
+            (('public','get_legal_consent_status'),('private','get_legal_consent_status'))
+          ORDER BY n.nspname,p.proname;
+          SQL
+
+          echo "=== Execute RPC in a transaction with authenticated role and local JWT claims ==="
+          set +e
+          psql "$DB_URL" -X -v VERBOSITY=verbose -v ON_ERROR_STOP=1 -v user_a="$A_ID" > "$RUNNER_TEMP/legal-consent-rpc-diagnostic.log" 2>&1 <<'SQL'
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub', :'user_a', true);
+          SELECT set_config('request.jwt.claims',
+            json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
+          SELECT session_user, current_user, current_setting('role') AS active_role,
+                 current_setting('request.jwt.claim.sub', true) AS jwt_subject;
+          SELECT auth.uid() AS auth_uid_direct_under_authenticated;
+          SELECT public.get_legal_consent_status();
+          ROLLBACK;
+          SQL
+          rpc_exit=$?
+          set -e
+          cat "$RUNNER_TEMP/legal-consent-rpc-diagnostic.log"
+          if [ "$rpc_exit" -ne 0 ]; then
+            echo "RPC_DIAGNOSTIC_FAILED exit=$rpc_exit"
+            exit "$rpc_exit"
+          fi
+          echo "RPC_DIAGNOSTIC_PASSED — local JWT claim resolved and public RPC executed under authenticated role."
+
       - name: Serve the actual legal-consent Edge Function on the local stack
         shell: bash
         run: |
@@ -468,8 +540,13 @@ jobs:
           const api=process.env.API_URL, anon=process.env.ANON_KEY, token=process.env.TEST_USER_A_TOKEN;
           const headers={apikey:anon,Authorization:"Bearer "+token,"Content-Type":"application/json"};
           const status=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers,body:JSON.stringify({action:"status"})});
-          assert.equal(status.status,200);
-          const data=await status.json();
+          const statusRaw=await status.text();
+          let data;
+          try { data=JSON.parse(statusRaw); } catch { data=statusRaw; }
+          console.log("DRAFT_STATUS_HTTP_STATUS="+status.status);
+          console.log("DRAFT_STATUS_RESPONSE_BODY="+(typeof data==="string"?data:JSON.stringify(data)));
+          assert.equal(status.status,200,"status RPC failed; full HTTP response body: "+(typeof data==="string"?data:JSON.stringify(data)));
+
           assert.equal(data.required.length,5);
           assert.ok(data.required.every(doc=>doc.status==="draft"));
           const accept=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers,body:JSON.stringify({action:"accept",doc_types:["terms","privacy","returns","aup","complaints"]})});
@@ -848,5 +925,5 @@ jobs:
           fi
           if [ -f "$RUNNER_TEMP/legal-consent-edge.log" ]; then
             echo "--- Edge Function runtime log ---"
-            tail -n 120 "$RUNNER_TEMP/legal-consent-edge.log"
+            cat "$RUNNER_TEMP/legal-consent-edge.log"
           fi
