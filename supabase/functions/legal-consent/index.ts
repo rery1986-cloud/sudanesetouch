@@ -40,9 +40,10 @@ export function getMissingDocs(role: Role, acceptedRows: Array<{ doc_type: strin
 
 export function isValidDocSelection(role: Role, selected: unknown): selected is DocKey[] {
   if (!Array.isArray(selected) || selected.length === 0) return false;
-  const required = new Set(requiredDocsForRole(role));
-  return selected.every((key) => typeof key === "string" && required.has(key as DocKey)) &&
-    new Set(selected).size === selected.length;
+  const required = requiredDocsForRole(role);
+  return selected.length === required.length &&
+    new Set(selected).size === selected.length &&
+    required.every((key) => selected.includes(key));
 }
 
 async function handleRequest(req: Request): Promise<Response> {
@@ -94,21 +95,20 @@ async function handleRequest(req: Request): Promise<Response> {
   const required = requiredDocsForRole(role);
   if (required.length === 0) return json({ role, required: [], accepted: [], missing: [], consent_gate_exempt: true });
   if (body.action === "status") {
-    const { data: rows, error } = await admin
-      .from("terms_acceptances")
-      .select("doc_type,version")
-      .eq("user_id", authData.user.id)
-      .in("doc_type", required);
-    if (error) {
-      console.error("legal-consent: acceptance lookup failed", error.message);
-      return json({ error: "Unable to verify legal acceptances" }, 503);
-    }
-    const missing = getMissingDocs(role, rows ?? []);
+    // The current table schema has no server-persisted document_hash column.
+    // Therefore no historical row can be proven to match the exact canonical content.
+    const missing = await Promise.all(required.map(async (key) => ({
+      key,
+      ...getLegalDocument(key),
+      document_hash: await sha256Hex(canonicalDocumentContent(key)),
+    })));
     return json({
       role,
-      required: await Promise.all(required.map(async (key) => ({ key, ...getLegalDocument(key), document_hash: await sha256Hex(canonicalDocumentContent(key)) }))),
-      accepted: required.filter((key) => !missing.includes(key)),
-      missing: await Promise.all(missing.map(async (key) => ({ key, ...getLegalDocument(key), document_hash: await sha256Hex(canonicalDocumentContent(key)) }))),
+      required: missing,
+      accepted: [],
+      missing,
+      persistence_ready: false,
+      consent_gate_exempt: false,
     });
   }
 
