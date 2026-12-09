@@ -45,7 +45,7 @@ revoke all on public.legal_document_catalog, public.legal_document_current from 
 
 grant usage on schema public to legal_consent_writer, legal_document_approver;
 grant select on public.legal_document_catalog, public.legal_document_current to legal_consent_writer;
-grant select, update on public.legal_document_catalog to legal_document_approver;
+grant select, insert, update on public.legal_document_catalog to legal_document_approver;
 grant select, insert, update on public.legal_document_current to legal_document_approver;
 
 -- Writer can inspect only the caller's role and can insert acceptances only for auth.uid().
@@ -54,6 +54,13 @@ grant insert on public.terms_acceptances to legal_consent_writer;
 grant select (document_type, document_version, document_title, document_status, content_hash)
   on public.legal_document_catalog to legal_consent_writer;
 grant select (document_type, document_version) on public.legal_document_current to legal_consent_writer;
+
+drop policy if exists legal_catalog_writer_select on public.legal_document_catalog;
+create policy legal_catalog_writer_select on public.legal_document_catalog
+  for select to legal_consent_writer using (true);
+drop policy if exists legal_current_writer_select on public.legal_document_current;
+create policy legal_current_writer_select on public.legal_document_current
+  for select to legal_consent_writer using (true);
 
 drop policy if exists profiles_legal_consent_writer_select_own on public.profiles;
 create policy profiles_legal_consent_writer_select_own
