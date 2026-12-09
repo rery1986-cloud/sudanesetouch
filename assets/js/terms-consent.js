@@ -1,19 +1,12 @@
 const startConsentGate = () => {
   const legalSource = window.LAMSA_LEGAL;
   const VERSIONS = legalSource.version;
-  const DOC_KEYS = legalSource.keys;
   let checkedUserId = "";
   let checkingUserId = "";
   const safeEsc = value => typeof window.esc === "function" ? window.esc(value) : String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", [String.fromCharCode(34)]: "&quot;", "'": "&#39;" }[ch]));
   const legalOpen = key => { if (window.LAMSA_LEGAL && typeof window.LAMSA_LEGAL.open === "function") window.LAMSA_LEGAL.open(key); };
-  const requiredDocsFor = role => legalSource.requiredDocumentTypesForRole(role);
   const docTitles = key => legalSource.titles[key] || key;
-  const hashDocument = async key => {
-    const legal = window.LAMSA_LEGAL;
-    if (!legal?.documents?.[key] || !window.crypto?.subtle || typeof TextEncoder === "undefined") throw new Error("Legal document fingerprinting is unavailable");
-    const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(legal.documents[key].document_content));
-    return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
-  };
+
   const showGate = ({ userId, docs = [], errorMode = false, message = "" }) => {
     document.getElementById("lamsaConsentGate")?.remove();
     const gate = document.createElement("div");
