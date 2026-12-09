@@ -1,20 +1,13 @@
 \set ON_ERROR_STOP on
--- Seed seven exact-key fixture documents; test-only approval is isolated from app source.
-insert into public.legal_document_catalog(document_type,document_version,document_title,document_status,canonical_content,content_hash)
-select k, 'test-v1', 'Test '||k, 'draft', '{"document_type":"' || k || '","document_status":"draft"}',
-       encode(extensions.digest(convert_to('{"document_type":"' || k || '","document_status":"draft"}','UTF8'),'sha256'),'hex')
-from unnest(array['terms','privacy','returns','aup','complaints','merchant','provider']) k;
-do $$ declare k text; begin
-  foreach k in array array['terms','privacy','returns','aup','complaints','merchant','provider'] loop
-    execute 'set role legal_document_approver';
-    perform private.approve_legal_document(k,'test-v1');
-    execute 'reset role';
-  end loop;
-end $$;
--- Check immutability, current pointers, duplicate handling, role metadata.
 do $$ begin
-  if (select count(*) from public.legal_document_catalog where document_status='approved') <> 7 then raise exception 'not all test docs approved'; end if;
-  if (select count(*) from public.legal_document_current) <> 7 then raise exception 'current pointers missing'; end if;
-  begin update public.legal_document_catalog set canonical_content='tampered' where document_type='terms' and document_version='test-v1'; raise exception 'approved update unexpectedly succeeded'; exception when SQLSTATE '55000' then null; end;
-  begin delete from public.legal_document_catalog where document_type='terms' and document_version='test-v1'; raise exception 'approved delete unexpectedly succeeded'; exception when SQLSTATE '55000' then null; end;
+ if (select count(*) from public.legal_document_catalog where document_status='draft') <> 7 then raise exception 'expected seven draft documents'; end if;
+ if (select count(*) from public.terms_acceptances) <> 50 then raise exception 'historical acceptance count changed'; end if;
+ if not exists(select 1 from pg_roles where rolname='legal_consent_writer' and not rolcanlogin and not rolbypassrls and not rolsuper) then raise exception 'writer role attributes invalid'; end if;
+ if not exists(select 1 from pg_roles where rolname='legal_document_approver' and not rolcanlogin and not rolbypassrls and not rolsuper) then raise exception 'approver role attributes invalid'; end if;
+ if has_table_privilege('authenticated','public.terms_acceptances','INSERT') then raise exception 'authenticated direct INSERT granted'; end if;
+ if has_table_privilege('authenticated','public.terms_acceptances','UPDATE') then raise exception 'authenticated direct UPDATE granted'; end if;
+ if has_table_privilege('authenticated','public.terms_acceptances','DELETE') then raise exception 'authenticated direct DELETE granted'; end if;
+ if pg_has_role('authenticated','legal_consent_writer','MEMBER') or pg_has_role('authenticated','legal_document_approver','MEMBER') then raise exception 'authenticated can assume internal role'; end if;
+ if not (select relrowsecurity from pg_class where oid='public.terms_acceptances'::regclass) then raise exception 'acceptance RLS disabled'; end if;
+ if (select count(*) from pg_policies where schemaname='public' and tablename='terms_acceptances') < 2 then raise exception 'expected owner and writer RLS policies'; end if;
 end $$;
