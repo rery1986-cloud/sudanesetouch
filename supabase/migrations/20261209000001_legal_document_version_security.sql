@@ -4,7 +4,7 @@ begin;
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 
-do $
+do $$
 begin
   if not exists (select 1 from pg_roles where rolname = 'legal_consent_writer') then
     execute 'create role legal_consent_writer nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls';
@@ -12,7 +12,7 @@ begin
   if not exists (select 1 from pg_roles where rolname = 'legal_document_approver') then
     execute 'create role legal_document_approver nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls';
   end if;
-end $;
+end $$;
 
 grant usage on schema private to legal_consent_writer, legal_document_approver;
 
