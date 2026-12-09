@@ -30,7 +30,7 @@ Deno.test("canonical content is stable and binds document identity", () => {
     const canonical = canonicalDocumentContent(key);
     assert(!canonical.includes("<article"));
     assert(canonical.includes(JSON.stringify(key)));
-    assert(canonical.includes(JSON.stringify(DOCUMENT_VERSIONS[key])));
+    assert(canonical.includes(JSON.stringify(DOCUMENT_VERSIONS[key as keyof typeof DOCUMENT_VERSIONS])));
   }
 });
 
