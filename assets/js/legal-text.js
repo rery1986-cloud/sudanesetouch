@@ -1,95 +1,38 @@
 (() => {
-  const fallbackEsc = value => String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-  const escText = value => typeof window.esc === "function" ? window.esc(value) : fallbackEsc(value);
-  const VERSIONS = {
-  "terms": "2026-12-09-terms-v1",
-  "privacy": "2026-12-09-privacy-v1",
-  "returns": "2026-12-09-returns-v1",
-  "aup": "2026-12-09-aup-v1",
-  "complaints": "2026-12-09-complaints-v1",
-  "merchant": "2026-12-09-merchant-v1",
-  "provider": "2026-12-09-provider-v1"
-};
-  const DRAFT_NOTE = "مسودة تنتظر المراجعة القانونية";
-  const titles = {
-    terms: "شروط الاستخدام العامة",
-    privacy: "سياسة الخصوصية وحماية البيانات",
-    returns: "سياسة الاسترجاع والاسترداد والإلغاء",
-    merchant: "اتفاقية التجار والتاجرات",
-    provider: "اتفاقية مقدمي ومقدمات الخدمات",
-    aup: "سياسة الاستخدام المقبول والمحتوى",
-    complaints: "سياسة الشكاوى والنزاعات"
+  const esc = value => typeof window.esc === "function" ? window.esc(value) : String(value ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const render = (key, source) => {
+    const safeKey = source.DOCUMENT_KEYS.includes(key) ? key : "terms";
+    const sections = source.DOCUMENT_SECTIONS[safeKey].map(section =>
+      `<section><h2 class="text-xl font-extrabold mb-2">${esc(section.title)}</h2><ol class="list-decimal pr-6 space-y-2">${section.points.map(point => `<li>${esc(point).replace(/(\\[[^\\]]+\\])/g, '<mark style="background:#FFF3B0;color:#4A332A;font-weight:800;padding:0 .2em;border-radius:.25em">$1</mark>')}</li>`).join("")}</ol></section>`
+    ).join("");
+    const related = safeKey === "terms" ? source.DOCUMENT_KEYS.filter(k => k !== "terms") : safeKey === "privacy" ? ["returns"] : [];
+    const relatedHtml = related.length ? `<nav aria-label="الوثائق القانونية الأخرى" style="display:flex;flex-wrap:wrap;gap:.6rem;margin-top:2rem;padding-top:1rem;border-top:1px solid #E8DACA">${related.map(k => `<button type="button" data-legal-related="${k}" style="color:#7A4A3D;font-weight:800;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0">${esc(source.DOCUMENT_TITLES[k])}</button>`).join("")}</nav>` : "";
+    return `<article class="max-w-4xl mx-auto px-4 py-8 md:py-12 text-right" dir="rtl" data-legal-document="${safeKey}"><div class="glass-card rounded-3xl p-6 md:p-10 border border-[#E8DACA]"><p class="text-xs font-bold text-[#B3746E] mb-2">Sudanese Touch – سودانيز تاتش</p><h1 class="text-3xl md:text-4xl font-extrabold text-[#4A332A] mb-3">${esc(source.DOCUMENT_TITLES[safeKey])}</h1><p class="text-sm font-bold text-[#735447] mb-2">${esc(source.DRAFT_NOTE)}</p><p class="text-xs font-bold text-[#735447] mb-4">الإصدار: ${esc(source.DOCUMENT_VERSIONS[safeKey])}</p><p class="text-sm leading-8 text-[#4A332A] mb-6">${esc(source.DOCUMENT_INTRODUCTIONS[safeKey])}</p><div class="space-y-7 text-sm leading-8 text-[#4A332A]">${sections}</div>${relatedHtml}</div></article>`;
   };
-  const introductions = {
-    terms: "تحكم هذه الشروط والأحكام استخدام منصة سودانيز تاتش (ويُشار إليها بـ «المنصة») من قِبل جميع المستخدمين من النساء والرجال، سواء كانوا عملاء ومشترين أو تجارًا وتاجرات أو مقدمي ومقدمات خدمات أو معلنين، داخل السودان أو في أي دولة أخرى.",
-    privacy: "تلتزم منصة سودانيز تاتش باحترام خصوصية جميع المستخدمين والمستخدمات، وحماية بياناتهم الشخصية وفق ضوابط واضحة تراعي حساسيات التواصل المجتمعي وخصوصية العائلات والأفراد.",
-    returns: "تهدف هذه السياسة إلى تنظيم حالات الإلغاء، وإعادة الجدولة، والاسترجاع، واسترداد المبالغ فيما يخص المنتجات والخدمات والحجوزات عبر المنصة، بما يحفظ حقوق الأطراف ويمنع التعسف.",
-    merchant: "تنظم هذه الاتفاقية شروط عرض وبيع المنتجات وإدارة الطلبات من قِبل التجار والتاجرات والأسر المنتجة عبر منصة سودانيز تاتش.",
-    provider: "تنظم هذه الاتفاقية التزامات مقدمي ومقدمات الخدمات، من رجال ونساء في مختلف التخصصات والخدمات والمهن، عند تقديم خدماتهم لعملاء المنصة.",
-    aup: "تحدد هذه السياسة القواعد الملزمة لجميع الصور، والإعلانات، والبازارات، والتعليقات، والتقييمات، والسلوكيات داخل منصة سودانيز تاتش.",
-    complaints: "تضع المنصة آلية واضحة وميسّرة لاستقبال الشكاوى ومعالجة النزاعات بين المستخدمين بروح من الإنصاف والوضوح."
-  };
-  const sections = {
-    terms: [
-      { title: "1.1 طبيعة دور المنصة وحدود المسؤولية", points: ["تعمل المنصة كمساحة رقمية وسوق إلكتروني يجمع السودانيين من مختلف الدول لعرض الخدمات، وبيع المنتجات، ونشر إعلانات البازارات والفعاليات. ولا تُعد المنصة طرفًا أصيلًا في عقود البيع أو تقديم الخدمات التي تُبرم مباشرة بين المستخدمين، ولا تتحمل مسؤولية الإخلال التعاقدي الصادر عن أي طرف إلا في الحدود التي يقررها القانون أو تنص عليها هذه الوثائق."] },
-      { title: "1.2 الأهلية والحسابات", points: ["يجب أن يتمتع المستخدم بالأهلية النظامية اللازمة لإبرام العقود وفق الأنظمة المعمول بها في بلد إقامته، أو أن يكون استخدامه تحت إشراف ولي الأمر أو الوصي النظامي متى لزم ذلك.", "يلتزم المستخدم بإدخال بيانات صحيحة ومحدّثة عند إنشاء الحساب، والحفاظ على سرية بيانات الدخول، وعدم نقل الحساب أو مشاركته مع الغير دون موافقة المنصة.", "تحتفظ المنصة بحق مراجعة الحسابات، أو طلب التحقق من الهوية والبيانات، أو تعليق أو إغلاق أي حساب يخالف هذه الشروط أو يسيء استخدام المنصة."] },
-      { title: "1.3 الباقات والرسوم والعروض الترويجية", points: ["قد توفر المنصة خدمات مجانية أو باقات اشتراك أو مساحات إعلانية مدفوعة أو فترات تجريبية وفق الشروط المعلنة وقت الاشتراك. وتُعد الرسوم والباقات خاضعة للأحكام الموضحة في صفحة الاشتراك أو الاتفاقية الخاصة بكل فئة [مراجعة المحامي: إضافة الضرائب أو الرسوم النظامية إن وجدت]."] },
-      { title: "1.4 تعديل الشروط والاختصاص النظامي", points: ["يحق للمنصة تحديث هذه الشروط من وقت لآخر لمواكبة تطوير الخدمات أو المتطلبات النظامية، ويُعد استمرار الاستخدام بعد إشعار التعديل قبولًا بها. وتخضع هذه الشروط للأنظمة المعمول بها في [إدخال بلد الاختصاص القضائي المعتمد]، وتختص محاكم [إدخال المدينة/الجهة القضائية المختصة] بالنظر في النزاعات التي يتعذر تسويتها وديًا، مع مراعاة القواعد الآمرة في بلد إقامة المستهلك عند الاقتضاء."] }
-    ],
-    privacy: [
-      { title: "2.1 البيانات التي نجمعها", points: ["بيانات الحساب والملف: الاسم أو الاسم التجاري، الجنس/الفئة، المدينة والدولة، البريد الإلكتروني، رقم الهاتف، وصور الملف الشخصي أو المنتجات أو الخدمات.", "بيانات النشاط والمعاملات: طلبات الشراء، حجوزات الخدمات، إعلانات البازارات، الرسائل داخل المنصة، والتقييمات والمراجعات.", "البيانات التقنية: معلومات الجهاز والمتصفح، عنوان بروتوكول الإنترنت (IP)، وسجلات الاستخدام اللازمة للأمان وتشغيل المنصة."] },
-      { title: "2.2 استخدام البيانات وإخفاء أرقام الهواتف", points: ["تُستخدم البيانات لتشغيل الحسابات، وإبراز العروض حسب الموقع الجغرافي، وتمكين التواصل المرتبط بالطلبات والحجوزات، وتحسين جودة المنصة ومنع الاحتيال. وتتيح المنصة ضوابط للخصوصية، بما في ذلك إخفاء أرقام الهواتف عن التصفح العام أو إظهارها فقط عند الحاجة لتنفيذ طلب أو حجز مؤكد أو بموافقة صاحبه، كما يُمنع نشر أو مشاركة بيانات الغير دون إذنهم."] },
-      { title: "2.3 مشاركة البيانات والاحتفاظ بها", points: ["لا تبيع المنصة بيانات المستخدمين للغير. ولا تُشارك البيانات إلا مع الطرف المقابل لإتمام معاملة يطلبها المستخدم، أو مع مزودي خدمات تقنية أو دفع أو توصيل ملتزمين بالسرية، أو استجابةً لطلب نظامي أو قضائي مختص. وتُحفظ البيانات للمدة اللازمة لتحقيق أغراضها أو للالتزام بالمتطلبات النظامية والمحاسبية ثم تُحذف أو تُخفى هويتها وفق الإجراءات المعتمدة."] },
-      { title: "2.4 حقوق أصحاب البيانات", points: ["يحق للمستخدم طلب الوصول إلى بياناته الشخصية، أو تصحيح غير الدقيق منها، أو طلب حذف الحساب والبيانات المرتبطة به عبر قنوات التواصل المعتمدة في المنصة، ما لم يقتضِ الالتزام النظامي أو تسوية نزاع قائم الاحتفاظ بقدر محدد منها."] }
-    ],
-    returns: [
-      { title: "3.1 المنتجات (المتجر والأسر المنتجة والتجار)", points: ["يحق للمشتري طلب الاسترجاع أو الاستبدال خلال [إدخال المدة، مثلاً: 3 إلى 7 أيام من تاريخ الاستلام] إذا وصل المنتج تالفًا أو معيبًا أو مخالفًا للوصف المتفق عليه، على أن يكون بحالته الأصلية وملحقاته.", "تُستثنى من الاسترجاع لأسباب صحية أو شخصية أو طبيعية: المنتجات سريعة التلف أو الغذائية المفتوحة، ومستحضرات التجميل والعناية الشخصية المفتوحة أو المستخدمة، والمنتجات المصنوعة أو المخصصة خصيصًا بناءً على طلب العميل، ما لم يثبت وجود عيب أو مخالفة جسيمة.", "في حال وجود عيب أو خطأ من البائع، يتحمل البائع تكلفة إعادة الشحن أو الاستبدال؛ أما في حالات الاسترجاع الاختياري المقبولة إن وُجدت، فيتحمل المشتري تكاليف الشحن والتوصيل ما لم يُتفق على خلاف ذلك."] },
-      { title: "3.2 الخدمات والحجوزات والتأخير وعدم الحضور", points: ["يُفضّل إبلاغ الطرف الآخر بأي إلغاء أو طلب تعديل للموعد قبل مدة لا تقل عن [إدخال المهلة، مثلاً: 24 ساعة] من الموعد المحدد.", "في حال إلغاء مقدم الخدمة للموعد أو عدم حضوره دون عذر مقبول، يُعاد للعميل أي مبلغ أو عربون دفعه مقابل الخدمة غير المنفذة، مع مراعاة أي تسوية أو تعويض متفق عليه.", "في حال عدم حضور العميل في الموعد المتفق عليه دون إشعار مسبق ضمن المهلة المحددة، أو تأخره بما يتجاوز [إدخال المدة، مثلاً: 15 إلى 30 دقيقة] وأدى ذلك إلى تعذر تنفيذ الخدمة، يحق لمقدم الخدمة احتساب رسوم الإلغاء أو جزء من العربون وفق شروط الحجز المعلنة. وفي حال تأخر مقدم الخدمة، يُمنح العميل خيار الانتظار أو إعادة الجدولة أو استرداد المبلغ المدفوع."] },
-      { title: "3.3 آلية ومدة استرداد المبالغ", points: ["تُرد المبالغ المستحقة، متى تم تحصيلها عبر وسيلة دفع إلكترونية أو قناة معتمدة لدى المنصة، خلال [إدخال المدة، مثلاً: 5 إلى 14 يوم عمل] عبر وسيلة الدفع ذاتها أو بالطريقة المتفق عليها، بينما تخضع المدفوعات المباشرة بين الطرفين لتسوية الطرفين وفق هذه السياسة."] }
-    ],
-    merchant: [
-      { title: "4.1 عرض المنتجات والأسعار", points: ["يلتزم التاجر بتقديم وصف دقيق وصادق للمنتجات، وصور حقيقية غير مضللة، وسعر واضح بالعملة المحددة مع بيان أي رسوم إضافية أو ضرائب أو تكاليف توصيل قبل إتمام الطلب، وتحديث توفر المخزون باستمرار."] },
-      { title: "4.2 إدارة الطلبات والتوصيل", points: ["يلتزم التاجر بتأكيد الطلبات وتجهيزها ضمن المدة المعلنة، وتوضيح آلية التوصيل أو الاستلام والمدة التقديرية للوصول في كل دولة أو مدينة. ويتحمل الطرف المسؤول عن التوصيل (سواء التاجر أو شركة التوصيل أو المندوب المعتمد من قبله) سلامة المنتج حتى تسليمه للمشتري."] },
-      { title: "4.3 التراخيص والامتثال الصحي والعمولات", points: ["يقر التاجر بأن منتجاته مشروعة وغير محظورة، وأنه حاصل على التراخيص أو التصاريح أو الاشتراطات الصحية والنظامية اللازمة لإنتاج أو عرض أو بيع منتجاته، لا سيما المنتجات الغذائية ومستحضرات التجميل والعناية، في الدولة أو المدينة التي يبيع فيها.", "تُحتسب العمولات أو رسوم الاشتراك أو الإعلانات وفق الباقة أو النسبة المتفق عليها في المنصة، وتتم تسوية المستحقات الدورية وفق الجدول والآلية المعتمدة [إدخال نسبة العمولة ومواعيد التسوية]."] }
-    ],
-    provider: [
-      { title: "5.1 المواعيد والالتزام", points: ["يلتزم مقدم الخدمة بالحضور في الموعد والمكان المتفق عليهما، أو تقديم الخدمة عن بُعد وفق المتفق عليه، وإبلاغ العميل فورًا بأي ظرف طارئ يمنع الالتزام بالموعد."] },
-      { title: "5.2 جودة الخدمة والسلامة والتراخيص", points: ["يلتزم مقدم الخدمة بتقديم الخدمة بمهنية وأمانة ووفق الوصف المعلن، مع الالتزام بمعايير النظافة والتعقيم والسلامة الصحية المناسبة لطبيعة الخدمة.", "يتحمل مقدم الخدمة وحده مسؤولية الحصول على التراخيص أو الشهادات أو التصاريح المهنية والصحية المطلوبة نظامًا لمزاولة النشاط في الدولة أو المدينة التي يعمل بها."] },
-      { title: "5.3 الإلغاء والشكاوى", points: ["يُعد الإلغاء المتكرر غير المبرر، أو عدم الحضور، أو ورود شكاوى متكررة أو جسيمة تتعلق بالجودة أو السلامة أو السلوك، سببًا لإعادة تقييم ظهور الحساب أو إيقاف الحجوزات أو تعليق الحساب وإنهاء الاتفاقية."] }
-    ],
-    aup: [
-      { title: "6.1 الصور والإعلانات والبازارات", points: ["يُمنع نشر أي صور أو مقاطع أو نصوص تنتهك خصوصية الآخرين أو تُظهر أشخاصًا، وبخاصة النساء والأطفال، دون موافقة صريحة ومسبقة، أو تنتهك حقوق الملكية الفكرية أو الآداب العامة أو القوانين المعمول بها.", "يلتزم معلنو البازارات والفعاليات والعروض بصحة المعلومات المنشورة (المكان، التاريخ، الوقت، شروط المشاركة أو الدخول، والرسوم إن وُجدت)، وإشعار المستخدمين بأي تغيير أو إلغاء فور حدوثه."] },
-      { title: "6.2 التعليقات والتقييمات", points: ["يجب أن تعبر التقييمات والتعليقات عن تجربة حقيقية وموضوعية. ويُحظر نشر التقييمات الوهمية أو المدفوعة أو المنسقة للتلاعب بالسمعة، كما يُحظر التشهير أو السب أو القذف أو التحريض أو الإساءة الشخصية."] },
-      { title: "6.3 السلوك الممنوع", points: ["يُحظر بشكل قاطع الاحتيال أو النصب، أو انتحال الهوية أو الصفة، أو محاولة الالتفاف على المنصة للإضرار بها أو بمستخدميها، أو إرسال رسائل مزعجة (Spam)، أو نشر محتوى ضار أو برمجيات خبيثة أو روابط غير آمنة."] }
-    ],
-    complaints: [
-      { title: "7.1 تقديم الشكوى والأدلة", points: ["يمكن للمستخدم تقديم شكوى عبر [إدخال وسيلة تقديم الشكوى، مثلاً: نموذج الشكاوى داخل المنصة أو البريد الإلكتروني المخصص] خلال مدة معقولة من وقوع الواقعة، مع إرفاق البيانات والأدلة الداعمة مثل وصف الواقعة، ورقم الطلب أو الحجز، والمحادثات أو الفواتير أو الصور ذات الصلة."] },
-      { title: "7.2 الفحص والتحقيق والتسوية", points: ["تراجع المنصة الشكوى وتمنح الطرف الآخر فرصة للرد وتقديم توضيحاته وأدلته، ثم تصدر توجيهًا أو قرارًا تشغيليًا داخل المنصة بناءً على المعطيات المتاحة، وقد تشمل الإجراءات التسوية الودية، أو رد المبالغ الخاضعة لسياسة المنصة، أو توجيه إنذار، أو تعليق الحساب المخالف."] },
-      { title: "7.3 التصعيد", points: ["إذا لم يتم التوصل إلى تسوية مرضية عبر إجراءات المنصة، يحق للأطراف اللجوء إلى الوسائل النظامية أو الجهات المختصة وفق القوانين السارية، ولا تقيد هذه السياسة أي حق مقرر نظامًا لا يجوز التنازل عنه."] }
-    ]
-  };
-  const keys = Object.keys(titles);
-  const related = ["privacy", "returns", "merchant", "provider", "aup", "complaints"];
-  const placeholderHtml = text => escText(text).replace(new RegExp(String.fromCharCode(92) + 'x5B[^' + String.fromCharCode(92) + 'x5D]+' + String.fromCharCode(92) + 'x5D', 'g'), '<mark style="background:#FFF3B0;color:#4A332A;font-weight:800;padding:0 .2em;border-radius:.25em">$&</mark>');
-  const documentHtml = key => sections[key].map(section => `<section><h2 class="text-xl font-extrabold mb-2">${escText(section.title)}</h2><ol class="list-decimal pr-6 space-y-2">${section.points.map(point => `<li>${placeholderHtml(point)}</li>`).join("")}</ol></section>`).join("");
-  const relatedHtml = key => key === "terms" ? `<nav aria-label="الوثائق القانونية الأخرى" style="display:flex;flex-wrap:wrap;gap:.6rem;margin-top:2rem;padding-top:1rem;border-top:1px solid #E8DACA">${related.map(item => `<button type="button" data-legal-related="${item}" style="color:#7A4A3D;font-weight:800;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0">${escText(titles[item])}</button>`).join("")}</nav>` : key === "privacy" ? `<p style="margin-top:1.5rem"><button type="button" data-legal-related="returns" style="color:#7A4A3D;font-weight:800;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0">${escText(titles.returns)}</button></p>` : "";
-  const html = key => {
-    const safeKey = keys.includes(key) ? key : "terms";
-    return `<article class="max-w-4xl mx-auto px-4 py-8 md:py-12 text-right" dir="rtl" data-legal-document="${escText(safeKey)}"><div class="glass-card rounded-3xl p-6 md:p-10 border border-[#E8DACA]"><p class="text-xs font-bold text-[#B3746E] mb-2">${escText("Sudanese Touch – سودانيز تاتش")}</p><h1 class="text-3xl md:text-4xl font-extrabold text-[#4A332A] mb-3">${escText(titles[safeKey])}</h1><p class="text-sm font-bold text-[#735447] mb-2">${escText(DRAFT_NOTE)}</p><p class="text-xs font-bold text-[#735447] mb-4">${escText("الإصدار: " + VERSIONS[safeKey])}</p><p class="text-sm leading-8 text-[#4A332A] mb-6">${placeholderHtml(introductions[safeKey])}</p><div class="space-y-7 text-sm leading-8 text-[#4A332A]">${documentHtml(safeKey)}</div>${relatedHtml(safeKey)}</div></article>`;
-  };
-  const bindRelated = root => root.querySelectorAll("[data-legal-related]").forEach(button => { button.onclick = () => open(button.dataset.legalRelated); });
-  const open = key => {
-    document.getElementById("lamsaLegalOverlay")?.remove();
-    const overlay = document.createElement("div"); overlay.id = "lamsaLegalOverlay"; overlay.className = "fixed inset-0 z-[90] overflow-y-auto bg-[#4A332A]/60 p-3 sm:p-6"; overlay.setAttribute("role", "dialog"); overlay.setAttribute("aria-modal", "true");
-    overlay.innerHTML = `<div class="relative mx-auto max-w-5xl rounded-3xl bg-[#F8F1E9] shadow-2xl"><button type="button" id="lamsaLegalClose" class="absolute top-4 left-4 z-10 w-9 h-9 rounded-full bg-[#EFE0C3] text-[#4A332A] font-bold" aria-label="${escText("إغلاق النص")}">${escText("✕")}</button>${html(key)}</div>`;
-    document.body.appendChild(overlay); document.getElementById("lamsaLegalClose").onclick = () => overlay.remove(); bindRelated(overlay);
-  };
-  if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("click", event => { const button = event.target.closest?.("[data-legal-related]"); if (button) open(button.dataset.legalRelated); });
-  window.LAMSA_LEGAL = { version: VERSIONS, draftNote: DRAFT_NOTE, sections, titles, keys, html, open };
-  if (typeof appState !== "undefined" && typeof renderMain === "function" && ["terms", "privacy"].includes(appState.route)) window.setTimeout(() => renderMain(), 0);
+  import("./legal-documents.js").then(source => {
+    const html = key => render(key, source);
+    const open = key => {
+      document.getElementById("lamsaLegalOverlay")?.remove();
+      const overlay = document.createElement("div");
+      overlay.id = "lamsaLegalOverlay";
+      overlay.className = "fixed inset-0 z-[90] overflow-y-auto bg-[#4A332A]/60 p-3 sm:p-6";
+      overlay.setAttribute("role", "dialog"); overlay.setAttribute("aria-modal", "true");
+      overlay.innerHTML = `<div class="relative mx-auto max-w-5xl rounded-3xl bg-[#F8F1E9] shadow-2xl"><button type="button" id="lamsaLegalClose" class="absolute top-4 left-4 z-10 w-9 h-9 rounded-full bg-[#EFE0C3] text-[#4A332A] font-bold" aria-label="إغلاق النص">✕</button>${html(key)}</div>`;
+      document.body.appendChild(overlay);
+      document.getElementById("lamsaLegalClose").onclick = () => overlay.remove();
+    };
+    document.addEventListener("click", event => {
+      const button = event.target.closest?.("[data-legal-related]");
+      if (button) open(button.dataset.legalRelated);
+    });
+    window.LAMSA_LEGAL = { version: source.DOCUMENT_VERSIONS, draftNote: source.DRAFT_NOTE, sections: source.DOCUMENT_SECTIONS, titles: source.DOCUMENT_TITLES, keys: source.DOCUMENT_KEYS, html, open, documents: source.LEGAL_DOCUMENTS };
+    document.dispatchEvent(new CustomEvent("lamsa-legal-ready"));
+    if (typeof appState !== "undefined" && typeof renderMain === "function" && ["terms", "privacy"].includes(appState.route)) renderMain();
+  }).catch(error => {
+    console.error("Legal document source failed to load", error);
+    window.LAMSA_LEGAL = null;
+    document.dispatchEvent(new CustomEvent("lamsa-legal-error"));
+  });
 })();
