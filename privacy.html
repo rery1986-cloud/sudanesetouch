@@ -62,15 +62,18 @@
   <script src="/assets/js/legal-text.js"></script>
   <script>
     (() => {
-      const host = document.getElementById("legalBody");
-      const holder = document.createElement("div");
-      holder.innerHTML = window.LAMSA_LEGAL.html("privacy");
-      const content = holder.querySelector("article > div");
-      if (!host || !content) return;
-      content.querySelector("p")?.remove();
-      content.querySelector("h1")?.remove();
-      host.innerHTML = content.innerHTML;
+      const render = () => {
+        const host = document.getElementById("legalBody");
+        const holder = document.createElement("div");
+        holder.innerHTML = window.LAMSA_LEGAL.html("privacy");
+        const content = holder.querySelector("article > div");
+        if (!host || !content) return;
+        content.querySelector("p")?.remove();
+        content.querySelector("h1")?.remove();
+        host.innerHTML = content.innerHTML;
+      };
+      if (window.LAMSA_LEGAL) render();
+      else document.addEventListener("lamsa-legal-ready", render, { once: true });
     })();
-  </script>
-</body>
+  </script></body>
 </html>
