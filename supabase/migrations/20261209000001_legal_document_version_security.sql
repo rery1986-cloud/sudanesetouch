@@ -235,8 +235,8 @@ alter function private.record_legal_acceptances(text[],text) owner to legal_cons
 revoke all on function private.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
 -- The private writer function is callable only by its owner, legal_consent_writer.
 
--- Public PostgREST entry point. It runs as the caller and delegates to the
--- narrowly-owned SECURITY DEFINER writer function; identity still comes from JWT auth.uid().
+-- Public PostgREST entry point. SECURITY DEFINER owner is the restricted
+-- legal_consent_writer role (not postgres); auth.uid() reads the original JWT claim.
 create or replace function public.record_legal_acceptances(
   p_document_types text[],
   p_source text default 'login_gate'
