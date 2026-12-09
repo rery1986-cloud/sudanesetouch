@@ -56,33 +56,25 @@ async function handleRequest(req: Request): Promise<Response> {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+  if (!supabaseUrl || !anonKey) {
     console.error("legal-consent: required Supabase environment is missing");
     return json({ error: "Consent service is not configured" }, 503);
   }
 
-  const authClient = createClient(supabaseUrl, anonKey, {
+  // Verify the bearer token, then keep the same user's JWT on every database call.
+  const userClient = createClient(supabaseUrl, anonKey, {
     auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: { Authorization: `Bearer ${tokenMatch[1]}` } },
   });
-  const { data: authData, error: authError } = await authClient.auth.getUser(tokenMatch[1]);
+  const { data: authData, error: authError } = await userClient.auth.getUser();
   if (authError || !authData.user) return json({ error: "Invalid or expired session" }, 401);
 
-  const admin = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-
-  // Role is read from the protected profile row, never from request JSON or user_metadata.
-  const { data: profile, error: profileError } = await admin
-    .from("profiles")
-    .select("role")
-    .eq("id", authData.user.id)
-    .maybeSingle();
-  if (profileError) {
-    console.error("legal-consent: profile lookup failed", profileError.message);
-    return json({ error: "Unable to verify account permissions" }, 503);
+  const { data: statusData, error: statusError } = await userClient.rpc("get_legal_consent_status");
+  if (statusError) {
+    console.error("legal-consent: status RPC failed", statusError.message);
+    return json({ error: "Unable to read consent status" }, 503);
   }
-  const role = normalizeRole(profile?.role);
+  const role = normalizeRole(statusData?.role);
   if (!role) return json({ error: "A valid account profile is required" }, 403);
 
   let body: { action?: unknown; doc_types?: unknown };
@@ -92,53 +84,49 @@ async function handleRequest(req: Request): Promise<Response> {
     return json({ error: "Invalid JSON body" }, 400);
   }
 
-  const required = requiredDocsForRole(role);
-  if (required.length === 0) return json({ role, required: [], accepted: [], missing: [], consent_gate_exempt: true });
   if (body.action === "status") {
-    // The current table schema has no server-persisted document_hash column.
-    // Therefore no historical row can be proven to match the exact canonical content.
-    const missing = await Promise.all(required.map(async (key) => ({
-      key,
-      ...getLegalDocument(key),
-      document_hash: await sha256Hex(canonicalDocumentContent(key)),
-    })));
+    const required = Array.isArray(statusData.required) ? statusData.required : [];
+    const missing = Array.isArray(statusData.missing) ? statusData.missing : [];
     return json({
-      role,
-      required: missing,
-      accepted: [],
+      ...statusData,
+      required,
+      accepted: Array.isArray(statusData.accepted) ? statusData.accepted : [],
       missing,
-      persistence_ready: false,
-      consent_gate_exempt: false,
+      persistence_ready: true,
     });
   }
 
   if (body.action === "accept") {
-    if (!isValidDocSelection(role, body.doc_types)) {
-      return json({ error: "Invalid document selection" }, 400);
-    }
+    const required = requiredDocsForRole(role);
+    if (!isValidDocSelection(role, body.doc_types)) return json({ error: "Invalid document selection" }, 400);
     const selected = body.doc_types.filter((key) => required.includes(key));
-    if (!canAcceptLegalDocuments(selected)) {
+    const blockedDrafts = selected.filter((key) => DOCUMENT_STATUS === "draft");
+    if (blockedDrafts.length) {
       return json({
-        error: "Draft legal documents cannot be accepted as final consent",
+        error: "Draft legal documents cannot be accepted",
         code: "LEGAL_DOCUMENTS_NOT_APPROVED",
-        document_status: DOCUMENT_STATUS,
+        blocked: blockedDrafts,
       }, 409);
     }
-    const fingerprints = await Promise.all(selected.map(async (key) => ({
-      key,
-      version: DOCUMENT_VERSIONS[key],
-      document_hash: await sha256Hex(canonicalDocumentContent(key)),
-    })));
 
-    // Phase 1 deliberately does not write: the current production schema lacks
-    // document_hash and document_title, and schema changes are out of scope.
-    return json({
-      error: "Consent persistence requires the separately reviewed schema phase",
-      code: "CONSENT_SCHEMA_NOT_READY",
-      role,
-      fingerprints,
-    }, 409);
+    const { data: savedCount, error: saveError } = await userClient.rpc("record_legal_acceptances", {
+      p_document_types: selected,
+      p_source: "login_gate",
+    });
+    if (saveError) {
+      const duplicate = saveError.code === "23505";
+      return json({
+        error: duplicate ? "Consent already recorded for this document version" : "Unable to save legal consent",
+        code: duplicate ? "CONSENT_ALREADY_RECORDED" : "CONSENT_SAVE_FAILED",
+      }, duplicate ? 409 : 400);
+    }
+
+    const { data: refreshed, error: refreshError } = await userClient.rpc("get_legal_consent_status");
+    if (refreshError) return json({ error: "Consent saved but status verification failed" }, 503);
+    const missing = Array.isArray(refreshed?.missing) ? refreshed.missing : [];
+    return json({ ...refreshed, saved_count: savedCount, missing, persistence_ready: true });
   }
+
 
   return json({ error: "Unsupported action" }, 400);
 }
