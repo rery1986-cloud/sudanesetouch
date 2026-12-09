@@ -188,6 +188,100 @@ jobs:
           echo "Local DB URL host verified; generated keys are not printed."
           echo "Only the disposable runner's local keys are used below."
 
+      - name: Audit legal function owners, role membership, SECURITY DEFINER, search_path and RLS
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          -- Report the actual connection identity and role attributes used for this audit.
+          SELECT session_user, current_user,
+                 r.rolsuper, r.rolcreaterole, r.rolinherit
+          FROM pg_roles r WHERE r.rolname = current_user;
+
+          -- All five SECURITY DEFINER entry points must be owned by the restricted role.
+          DO $
+          DECLARE
+            v_count integer;
+          BEGIN
+            SELECT count(*) INTO v_count
+            FROM pg_proc p
+            JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE (n.nspname, p.proname) IN (
+              ('private','approve_legal_document'),
+              ('private','record_legal_acceptances'),
+              ('public','record_legal_acceptances'),
+              ('private','get_legal_consent_status'),
+              ('public','get_legal_consent_status')
+            )
+            AND p.prosecdef
+            AND p.proconfig @> ARRAY['search_path=""']::text[]
+            AND pg_get_userbyid(p.proowner) =
+              CASE WHEN n.nspname='private' AND p.proname='approve_legal_document'
+                   THEN 'legal_document_approver' ELSE 'legal_consent_writer' END;
+            IF v_count <> 5 THEN
+              RAISE EXCEPTION 'expected 5 correctly-owned SECURITY DEFINER functions with empty search_path; found %', v_count;
+            END IF;
+          END $;
+
+          -- Restricted role attributes must remain least-privilege.
+          DO $
+          BEGIN
+            IF EXISTS (
+              SELECT 1 FROM pg_roles
+              WHERE rolname IN ('legal_document_approver','legal_consent_writer')
+                AND (rolcanlogin OR rolsuper OR rolcreatedb OR rolcreaterole OR rolinherit OR rolbypassrls)
+            ) THEN
+              RAISE EXCEPTION 'a legal internal role has an unsafe role attribute';
+            END IF;
+            IF EXISTS (
+              SELECT 1 FROM pg_auth_members m
+              JOIN pg_roles target ON target.oid=m.roleid
+              JOIN pg_roles member ON member.oid=m.member
+              WHERE target.rolname IN ('legal_document_approver','legal_consent_writer')
+                AND member.rolname IN ('anon','authenticated','service_role')
+            ) THEN
+              RAISE EXCEPTION 'an API role is a member of an internal legal role';
+            END IF;
+            IF has_schema_privilege('legal_document_approver','private','CREATE')
+               OR has_schema_privilege('legal_document_approver','public','CREATE')
+               OR has_schema_privilege('legal_consent_writer','private','CREATE')
+               OR has_schema_privilege('legal_consent_writer','public','CREATE') THEN
+              RAISE EXCEPTION 'temporary schema CREATE permission was not revoked';
+            END IF;
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.legal_document_catalog'::regclass)
+               OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.legal_document_current'::regclass) THEN
+              RAISE EXCEPTION 'legal catalogue RLS is not enabled';
+            END IF;
+          END $;
+
+          SELECT n.nspname, p.proname, pg_get_userbyid(p.proowner) AS owner,
+                 p.prosecdef AS security_definer, p.proconfig AS function_settings
+          FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE (n.nspname, p.proname) IN (
+            ('private','approve_legal_document'),
+            ('private','record_legal_acceptances'),
+            ('public','record_legal_acceptances'),
+            ('private','get_legal_consent_status'),
+            ('public','get_legal_consent_status')
+          )
+          ORDER BY n.nspname,p.proname;
+
+          SELECT target.rolname AS target_role, member.rolname AS member_role,
+                 m.admin_option, m.inherit_option, m.set_option
+          FROM pg_auth_members m
+          JOIN pg_roles target ON target.oid=m.roleid
+          JOIN pg_roles member ON member.oid=m.member
+          WHERE target.rolname IN ('legal_document_approver','legal_consent_writer')
+          ORDER BY target.rolname,member.rolname;
+
+          SELECT rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolbypassrls
+          FROM pg_roles
+          WHERE rolname IN ('legal_document_approver','legal_consent_writer')
+          ORDER BY rolname;
+          SQL
+          echo "Ownership, SECURITY DEFINER, empty search_path, role attributes, no API memberships, no temporary CREATE grants, and RLS assertions passed."
+
       - name: Generate canonical local-only legal document fixtures
         run: |
           deno run --allow-read --allow-write tests/legal-consent/generate-seed.ts
