@@ -10,12 +10,12 @@ do $$ begin
 end $$;
 grant anon, authenticated, service_role to authenticator;
 create or replace function auth.uid() returns uuid language sql stable
-as $
+as $$
   select coalesce(
     nullif(current_setting('request.jwt.claim.sub', true), ''),
     nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
   )::uuid
-$;
+$$;
 create table public.profiles(id uuid primary key, role text not null);
 create table public.terms_acceptances(
  id uuid primary key default gen_random_uuid(),
