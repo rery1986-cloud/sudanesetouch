@@ -96,7 +96,7 @@ async function handleRequest(req: Request): Promise<Response> {
   if (body.action === "status") {
     const { data: rows, error } = await admin
       .from("terms_acceptances")
-      .select("doc_type,version,document_title,accepted_at")
+      .select("doc_type,version")
       .eq("user_id", authData.user.id)
       .in("doc_type", required);
     if (error) {
@@ -117,55 +117,20 @@ async function handleRequest(req: Request): Promise<Response> {
       return json({ error: "Invalid document selection" }, 400);
     }
     const selected = body.doc_types.filter((key) => required.includes(key));
-    const { data: currentRows, error: currentError } = await admin
-      .from("terms_acceptances")
-      .select("doc_type,version")
-      .eq("user_id", authData.user.id)
-      .in("doc_type", selected);
-    if (currentError) {
-      console.error("legal-consent: pre-insert lookup failed", currentError.message);
-      return json({ error: "Unable to verify existing acceptances" }, 503);
-    }
-    const missing = getMissingDocs(role, currentRows ?? []);
-    const toInsert = selected.filter((key) => missing.includes(key));
-    if (toInsert.length) {
-      const records = toInsert.map((key) => ({
-        user_id: authData.user.id,
-        doc_type: key,
-        version: DOC_CATALOG[key].version,
-        source: "login_gate",
-        document_title: DOC_CATALOG[key].title,
-        // Deliberately null: this deployment does not yet have a server-owned byte-exact
-        // legal-document catalog, so it must not claim a content fingerprint it cannot prove.
-        document_hash: null,
-      }));
-      const { error } = await admin
-        .from("terms_acceptances")
-        .upsert(records, {
-          onConflict: "user_id,doc_type,version",
-          ignoreDuplicates: true,
-        });
-      if (error) {
-        console.error("legal-consent: acceptance write failed", error.message);
-        return json({ error: "Unable to save legal acceptances" }, 503);
-      }
-    }
+    const fingerprints = await Promise.all(selected.map(async (key) => ({
+      key,
+      version: DOCUMENT_VERSIONS[key],
+      document_hash: await sha256Hex(canonicalDocumentContent(key)),
+    })));
 
-    const { data: rows, error } = await admin
-      .from("terms_acceptances")
-      .select("doc_type,version")
-      .eq("user_id", authData.user.id)
-      .in("doc_type", required);
-    if (error) {
-      console.error("legal-consent: post-write verification failed", error.message);
-      return json({ error: "Unable to verify saved acceptances" }, 503);
-    }
-    const stillMissing = getMissingDocs(role, rows ?? []);
+    // Phase 1 deliberately does not write: the current production schema lacks
+    // document_hash and document_title, and schema changes are out of scope.
     return json({
+      error: "Consent persistence requires the separately reviewed schema phase",
+      code: "CONSENT_SCHEMA_NOT_READY",
       role,
-      accepted: required.filter((key) => !stillMissing.includes(key)),
-      missing: stillMissing.map((key) => ({ key, ...DOC_CATALOG[key] })),
-    });
+      fingerprints,
+    }, 409);
   }
 
   return json({ error: "Unsupported action" }, 400);
