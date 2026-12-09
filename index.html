@@ -1220,9 +1220,9 @@
       return { tabs, categoryIds };
     }
     function bindServiceCategoryGroups() {
-      document.querySelectorAll('form [name="service_category"]').forEach(function () {
-        const form = this.closest("form");
-        const grid = this.closest(".grid");
+      document.querySelectorAll('form [name="service_category"]').forEach(function (el) {
+        const form = el.closest("form");
+        const grid = el.closest(".grid");
         if (!form || !grid || grid.dataset.serviceGroupsBound === "1") return;
         const labels = Array.from(grid.querySelectorAll("label")).filter(label => label.querySelector('[name="service_category"]'));
         if (!labels.length) return;
@@ -1269,7 +1269,10 @@
       (lr.data || []).forEach(x => { if (!moderationLatest[x.product_id]) moderationLatest[x.product_id] = x; });
       const curs = Array.from(new Set(Object.values(CURRENCY_BY_COUNTRY))), defCur = CURRENCY_BY_COUNTRY[user.country] || "SAR";
       const approved = m.verification_status === "approved";
-      const prof = ((await supabaseClient.from("merchants").select("business_name, description, city, district, contact_phone, avatar_url, cover_url, store_email, social_links, qr_url").eq("id", m.id).maybeSingle()).data) || {};
+      const profRead = await supabaseClient.from("merchants").select("business_name, description, city, district, avatar_url, cover_url, store_email, social_links, qr_url").eq("id", m.id).maybeSingle();
+      const prof = profRead.data || {};
+      const profPhone = await supabaseClient.rpc("get_merchant_contact", { p_merchant_id: m.id });
+      if (!profPhone.error) prof.contact_phone = profPhone.data || "";
       const sold = rows.filter(x => x.status === "sold");
       const totals = sold.reduce((a, x) => { const k = x.currency || "SAR"; a[k] = (a[k] || 0) + Number(x.price || 0); return a; }, {});
       const productCards = rows.map(p => { const ml = moderationLatest[p.id]; const statusBadge = p.status === "pending_review" ? ' <span class="inline-block px-2 py-0.5 rounded-full bg-[#FFF1C7] text-[#8A641E] text-[11px]">قيد المراجعة</span>' : p.status === "rejected" ? ' <span class="inline-block px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px]">يحتاج تعديلاً</span>' : p.status === "sold" ? ' <span class="text-[11px] text-emerald-700">✅ تم البيع</span>' : ""; const moderationNote = p.status === "rejected" && ml ? '<div class="p-2 rounded-xl bg-rose-50 text-rose-800 text-[11px]">' + (ml.reason ? '<strong>سبب الرفض: ' + esc(ml.reason) + '</strong>' : '') + (ml.note ? '<div class="mt-1">ملاحظة الإدارة: ' + esc(ml.note) + '</div>' : '') + '</div>' : ""; return `<div class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-3 ${p.status !== "published" ? "opacity-70" : ""}">
@@ -3004,11 +3007,11 @@ async function showDisputeDetail(id, box) {
         if (p && !p.is_demo) p.reviews_count = db.reviews.filter(r => r.provider_id === id && !r.is_hidden).length;
       });
     }
-    const VISITOR_PROVIDER_COLUMNS = "id, display_name, bio, service_categories, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, created_at";
+    const VISITOR_PROVIDER_COLUMNS = "id, user_id, display_name, bio, service_categories, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, created_at";
     const VISITOR_SERVICE_COLUMNS = "id, provider_id, title, description, category, price, currency, duration_minutes, image_url, discount_percent, ends_at, status, audience";
     async function selProv(cols) {
       let r = await supabaseClient.from("service_providers").select(cols);
-      if (r.error && /permission denied/i.test(r.error.message || "") && !(currentUser() && currentUser().auth_user_id)) {
+      if (r.error && /permission denied/i.test(r.error.message || "")) {
         r = await supabaseClient.from("service_providers").select(VISITOR_PROVIDER_COLUMNS);
       }
       return r;
@@ -3034,6 +3037,12 @@ async function showDisputeDetail(id, box) {
           const liveMerchantIds = new Set((merchantProducts || []).map(x => String(x.merchant_id)));
           const merchantNames = new Set((merchantRows || []).filter(x => liveMerchantIds.has(String(x.id))).flatMap(x => [x.business_name, x.display_name]).map(normalizeProviderName).filter(Boolean));
           const explicitStoreProviderIds = new Set(["901c4a08", "1e308d43", "2be3fec4"]);
+          const currentAuthId = currentUser()?.auth_user_id || null;
+          let ownerPrivate = {};
+          if (currentAuthId && (remoteProviders || []).some(row => row.user_id === currentAuthId)) {
+            const privateRead = await supabaseClient.rpc("get_my_provider_private");
+            if (!privateRead.error) ownerPrivate = privateRead.data || {};
+          }
           const authToLocal = new Map(db.users.filter(u => u.auth_user_id).map(u => [u.auth_user_id, u.id]));
           (remoteProviders || []).forEach(row => {
             const localUserId0 = authToLocal.get(row.user_id) || null;
@@ -3043,7 +3052,7 @@ async function showDisputeDetail(id, box) {
             const cityName = row.city || local.city || "";
             const normalizedName = normalizeProviderName(row.display_name);
             const isStoreProvider = explicitStoreProviderIds.has(String(row.id).slice(0, 8)) || merchantNames.has(normalizedName);
-            Object.assign(local, { subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", contact_phone: row.contact_phone || local.contact_phone || "", working_hours: row.working_hours || local.working_hours || "", specialties: Array.isArray(row.service_categories) ? row.service_categories : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ""), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false, is_store_provider: isStoreProvider });
+            Object.assign(local, { subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", contact_phone: row.user_id === currentAuthId ? (ownerPrivate.contact_phone || local.contact_phone || "") : (local.contact_phone || ""), working_hours: row.user_id === currentAuthId ? (ownerPrivate.working_hours || local.working_hours || "") : (local.working_hours || ""), specialties: Array.isArray(row.service_categories) ? row.service_categories : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ""), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false, is_store_provider: isStoreProvider });
           });
           if (Array.isArray(remoteProviders)) {
             const remoteIds = new Set(remoteProviders.map(r => r.id));
@@ -3115,15 +3124,15 @@ async function showDisputeDetail(id, box) {
       if (ins.error) { console.warn("Supabase portfolio save failed:", ins.error.message); showToast("تعذر حفظ العمل: " + ins.error.message, "error"); return null; }
       return { url, id: ins.data.id };
     }
-    async function uploadServiceImage(file) {
+    async function uploadServiceImage(file, silent = false) {
       const user = currentUser();
       if (!supabaseClient || !user?.auth_user_id) return null;
-      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { showToast("الصيغ المسموحة: JPG أو PNG أو WEBP فقط", "error"); return null; }
-      if (file.size > 25 * 1024 * 1024) { showToast("حجم الصورة أكبر من 25 ميغابايت", "error"); return null; }
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { if (!silent) showToast("الصيغ المسموحة: JPG أو PNG أو WEBP فقط", "error"); window.lastProviderSaveError = "الصيغ المسموحة: JPG أو PNG أو WEBP فقط"; return null; }
+      if (file.size > 25 * 1024 * 1024) { if (!silent) showToast("حجم الصورة أكبر من 25 ميغابايت", "error"); window.lastProviderSaveError = "حجم الصورة أكبر من 25 ميغابايت"; return null; }
       const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg");
       const path = user.auth_user_id + "/svc_" + Date.now() + "." + ext;
       const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false });
-      if (up.error) { showToast("تعذر رفع صورة الخدمة: " + up.error.message, "error"); return null; }
+      if (up.error) { window.lastProviderSaveError = "تعذر رفع صورة الخدمة: " + up.error.message; if (!silent) showToast(window.lastProviderSaveError, "error"); return null; }
       return supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl;
     }
     async function ensureProviderRow(profile, authUserId) {
@@ -3131,17 +3140,27 @@ async function showDisputeDetail(id, box) {
       const fields = { display_name: profile.display_name, bio: profile.bio || "", service_categories: Array.isArray(profile.specialties) ? profile.specialties : [], contact_phone: profile.contact_phone || "", working_hours: profile.working_hours || "", city: profile.city || "", district: profile.district || "" };
       if (profile.avatar_dirty && profile.avatar_url) fields.avatar_url = profile.avatar_url;
       const { data: existing, error: ee } = await supabaseClient.from("service_providers").select("id").eq("user_id", authUserId).maybeSingle();
-      if (ee) { console.warn("Supabase provider lookup failed:", ee.message); showToast("تعذر حفظ الملف على الخادم: " + ee.message, "error"); return null; }
+      if (ee) { window.lastProviderSaveError = ee.message || "تعذر حفظ الملف على الخادم"; console.warn("Supabase provider lookup failed:", ee.message); return null; }
       let res;
       if (existing?.id) res = await supabaseClient.from("service_providers").update(fields).eq("id", existing.id).select("id").maybeSingle();
       else res = await supabaseClient.from("service_providers").insert({ user_id: authUserId, ...fields }).select("id").maybeSingle();
-      if (res.error) { console.warn("Supabase provider save failed:", res.error.message); showToast("تعذر حفظ الملف على الخادم: " + res.error.message, "error"); return null; }
+      if (res.error) { window.lastProviderSaveError = res.error.message || "تعذر حفظ الملف على الخادم"; console.warn("Supabase provider save failed:", res.error.message); return null; }
       const id = res.data?.id || existing?.id || null;
       if (id) { profile.supabase_id = id; profile.avatar_dirty = false; }
       return id;
     }
     async function persistProviderProfileToSupabase(profile, authUserId) {
+      window.lastProviderSaveError = "";
       return !!(await ensureProviderRow(profile, authUserId));
+    }
+    function showProviderProfileSaveError(form, message) {
+      const old = form.querySelector("[data-provider-save-error]"); if (old) old.remove();
+      const banner = document.createElement("div"); banner.dataset.providerSaveError = "1";
+      banner.className = "p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-sm font-bold space-y-2";
+      const text = document.createElement("div"); text.textContent = message;
+      const retry = document.createElement("button"); retry.type = "button"; retry.className = "px-3 py-2 rounded-lg bg-rose-700 text-white text-xs font-bold"; retry.textContent = "إعادة المحاولة";
+      retry.onclick = () => form.requestSubmit();
+      banner.append(text, retry); form.prepend(banner);
     }
     function showSvcSaveBanner(service, prov) {
       try {
@@ -5433,7 +5452,11 @@ async function showDisputeDetail(id, box) {
       const box = document.getElementById("referralStats");
       if (!box || !supabaseClient) return;
       const r = await supabaseClient.rpc("my_referral_stats");
-      if (r.error) { box.textContent = "تعذر تحميل الإحصاءات"; return; }
+      if (r.error) {
+        const missing = /my_referral_stats.*does not exist|function .*my_referral_stats.*does not exist|42883/i.test((r.error.message || "") + " " + (r.error.code || ""));
+        box.textContent = missing ? "إحصاءات الإحالة ستظهر قريباً" : "تعذر تحميل الإحصاءات";
+        return;
+      }
       const stats = r.data || {};
       box.textContent = `انضممن عبر رابطك: ${Number(stats.total || 0)} (منهن ${Number(stats.confirmed || 0)} مؤكدة)`;
     }
@@ -5457,7 +5480,7 @@ async function showDisputeDetail(id, box) {
     function renderProviderDashboard(user) {
       const p = db.providerProfiles.find(x => x.user_id === user.id);
       if (!p) return `<div class="p-8 text-center">لا يوجد ملف مهني.</div>`;
-      const mySvcs = db.services.filter(s => s.provider_id === p.id);
+      const mySvcs = db.services.filter(s => s.provider_id === p.id && !(user.auth_user_id && s.is_demo));
       const myWorks = db.portfolio.filter(w => w.provider_id === p.id);
       const myBookings = db.bookings.filter(b => b.provider_id === p.id).slice().reverse();
       const myRevs = db.reviews.filter(r => r.provider_id === p.id && !r.is_hidden);
@@ -7816,8 +7839,8 @@ function merchantDashboardView() {
           e.preventDefault();
           const fd = new FormData(e.target);
           const p = db.providerProfiles.find(x => x.user_id === currentUser().id);
-          const backup = { ...p };
           const btn = e.target.querySelector("button[type=submit]");
+          const oldError = e.target.querySelector("[data-provider-save-error]"); if (oldError) oldError.remove();
           if (btn && btn.disabled) return;
           if (btn) btn.disabled = true;
           try {
@@ -7829,14 +7852,14 @@ function merchantDashboardView() {
           p.bio = fd.get("bio");
           const avF = fd.get("avatar_file");
           if (avF && avF.size) {
-            const au = await uploadServiceImage(avF);
-            if (!au) { Object.assign(p, backup); return; }
+            const au = await uploadServiceImage(avF, true);
+            if (!au) { showProviderProfileSaveError(e.target, window.lastProviderSaveError || "تعذر رفع صورة الملف"); return; }
             p.avatar_url = au; p.avatar_dirty = true;
           }
           const ok = await persistProviderProfileToSupabase(p, currentUser().auth_user_id);
-          if (!ok) { Object.assign(p, backup); showToast("لم يتم حفظ الملف على الخادم. حاولي مرة أخرى.", "error"); return; }
+          if (!ok) { showProviderProfileSaveError(e.target, window.lastProviderSaveError || "تعذر حفظ الملف على الخادم"); return; }
           saveDB(); renderMain(); showToast(p.approval_status === "approved" ? "تم حفظ الملف المهني" : "تم حفظ الملف المهني، وسيظهر للجميع بعد اعتماد الإدارة");
-          } catch (error) { Object.assign(p, backup); showToast("تعذر حفظ الملف على الخادم. حاولي مرة أخرى.", "error"); }
+          } catch (error) { showProviderProfileSaveError(e.target, error && error.message ? error.message : "تعذر حفظ الملف على الخادم"); }
           finally { if (btn) btn.disabled = false; }
         };
       }
