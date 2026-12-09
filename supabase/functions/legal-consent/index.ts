@@ -2,7 +2,7 @@ import { DOCUMENT_KEYS, DOCUMENT_VERSIONS, DOCUMENT_TITLES, canonicalDocumentCon
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 
 type DocKey = keyof typeof DOCUMENT_VERSIONS;
-const DOC_CATALOG = Object.fromEntries(DOCUMENT_KEYS.map((key) => [key, { version: DOCUMENT_VERSIONS[key as DocKey], title: DOCUMENT_TITLES[key as DocKey], status: DOCUMENT_STATUS, content: canonicalDocumentContent(key) }])) as Record<DocKey, { version: string; title: string; status: string; content: string }>;
+const DOC_CATALOG = Object.fromEntries(DOCUMENT_KEYS.map((key) => [key, { version: DOCUMENT_VERSIONS[key as DocKey], title: DOCUMENT_TITLES[key as DocKey], content: canonicalDocumentContent(key) }])) as Record<DocKey, { version: string; title: string; content: string }>;
 
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
