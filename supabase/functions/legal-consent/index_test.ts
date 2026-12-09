@@ -1,12 +1,51 @@
+import { assertEquals, assertNotEquals, assert } from "jsr:@std/assert@1.0.7";
+import {
+  DOCUMENT_KEYS,
+  DOCUMENT_VERSIONS,
+  canonicalDocumentContent,
+  requiredDocumentTypesForRole,
+} from "../../../assets/js/legal-documents.js";
 import {
   getMissingDocs,
   isValidDocSelection,
   normalizeRole,
   requiredDocsForRole,
 } from "./index.ts";
-import { assertEquals } from "jsr:@std/assert@1.0.7";
 
-Deno.test("client receives only base documents", () => {
+Deno.test("shared source contains exactly seven legal documents", () => {
+  assertEquals(DOCUMENT_KEYS, ["terms", "privacy", "returns", "aup", "complaints", "merchant", "provider"]);
+  assertEquals(new Set(DOCUMENT_KEYS).size, 7);
+});
+
+Deno.test("each legal document has its own version", () => {
+  const versions = DOCUMENT_KEYS.map((key) => DOCUMENT_VERSIONS[key]);
+  assertEquals(new Set(versions).size, 7);
+  assert(versions.every((version) => typeof version === "string" && version.length > 0));
+});
+
+Deno.test("canonical content is stable and excludes page chrome", () => {
+  for (const key of DOCUMENT_KEYS) {
+    assertEquals(canonicalDocumentContent(key), canonicalDocumentContent(key));
+    assert(!canonicalDocumentContent(key).includes("<article"));
+  }
+});
+
+Deno.test("changing document content changes its SHA-256 fingerprint", async () => {
+  const hash = async (value: string) => {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  };
+  const content = canonicalDocumentContent("terms");
+  assertNotEquals(await hash(content), await hash(content + " "));
+});
+
+Deno.test("edge function and browser import the same role policy", () => {
+  for (const role of ["client", "merchant", "provider", "admin", "moderator"] as const) {
+    assertEquals(requiredDocsForRole(role), requiredDocumentTypesForRole(role));
+  }
+});
+
+Deno.test("client receives base documents only", () => {
   assertEquals(requiredDocsForRole("client"), ["terms", "privacy", "returns", "aup", "complaints"]);
 });
 
@@ -15,23 +54,27 @@ Deno.test("merchant and provider receive their own agreement", () => {
   assertEquals(requiredDocsForRole("provider").at(-1), "provider");
 });
 
-Deno.test("unknown and user-supplied roles are rejected", () => {
+Deno.test("admin and moderator are exempt from the ordinary consent gate", () => {
+  assertEquals(requiredDocsForRole("admin"), []);
+  assertEquals(requiredDocsForRole("moderator"), []);
+});
+
+Deno.test("unknown roles are rejected", () => {
   assertEquals(normalizeRole("owner"), null);
-  assertEquals(normalizeRole("admin"), "admin");
 });
 
 Deno.test("stale versions do not satisfy current consent", () => {
   const missing = getMissingDocs("client", [
     { doc_type: "terms", version: "old-version" },
-    { doc_type: "privacy", version: "2026-12-09-privacy-v1" },
+    { doc_type: "privacy", version: DOCUMENT_VERSIONS.privacy },
   ]);
   assertEquals(missing, ["terms", "returns", "aup", "complaints"]);
 });
 
-Deno.test("selection rejects impersonated, unknown, duplicate and empty documents", () => {
+Deno.test("invalid, duplicate, empty and cross-role selections are rejected", () => {
   assertEquals(isValidDocSelection("client", ["terms"]), true);
   assertEquals(isValidDocSelection("client", ["merchant"]), false);
   assertEquals(isValidDocSelection("client", ["terms", "terms"]), false);
   assertEquals(isValidDocSelection("client", []), false);
-  assertEquals(isValidDocSelection("client", ["terms", "unknown"]), false);
+  assertEquals(isValidDocSelection("client", ["terms", "not-a-doc"]), false);
 });
