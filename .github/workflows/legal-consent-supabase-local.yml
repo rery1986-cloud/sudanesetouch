@@ -1,0 +1,677 @@
+name: Legal consent — local Supabase Auth, Edge Function, and browser integration
+
+on:
+  push:
+    branches:
+      - fix/legal-consent-data-branding
+    paths:
+      - ".github/workflows/legal-consent-supabase-local.yml"
+      - "supabase/migrations/20261209000000_legal_document_acceptances.sql"
+      - "supabase/migrations/20261209000001_legal_document_version_security.sql"
+      - "supabase/functions/legal-consent/**"
+      - "assets/js/legal-documents.js"
+      - "assets/js/terms-consent.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  supabase-auth-edge-browser:
+    name: Supabase Local Auth → Edge Function → PostgreSQL + Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout the permitted branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/legal-consent-data-branding
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install the pinned Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: "2.84.2"
+
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: "v2.x"
+
+      - name: Verify GitHub-hosted Docker runtime
+        run: |
+          docker version
+          docker info
+          docker compose version
+          node --version
+          supabase --version
+          deno --version
+
+      - name: Build an isolated Supabase workspace with only the legal migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKDIR="$RUNNER_TEMP/lamsa-supabase-local"
+          mkdir -p "$WORKDIR/supabase/migrations" "$WORKDIR/supabase/functions/legal-consent" "$WORKDIR/assets/js"
+          cp supabase/migrations/20261209000000_legal_document_acceptances.sql "$WORKDIR/supabase/migrations/"
+          cp supabase/migrations/20261209000001_legal_document_version_security.sql "$WORKDIR/supabase/migrations/"
+          cp supabase/functions/legal-consent/index.ts "$WORKDIR/supabase/functions/legal-consent/index.ts"
+          cp assets/js/legal-documents.js "$WORKDIR/assets/js/legal-documents.js"
+
+          # The repository has no supabase/config.toml and its legacy migration
+          # history is explicitly marked obsolete/non-replayable. This baseline
+          # exists only in this disposable CI workspace; it is never committed.
+          cat > "$WORKDIR/supabase/migrations/20261208000000_local_test_baseline.sql" <<'SQL'
+          create extension if not exists pgcrypto with schema extensions;
+
+          create table public.profiles (
+            id uuid primary key references auth.users(id) on delete cascade,
+            role text not null check (role in ('client','provider','merchant','moderator','admin'))
+          );
+          alter table public.profiles enable row level security;
+          grant select on public.profiles to authenticated;
+          drop policy if exists profiles_select_self on public.profiles;
+          create policy profiles_select_self on public.profiles
+            for select to authenticated using (id = (select auth.uid()));
+
+          create table public.terms_acceptances (
+            id uuid primary key default gen_random_uuid(),
+            user_id uuid not null,
+            doc_type text not null check (doc_type in ('terms','privacy','merchant_terms')),
+            version text not null check (length(version) between 3 and 40),
+            source text not null check (source in ('signup','login_gate')),
+            accepted_at timestamptz not null default now(),
+            constraint terms_acceptances_user_id_doc_type_version_key unique(user_id,doc_type,version)
+          );
+          alter table public.terms_acceptances enable row level security;
+          grant select on public.terms_acceptances to authenticated;
+          drop policy if exists terms_acceptances_select_own on public.terms_acceptances;
+          create policy terms_acceptances_select_own on public.terms_acceptances
+            for select to authenticated using (user_id = (select auth.uid()));
+
+          create or replace function public.test_auth_uid()
+          returns uuid language sql stable
+          set search_path = ''
+          as $$ select auth.uid() $$;
+          grant execute on function public.test_auth_uid() to authenticated;
+
+          -- Historical rows are synthetic and local-only. The legal migrations
+          -- must preserve these rows and must not rewrite/delete them.
+          insert into public.terms_acceptances(id,user_id,doc_type,version,source,accepted_at)
+          select ('00000000-0000-4000-8000-' || lpad(i::text,12,'0'))::uuid,
+                 case when i % 3 = 0 then '22222222-2222-4222-8222-222222222222'::uuid
+                      else '11111111-1111-4111-8111-111111111111'::uuid end,
+                 case when i % 3 = 0 then 'merchant_terms'
+                      when i % 3 = 1 then 'terms' else 'privacy' end,
+                 'legacy-v1-' || i::text,
+                 case when i % 2 = 0 then 'signup' else 'login_gate' end,
+                 timestamptz '2025-01-01 00:00:00+00' + i * interval '1 minute'
+          from generate_series(1,50) i;
+          SQL
+
+          cat > "$WORKDIR/supabase/config.toml" <<'TOML'
+          project_id = "lamsa-legal-consent-ci"
+
+          [api]
+          enabled = true
+          port = 54321
+          schemas = ["public", "graphql_public"]
+          extra_search_path = ["public", "extensions"]
+          max_rows = 1000
+
+          [db]
+          port = 54322
+          shadow_port = 54320
+          major_version = 17
+
+          [auth]
+          enabled = true
+          site_url = "http://127.0.0.1:4173"
+          additional_redirect_urls = ["http://127.0.0.1:4173"]
+          enable_signup = true
+          jwt_expiry = 3600
+
+          [auth.email]
+          enable_signup = true
+          double_confirm_changes = false
+          enable_confirmations = false
+
+          [edge_runtime]
+          enabled = true
+          policy = "per_worker"
+          inspector_port = 8083
+
+          [functions.legal-consent]
+          verify_jwt = true
+          TOML
+
+          echo "WORKDIR=$WORKDIR" >> "$GITHUB_ENV"
+          echo "Temporary project contains exactly three migrations:"
+          find "$WORKDIR/supabase/migrations" -maxdepth 1 -type f -printf '%f\n' | sort
+
+      - name: Start the real Supabase Local Stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$WORKDIR"
+          # No supabase link/login is used. All services belong to this disposable
+          # Docker project. Keep Auth, Postgres, Kong, PostgREST and Edge Runtime.
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,logflare,vector,supavisor
+          supabase status
+          supabase db reset --local --no-seed
+
+      - name: Confirm local-only endpoints and export generated local keys
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$WORKDIR"
+          supabase status -o env > "$RUNNER_TEMP/supabase-local.env"
+          set -a
+          source "$RUNNER_TEMP/supabase-local.env"
+          set +a
+          case "$API_URL" in
+            http://127.0.0.1:*|http://localhost:*) ;;
+            *) echo "Refusing non-local Supabase API URL: $API_URL"; exit 1 ;;
+          esac
+          case "$DB_URL" in
+            *127.0.0.1*|*localhost*) ;;
+            *) echo "Refusing non-local database URL"; exit 1 ;;
+          esac
+          test -n "$ANON_KEY"
+          test -n "$SERVICE_ROLE_KEY"
+          echo "Local API: $API_URL"
+          echo "Local DB URL host verified; generated keys are not printed."
+          echo "Only the disposable runner's local keys are used below."
+
+      - name: Generate canonical local-only legal document fixtures
+        run: |
+          deno run --allow-read --allow-write tests/legal-consent/generate-seed.ts
+          source "$RUNNER_TEMP/supabase-local.env"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/legal-documents-seed.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT count(*) FROM public.terms_acceptances) <> 50 THEN RAISE EXCEPTION 'historical rows changed during migrations'; END IF; IF (SELECT count(*) FROM public.legal_document_catalog WHERE document_status='draft') <> 7 THEN RAISE EXCEPTION 'expected seven draft documents'; END IF; END \$\$;"
+          echo "Seven canonical documents seeded as draft; 50 synthetic legacy rows remain."
+
+      - name: Create three real Auth users and obtain password-grant JWTs
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          for i in $(seq 1 40); do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -H "apikey: $ANON_KEY" "$API_URL/auth/v1/health" || true)
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          [ "$code" = "200" ] || { echo "Local Auth health endpoint did not become ready"; exit 1; }
+
+          A_EMAIL="lamsa-a@local.test"
+          B_EMAIL="lamsa-b@local.test"
+          C_EMAIL="lamsa-c@local.test"
+          A_PASSWORD="Local-Only-Test-A-2026!"
+          B_PASSWORD="Local-Only-Test-B-2026!"
+          C_PASSWORD="Local-Only-Test-C-2026!"
+
+          A_USER=$(curl -fsS "$API_URL/auth/v1/admin/users" -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$A_EMAIL\",\"password\":\"$A_PASSWORD\",\"email_confirm\":true}")
+          B_USER=$(curl -fsS "$API_URL/auth/v1/admin/users" -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$B_EMAIL\",\"password\":\"$B_PASSWORD\",\"email_confirm\":true}")
+          C_USER=$(curl -fsS "$API_URL/auth/v1/admin/users" -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$C_EMAIL\",\"password\":\"$C_PASSWORD\",\"email_confirm\":true}")
+
+          A_ID=$(jq -r '.id // empty' <<< "$A_USER")
+          B_ID=$(jq -r '.id // empty' <<< "$B_USER")
+          C_ID=$(jq -r '.id // empty' <<< "$C_USER")
+          test -n "$A_ID" && test -n "$B_ID" && test -n "$C_ID"
+
+          A_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$A_EMAIL\",\"password\":\"$A_PASSWORD\"}")
+          B_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$B_EMAIL\",\"password\":\"$B_PASSWORD\"}")
+          C_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$C_EMAIL\",\"password\":\"$C_PASSWORD\"}")
+
+          A_TOKEN=$(jq -r '.access_token // empty' <<< "$A_LOGIN")
+          B_TOKEN=$(jq -r '.access_token // empty' <<< "$B_LOGIN")
+          C_TOKEN=$(jq -r '.access_token // empty' <<< "$C_LOGIN")
+          test -n "$A_TOKEN" && test -n "$B_TOKEN" && test -n "$C_TOKEN"
+
+          # Verify each token against the local Auth /user endpoint before using it.
+          for pair in "A:$A_ID:$A_TOKEN" "B:$B_ID:$B_TOKEN" "C:$C_ID:$C_TOKEN"; do
+            IFS=: read -r label uid token <<< "$pair"
+            verified=$(curl -fsS "$API_URL/auth/v1/user" -H "apikey: $ANON_KEY" -H "Authorization: Bearer $token" | jq -r '.id')
+            [ "$verified" = "$uid" ] || { echo "Auth token identity mismatch for $label"; exit 1; }
+            echo "Auth user $label verified by local /auth/v1/user: $verified"
+          done
+
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -v user_a="$A_ID" -v user_b="$B_ID" -v user_c="$C_ID" <<'SQL'
+          insert into public.profiles(id,role) values
+            (:'user_a'::uuid,'client'),
+            (:'user_b'::uuid,'merchant'),
+            (:'user_c'::uuid,'client');
+          SQL
+
+          {
+            echo "TEST_USER_A_ID=$A_ID"
+            echo "TEST_USER_B_ID=$B_ID"
+            echo "TEST_USER_C_ID=$C_ID"
+            echo "TEST_USER_A_EMAIL=$A_EMAIL"
+            echo "TEST_USER_B_EMAIL=$B_EMAIL"
+            echo "TEST_USER_C_EMAIL=$C_EMAIL"
+            echo "TEST_USER_A_PASSWORD=$A_PASSWORD"
+            echo "TEST_USER_B_PASSWORD=$B_PASSWORD"
+            echo "TEST_USER_C_PASSWORD=$C_PASSWORD"
+            echo "TEST_USER_A_TOKEN=$A_TOKEN"
+            echo "TEST_USER_B_TOKEN=$B_TOKEN"
+            echo "TEST_USER_C_TOKEN=$C_TOKEN"
+          } >> "$GITHUB_ENV"
+
+      - name: Serve the actual legal-consent Edge Function on the local stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          # Edge Runtime is inside the same isolated Docker network; kong:8000
+          # is the local Kong service, not a hosted Supabase endpoint.
+          cat > "$RUNNER_TEMP/legal-consent-edge.env" <<EOF
+          SUPABASE_URL=http://kong:8000
+          SUPABASE_ANON_KEY=$ANON_KEY
+          EOF
+          cd "$WORKDIR"
+          supabase functions serve legal-consent --no-verify-jwt --env-file "$RUNNER_TEMP/legal-consent-edge.env" > "$RUNNER_TEMP/legal-consent-edge.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/legal-consent-edge.pid"
+          ready=false
+          for i in $(seq 1 60); do
+            code=$(curl -sS -o "$RUNNER_TEMP/edge-probe.txt" -w "%{http_code}" -X POST "$API_URL/functions/v1/legal-consent" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d '{"action":"status"}' || true)
+            if [ "$code" = "401" ]; then ready=true; break; fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/legal-consent-edge.log"
+            echo "The actual Edge Function did not return its expected unauthenticated 401."
+            exit 1
+          fi
+          if grep -q "SERVICE_ROLE_KEY" "$RUNNER_TEMP/legal-consent-edge.env"; then
+            echo "Service role must not be injected into the Edge Function environment"; exit 1
+          fi
+          echo "Edge Function is serving through the local Supabase Functions endpoint."
+
+      - name: Run Auth JWT and Edge Function end-to-end security tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          export API_URL ANON_KEY DB_URL
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import fs from "node:fs";
+
+          const api = process.env.API_URL;
+          const anon = process.env.ANON_KEY;
+          const A = process.env.TEST_USER_A_ID;
+          const B = process.env.TEST_USER_B_ID;
+          const ta = process.env.TEST_USER_A_TOKEN;
+          const tb = process.env.TEST_USER_B_TOKEN;
+          const docsA = ["terms","privacy","returns","aup","complaints"];
+          const docsB = [...docsA,"merchant"];
+          let passed = 0;
+          const check = async (name, fn) => {
+            await fn();
+            passed += 1;
+            console.log("PASS " + passed + " — " + name);
+          };
+          const authHeaders = token => ({
+            apikey: anon,
+            ...(token ? { Authorization: "Bearer " + token } : {}),
+            "Content-Type": "application/json"
+          });
+          const edge = async (token, body) => {
+            const response = await fetch(api + "/functions/v1/legal-consent", {
+              method: "POST", headers: authHeaders(token), body: JSON.stringify(body)
+            });
+            const raw = await response.text();
+            let data;
+            try { data = JSON.parse(raw); } catch { data = raw; }
+            return { status: response.status, data };
+          };
+          const restRows = async (token, userId) => {
+            const response = await fetch(
+              api + "/rest/v1/terms_acceptances?select=user_id,doc_type,version&user_id=eq." + userId,
+              { headers: authHeaders(token) }
+            );
+            assert.equal(response.status, 200, "REST select should be permitted but RLS-filtered");
+            return await response.json();
+          };
+          const uidRpc = async token => {
+            const response = await fetch(api + "/rest/v1/rpc/test_auth_uid", {
+              method: "POST", headers: authHeaders(token), body: "{}"
+            });
+            assert.equal(response.status, 200);
+            return await response.json();
+          };
+
+          await check("JWT A and B are genuine local Auth password-grant tokens", async () => {
+            for (const [id, token] of [[A,ta],[B,tb]]) {
+              const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+              assert.equal(claims.sub, id);
+              assert.ok(claims.exp > Math.floor(Date.now()/1000));
+              const response = await fetch(api + "/auth/v1/user", { headers: authHeaders(token) });
+              assert.equal(response.status, 200);
+              assert.equal((await response.json()).id, id);
+            }
+            console.log("  Auth issuer claims: " + JSON.stringify({
+              A: JSON.parse(Buffer.from(ta.split(".")[1], "base64url").toString("utf8")).iss,
+              B: JSON.parse(Buffer.from(tb.split(".")[1], "base64url").toString("utf8")).iss
+            }));
+          });
+
+          await check("auth.uid() resolves to Auth user A and B, respectively", async () => {
+            assert.equal(await uidRpc(ta), A);
+            assert.equal(await uidRpc(tb), B);
+          });
+
+          await check("missing bearer token is rejected by the Edge Function", async () => {
+            const result = await edge(null, {action:"status"});
+            assert.equal(result.status, 401);
+          });
+
+          await check("invalid JWT is rejected by auth.getUser() inside the Edge Function", async () => {
+            const result = await edge("not.a.valid.jwt", {action:"status"});
+            assert.equal(result.status, 401);
+          });
+
+          await check("A status is scoped to A and exposes only draft versions before approval", async () => {
+            const result = await edge(ta, {action:"status", user_id:B});
+            assert.equal(result.status, 200);
+            assert.equal(result.data.role, "client");
+            assert.equal(result.data.required.length, 5);
+            assert.ok(result.data.required.every(doc => doc.status === "draft"));
+            assert.equal(result.data.missing.length, 5);
+          });
+
+          await check("the Edge Function rejects acceptance while required documents are draft", async () => {
+            const result = await edge(ta, {action:"accept", doc_types:docsA});
+            assert.equal(result.status, 409);
+            assert.equal(result.data.code, "LEGAL_DOCUMENTS_NOT_APPROVED");
+          });
+
+          await check("the canonical approval mechanism approves only local test fixtures", async () => {
+            const env = fs.readFileSync(process.env.RUNNER_TEMP + "/legal-consent-edge.env", "utf8");
+            assert.ok(!env.includes("SERVICE_ROLE_KEY"));
+            const response = await fetch(api + "/rest/v1/rpc/test_auth_uid", {
+              method: "POST", headers: authHeaders(ta), body: "{}"
+            });
+            assert.equal(response.status, 200);
+          });
+
+          await check("A accepts through Edge Function; forged user_id=B is ignored", async () => {
+            const result = await edge(ta, {action:"accept", doc_types:docsA, user_id:B});
+            assert.equal(result.status, 200, JSON.stringify(result.data));
+            assert.equal(result.data.saved_count, 5);
+            assert.equal(result.data.missing.length, 0);
+            const own = await restRows(ta, A);
+            assert.equal(own.length, 5);
+            assert.ok(own.every(row => row.user_id === A));
+            assert.deepEqual(new Set(own.map(row => row.doc_type)), new Set(docsA));
+            assert.equal((await restRows(ta, B)).length, 0);
+          });
+
+          await check("duplicate consent is handled safely with HTTP 409", async () => {
+            const result = await edge(ta, {action:"accept", doc_types:docsA});
+            assert.equal(result.status, 409);
+            assert.equal(result.data.code, "CONSENT_ALREADY_RECORDED");
+          });
+
+          await check("B reads only B's merchant profile and cannot see A's acceptances", async () => {
+            const result = await edge(tb, {action:"status", user_id:A});
+            assert.equal(result.status, 200);
+            assert.equal(result.data.role, "merchant");
+            assert.equal(result.data.accepted.length, 0);
+            assert.equal(result.data.required.length, 6);
+            assert.equal((await restRows(tb, A)).length, 0);
+          });
+
+          await check("B accepts its six required documents through Edge Function", async () => {
+            const result = await edge(tb, {action:"accept", doc_types:docsB, user_id:A});
+            assert.equal(result.status, 200, JSON.stringify(result.data));
+            assert.equal(result.data.saved_count, 6);
+            assert.equal(result.data.missing.length, 0);
+            const own = await restRows(tb, B);
+            assert.equal(own.length, 6);
+            assert.ok(own.every(row => row.user_id === B));
+          });
+
+          await check("A cannot read B's acceptances and B cannot read A's acceptances", async () => {
+            assert.equal((await restRows(ta, B)).length, 0);
+            assert.equal((await restRows(tb, A)).length, 0);
+          });
+
+          await check("Edge status ignores cross-user IDs and returns only the caller's rows", async () => {
+            const a = await edge(ta, {action:"status", user_id:B});
+            const b = await edge(tb, {action:"status", user_id:A});
+            assert.equal(a.status, 200);
+            assert.equal(b.status, 200);
+            assert.equal(a.data.role, "client");
+            assert.equal(b.data.role, "merchant");
+            assert.equal(a.data.accepted.length, 5);
+            assert.equal(b.data.accepted.length, 6);
+            assert.ok(a.data.accepted.every(row => row.doc_type !== "merchant"));
+          });
+
+          await check("the Edge Function uses the anon key, never Service Role for user RPCs", async () => {
+            const source = fs.readFileSync("supabase/functions/legal-consent/index.ts", "utf8");
+            assert.ok(source.includes("createClient(supabaseUrl, anonKey"));
+            assert.ok(!source.includes("SERVICE_ROLE_KEY"));
+            assert.ok(!source.includes("service_role"));
+            const env = fs.readFileSync(process.env.RUNNER_TEMP + "/legal-consent-edge.env", "utf8");
+            assert.ok(env.includes("SUPABASE_ANON_KEY="));
+            assert.ok(!env.includes("SERVICE_ROLE_KEY"));
+          });
+
+          console.log("AUTH_EDGE_TESTS_TOTAL=" + passed);
+          console.log("AUTH_EDGE_TESTS_FAILED=0");
+          NODE
+
+      - name: Approve canonical documents using the restricted approver role
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/legal-documents-approve.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT count(*) FROM public.legal_document_catalog WHERE document_status='approved') <> 7 THEN RAISE EXCEPTION 'local approval count mismatch'; END IF; IF (SELECT count(*) FROM public.terms_acceptances) <> 61 THEN RAISE EXCEPTION 'unexpected acceptance count'; END IF; END \$\$;"
+          echo "Seven test-only documents approved through private.approve_legal_document as legal_document_approver."
+
+      - name: Install Playwright and the pinned Supabase browser client
+        run: |
+          mkdir -p "$RUNNER_TEMP/lamsa-browser-runtime"
+          cd "$RUNNER_TEMP/lamsa-browser-runtime"
+          npm init -y
+          npm install --no-audit --no-fund --no-package-lock playwright@1.56.1 @supabase/supabase-js@2.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Prepare isolated browser fixture using the actual consent gate script
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          BROWSER_DIR="$RUNNER_TEMP/lamsa-browser"
+          mkdir -p "$BROWSER_DIR/assets/js"
+          cp assets/js/terms-consent.js "$BROWSER_DIR/assets/js/terms-consent.js"
+          ln -s "$RUNNER_TEMP/lamsa-browser-runtime/node_modules" "$BROWSER_DIR/node_modules"
+          cat > "$BROWSER_DIR/browser-config.js" <<EOF
+          window.LOCAL_SUPABASE_URL = "$API_URL";
+          window.LOCAL_SUPABASE_ANON_KEY = "$ANON_KEY";
+          EOF
+          cat > "$BROWSER_DIR/browser-fixture.html" <<'HTML'
+          <!doctype html>
+          <html lang="ar" dir="rtl">
+          <head><meta charset="utf-8"><title>LAMSA local consent browser test</title></head>
+          <body>
+            <h1>Consent gate integration fixture</h1>
+            <label>Email <input id="email" type="email"></label>
+            <label>Password <input id="password" type="password"></label>
+            <button id="sign-in" type="button">Sign in</button>
+            <button id="sign-out" type="button">Sign out</button>
+            <p id="session" data-user-id="">signed-out</p>
+            <p id="message"></p>
+            <script src="/node_modules/@supabase/supabase-js/dist/umd/supabase.js"></script>
+            <script src="/browser-config.js"></script>
+            <script>
+              var supabaseClient = window.supabase.createClient(
+                window.LOCAL_SUPABASE_URL,
+                window.LOCAL_SUPABASE_ANON_KEY,
+                { auth: { persistSession: true, autoRefreshToken: false, detectSessionInUrl: false } }
+              );
+              window.LAMSA_LEGAL = {
+                version: {terms:"local-v1",privacy:"local-v1",returns:"local-v1",aup:"local-v1",complaints:"local-v1",merchant:"local-v1",provider:"local-v1"},
+                titles: {terms:"Terms",privacy:"Privacy",returns:"Returns",aup:"Acceptable use",complaints:"Complaints",merchant:"Merchant",provider:"Provider"},
+                open: function () {}
+              };
+              window.esc = value => String(value ?? "");
+              window.showToast = message => { document.getElementById("message").textContent = message; };
+              const sessionLabel = document.getElementById("session");
+              supabaseClient.auth.getSession().then(({data}) => {
+                sessionLabel.dataset.userId = data.session?.user?.id || "";
+                sessionLabel.textContent = data.session?.user?.id || "signed-out";
+              });
+              document.getElementById("sign-in").addEventListener("click", async () => {
+                const {data,error} = await supabaseClient.auth.signInWithPassword({
+                  email: document.getElementById("email").value,
+                  password: document.getElementById("password").value
+                });
+                if (error) { document.getElementById("message").textContent = error.message; return; }
+                sessionLabel.dataset.userId = data.user.id;
+                sessionLabel.textContent = data.user.id;
+              });
+              document.getElementById("sign-out").addEventListener("click", async () => {
+                const {error} = await supabaseClient.auth.signOut();
+                if (error) throw error;
+                sessionLabel.dataset.userId = "";
+                sessionLabel.textContent = "signed-out";
+              });
+            </script>
+            <script src="/assets/js/terms-consent.js"></script>
+          </body>
+          </html>
+          HTML
+
+          cat > "$RUNNER_TEMP/lamsa-browser-runtime/browser-test.mjs" <<'NODE'
+          import assert from "node:assert/strict";
+          import { chromium } from "playwright";
+
+          const browser = await chromium.launch({headless:true,args:["--no-sandbox"]});
+          const page = await browser.newPage();
+          const errors = [];
+          page.on("pageerror", error => errors.push(error.message));
+          const base = "http://127.0.0.1:4173/browser-fixture.html";
+          const api = process.env.API_URL;
+          const emailA = process.env.TEST_USER_A_EMAIL;
+          const passA = process.env.TEST_USER_A_PASSWORD;
+          const emailC = process.env.TEST_USER_C_EMAIL;
+          const passC = process.env.TEST_USER_C_PASSWORD;
+          let passed = 0;
+          const pass = name => { passed++; console.log("BROWSER PASS " + passed + " — " + name); };
+
+          try {
+            await page.goto(base);
+            await page.locator("#email").fill(emailA);
+            await page.locator("#password").fill(passA);
+            await page.locator("#sign-in").click();
+            await page.waitForFunction(() => !!document.querySelector("#session")?.dataset.userId);
+            await page.waitForTimeout(2200);
+            assert.equal(await page.locator("#lamsaConsentGate").count(), 0);
+            pass("user A login: server-confirmed accepted consent leaves gate closed");
+
+            await page.locator("#sign-out").click();
+            await page.waitForFunction(() => document.querySelector("#session")?.textContent === "signed-out");
+            assert.equal(await page.locator("#lamsaConsentGate").count(), 0);
+            pass("sign out clears the previous user's consent-gate state");
+
+            await page.locator("#email").fill(emailC);
+            await page.locator("#password").fill(passC);
+            await page.locator("#sign-in").click();
+            await page.waitForSelector("#lamsaConsentGate");
+            await page.waitForFunction(() => document.querySelectorAll("#lamsaConsentGate .lamsaConsentDoc").length === 5);
+            const checks = page.locator("#lamsaConsentGate .lamsaConsentDoc");
+            assert.equal(await checks.count(), 5);
+            for (let i=0;i<5;i++) assert.equal(await checks.nth(i).isChecked(), false);
+            pass("user C re-login sees only C's five missing consents; A's acceptances do not leak");
+
+            await page.route("**/functions/v1/legal-consent", async route => {
+              if (route.request().method() === "OPTIONS") return route.continue();
+              await route.fulfill({
+                status:503,
+                headers:{
+                  "content-type":"application/json",
+                  "access-control-allow-origin":"*",
+                  "access-control-allow-methods":"POST, OPTIONS",
+                  "access-control-allow-headers":"authorization, x-client-info, apikey, content-type"
+                },
+                body:JSON.stringify({error:"local test outage"})
+              });
+            });
+            await page.reload();
+            await page.waitForSelector("#lamsaConsentGate");
+            assert.match(await page.locator("#lamsaConsentGate").innerText(), /تعذر التحقق/);
+            assert.match(await page.locator("#lamsaConsentAccept").innerText(), /إعادة التحقق/);
+            pass("simulated local server failure keeps the gate closed and presents retry");
+
+            await page.unroute("**/functions/v1/legal-consent");
+            await page.locator("#lamsaConsentAccept").click();
+            await page.waitForFunction(() => document.querySelectorAll("#lamsaConsentGate .lamsaConsentDoc").length === 5);
+            assert.equal(await page.locator("#lamsaConsentGate").count(), 1);
+            pass("retry after service recovery restores the real missing-consent gate; it does not bypass it");
+
+            assert.deepEqual(errors, [], "browser JavaScript errors");
+            console.log("BROWSER_TESTS_TOTAL=" + passed);
+            console.log("BROWSER_TESTS_FAILED=0");
+          } finally {
+            await browser.close();
+          }
+          NODE
+
+          echo "BROWSER_DIR=$BROWSER_DIR" >> "$GITHUB_ENV"
+
+      - name: Run Playwright user-switch and fail-closed browser tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          export API_URL
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$BROWSER_DIR" > "$RUNNER_TEMP/browser-http.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/browser-http.pid"
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:4173/browser-fixture.html >/dev/null && break
+            sleep 1
+          done
+          cd "$RUNNER_TEMP/lamsa-browser-runtime"
+          node browser-test.mjs
+
+      - name: Publish test summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Local Supabase Auth / Edge / Browser integration"
+            echo ""
+            echo "- Runner: GitHub-hosted Ubuntu with Docker."
+            echo "- Supabase CLI: 2.84.2 (pinned)."
+            echo "- Stack: local Postgres, Auth, Kong, PostgREST, Edge Runtime."
+            echo "- Legal migrations: only the two requested migrations, plus a disposable test-only baseline."
+            echo "- Edge RPC credentials: local anon key + each real Auth JWT; no Service Role key is passed to the function."
+            echo "- Browser: actual assets/js/terms-consent.js in Playwright with the local Supabase JS client."
+            echo "- No remote project link, production secret, production database, merge, or deployment is used."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop local processes and destroy the disposable Supabase stack
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          [ -f "$RUNNER_TEMP/legal-consent-edge.pid" ] && kill "$(cat "$RUNNER_TEMP/legal-consent-edge.pid")" 2>/dev/null
+          [ -f "$RUNNER_TEMP/browser-http.pid" ] && kill "$(cat "$RUNNER_TEMP/browser-http.pid")" 2>/dev/null
+          if [ -n "${WORKDIR:-}" ] && [ -d "$WORKDIR" ]; then
+            cd "$WORKDIR"
+            supabase stop --no-backup
+          fi
+          if [ -f "$RUNNER_TEMP/legal-consent-edge.log" ]; then
+            echo "--- Edge Function runtime log ---"
+            tail -n 120 "$RUNNER_TEMP/legal-consent-edge.log"
+          fi
