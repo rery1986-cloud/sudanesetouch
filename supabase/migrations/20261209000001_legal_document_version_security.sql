@@ -53,6 +53,7 @@ grant select on public.legal_document_catalog, public.legal_document_current to 
 
 -- Writer can inspect only the caller's role and can insert acceptances only for auth.uid().
 grant select (id, role) on public.profiles to legal_consent_writer;
+grant select on public.terms_acceptances to legal_consent_writer;
 grant insert on public.terms_acceptances to legal_consent_writer;
 grant select (document_type, document_version, document_title, document_status, content_hash)
   on public.legal_document_catalog to legal_consent_writer;
@@ -79,6 +80,11 @@ drop policy if exists legal_current_approver_all on public.legal_document_curren
 create policy legal_current_approver_all
   on public.legal_document_current for all to legal_document_approver
   using (true) with check (true);
+
+drop policy if exists terms_acceptances_writer_select_own on public.terms_acceptances;
+create policy terms_acceptances_writer_select_own
+  on public.terms_acceptances for select to legal_consent_writer
+  using (user_id = (select auth.uid()));
 
 drop policy if exists terms_acceptances_writer_insert_own on public.terms_acceptances;
 create policy terms_acceptances_writer_insert_own
@@ -233,6 +239,79 @@ as $
 $;
 revoke all on function public.record_legal_acceptances(text[],text) from public, anon, service_role;
 grant execute on function public.record_legal_acceptances(text[],text) to authenticated;
+
+create or replace function private.get_legal_consent_status()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $status$
+declare
+  v_uid uuid := auth.uid();
+  v_role text;
+  v_required text[];
+  v_required_json jsonb;
+  v_accepted_json jsonb;
+  v_missing_json jsonb;
+begin
+  if v_uid is null then raise exception 'authenticated JWT subject required' using errcode = '28000'; end if;
+  select role into v_role from public.profiles where id = v_uid;
+  if v_role is null then raise exception 'profile role unavailable' using errcode = '42501'; end if;
+  if v_role in ('admin','moderator') then v_required := array[]::text[];
+  elsif v_role = 'client' then v_required := array['terms','privacy','returns','aup','complaints'];
+  elsif v_role = 'merchant' then v_required := array['terms','privacy','returns','aup','complaints','merchant'];
+  elsif v_role = 'provider' then v_required := array['terms','privacy','returns','aup','complaints','provider'];
+  else raise exception 'unsupported profile role' using errcode = '42501'; end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'key', c.document_type, 'version', c.document_version, 'title', c.document_title,
+    'status', c.document_status, 'document_hash', c.content_hash, 'content', c.canonical_content
+  ) order by array_position(v_required, c.document_type)), '[]'::jsonb)
+  into v_required_json
+  from public.legal_document_current cur
+  join public.legal_document_catalog c using (document_type, document_version)
+  where c.document_type = any(v_required) and c.document_status = 'approved';
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'doc_type', a.doc_type, 'version', a.version, 'document_title', a.document_title,
+    'document_hash', a.document_hash, 'accepted_at', a.accepted_at
+  ) order by a.doc_type), '[]'::jsonb)
+  into v_accepted_json
+  from public.terms_acceptances a
+  where a.user_id = v_uid and a.doc_type = any(v_required);
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'key', req.key, 'version', req.version, 'title', req.title,
+    'status', req.status, 'document_hash', req.document_hash, 'content', req.content
+  ) order by req.ordinality), '[]'::jsonb)
+  into v_missing_json
+  from jsonb_to_recordset(v_required_json) with ordinality
+    as req(key text, version text, title text, status text, document_hash text, content text, ordinality bigint)
+  where not exists (
+    select 1 from public.terms_acceptances a
+    where a.user_id = v_uid and a.doc_type = req.key and a.version = req.version
+      and a.document_hash = req.document_hash
+  );
+
+  return jsonb_build_object('role', v_role, 'required', v_required_json,
+    'accepted', v_accepted_json, 'missing', v_missing_json,
+    'consent_gate_exempt', cardinality(v_required) = 0);
+end;
+$status$;
+alter function private.get_legal_consent_status() owner to legal_consent_writer;
+revoke all on function private.get_legal_consent_status() from public, anon, authenticated, service_role;
+
+create or replace function public.get_legal_consent_status()
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $status_rpc$
+  select private.get_legal_consent_status();
+$status_rpc$;
+alter function public.get_legal_consent_status() owner to legal_consent_writer;
+revoke all on function public.get_legal_consent_status() from public, anon, service_role;
+grant execute on function public.get_legal_consent_status() to authenticated;
 
 comment on table public.legal_document_catalog is
   'Immutable approved versions; canonical_content is byte-exact UTF-8 JSON text from assets/js/legal-documents.js.';
