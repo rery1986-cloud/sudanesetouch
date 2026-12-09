@@ -76,10 +76,11 @@ export const DRAFT_NOTE = "مسودة تنتظر المراجعة القانون
 export const DOCUMENT_KEYS = Object.freeze(["terms", "privacy", "returns", "aup", "complaints", "merchant", "provider"]);
 
 // Canonical representation: JSON.stringify of an object with fixed property order,
-// UTF-8 encoded by TextEncoder before SHA-256. No page chrome or summary is included.
+// including the existing English summary where one exists. UTF-8 encoded before SHA-256.
+// Page chrome, navigation, and update labels are excluded.
 export function canonicalDocumentContent(key) {
   if (!DOCUMENT_KEYS.includes(key)) throw new Error("Unknown legal document");
-  return JSON.stringify({ introduction: introductions[key], sections: sections[key] });
+  return JSON.stringify({ introduction: introductions[key], english_summary: ENGLISH_SUMMARIES[key] || null, sections: sections[key] });
 }
 
 export function getLegalDocument(key) {
