@@ -308,10 +308,10 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
     'key', req.key, 'version', req.version, 'title', req.title,
     'status', req.status, 'document_hash', req.document_hash, 'content', req.content
-  ) order by req.ordinality), '[]'::jsonb)
+  ) order by array_position(v_required, req.key)), '[]'::jsonb)
   into v_missing_json
-  from jsonb_to_recordset(v_required_json) with ordinality
-    as req(key text, version text, title text, status text, document_hash text, content text, ordinality bigint)
+  from jsonb_to_recordset(v_required_json)
+    as req(key text, version text, title text, status text, document_hash text, content text)
   where not exists (
     select 1 from public.terms_acceptances a
     where a.user_id = v_uid
