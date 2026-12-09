@@ -293,6 +293,39 @@ jobs:
           fi
           echo "Edge Function is serving through the local Supabase Functions endpoint."
 
+      - name: Verify draft rejection through the actual Edge Function before approval
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          export API_URL ANON_KEY
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          const api=process.env.API_URL, anon=process.env.ANON_KEY, token=process.env.TEST_USER_A_TOKEN;
+          const headers={apikey:anon,Authorization:"Bearer "+token,"Content-Type":"application/json"};
+          const status=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers,body:JSON.stringify({action:"status"})});
+          assert.equal(status.status,200);
+          const data=await status.json();
+          assert.equal(data.required.length,5);
+          assert.ok(data.required.every(doc=>doc.status==="draft"));
+          const accept=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers,body:JSON.stringify({action:"accept",doc_types:["terms","privacy","returns","aup","complaints"]})});
+          assert.equal(accept.status,409);
+          const rejected=await accept.json();
+          assert.equal(rejected.code,"LEGAL_DOCUMENTS_NOT_APPROVED");
+          console.log("DRAFT_EDGE_TESTS_TOTAL=2");
+          console.log("DRAFT_EDGE_TESTS_FAILED=0");
+          console.log("PASS — draft status and draft acceptance rejection both traversed the running Edge Function.");
+          NODE
+
+      - name: Approve canonical documents using the restricted approver role
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/legal-documents-approve.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT count(*) FROM public.legal_document_catalog WHERE document_status='approved') <> 7 THEN RAISE EXCEPTION 'local approval count mismatch'; END IF; IF (SELECT count(*) FROM public.terms_acceptances) <> 50 THEN RAISE EXCEPTION 'unexpected acceptance count'; END IF; END \$\$;"
+          echo "Seven test-only documents approved through private.approve_legal_document as legal_document_approver."
+
       - name: Run Auth JWT and Edge Function end-to-end security tests
         shell: bash
         run: |
@@ -377,28 +410,15 @@ jobs:
             assert.equal(result.status, 401);
           });
 
-          await check("A status is scoped to A and exposes only draft versions before approval", async () => {
+          await check("the approved local catalogue is visible through the Edge Function for A", async () => {
             const result = await edge(ta, {action:"status", user_id:B});
             assert.equal(result.status, 200);
             assert.equal(result.data.role, "client");
             assert.equal(result.data.required.length, 5);
-            assert.ok(result.data.required.every(doc => doc.status === "draft"));
+            assert.ok(result.data.required.every(doc => doc.status === "approved"));
             assert.equal(result.data.missing.length, 5);
-          });
-
-          await check("the Edge Function rejects acceptance while required documents are draft", async () => {
-            const result = await edge(ta, {action:"accept", doc_types:docsA});
-            assert.equal(result.status, 409);
-            assert.equal(result.data.code, "LEGAL_DOCUMENTS_NOT_APPROVED");
-          });
-
-          await check("the canonical approval mechanism approves only local test fixtures", async () => {
             const env = fs.readFileSync(process.env.RUNNER_TEMP + "/legal-consent-edge.env", "utf8");
             assert.ok(!env.includes("SERVICE_ROLE_KEY"));
-            const response = await fetch(api + "/rest/v1/rpc/test_auth_uid", {
-              method: "POST", headers: authHeaders(ta), body: "{}"
-            });
-            assert.equal(response.status, 200);
           });
 
           await check("A accepts through Edge Function; forged user_id=B is ignored", async () => {
@@ -468,15 +488,6 @@ jobs:
           console.log("AUTH_EDGE_TESTS_TOTAL=" + passed);
           console.log("AUTH_EDGE_TESTS_FAILED=0");
           NODE
-
-      - name: Approve canonical documents using the restricted approver role
-        shell: bash
-        run: |
-          set -euo pipefail
-          source "$RUNNER_TEMP/supabase-local.env"
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/legal-documents-approve.sql
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT count(*) FROM public.legal_document_catalog WHERE document_status='approved') <> 7 THEN RAISE EXCEPTION 'local approval count mismatch'; END IF; IF (SELECT count(*) FROM public.terms_acceptances) <> 61 THEN RAISE EXCEPTION 'unexpected acceptance count'; END IF; END \$\$;"
-          echo "Seven test-only documents approved through private.approve_legal_document as legal_document_approver."
 
       - name: Install Playwright and the pinned Supabase browser client
         run: |
