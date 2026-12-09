@@ -21,13 +21,15 @@ async function call(user,path,method="POST",body) {
 }
 const statusA=await call(A,"/rpc/get_legal_consent_status");
 if(statusA.status!==200||statusA.data.role!=="client"||statusA.data.required.length!==5) throw new Error("JWT A identity/scope failed: "+JSON.stringify(statusA));
-if(statusA.data.required.some(d=>d.status!=="draft")) throw new Error("All seven legal fixtures must begin draft");
 const statusB=await call(B,"/rpc/get_legal_consent_status");
 if(statusB.status!==200||statusB.data.role!=="merchant"||statusB.data.required.length!==6) throw new Error("JWT B identity/scope failed: "+JSON.stringify(statusB));
 if(!statusB.data.accepted.some(x=>x.doc_type==="merchant_terms")) throw new Error("Legacy merchant_terms record was not retained in merchant consent status");
-const draft=await call(A,"/rpc/record_legal_acceptances","POST",{p_document_types:docsA,p_source:"login_gate"});
-if(draft.status<400) throw new Error("Draft acceptance unexpectedly succeeded");
-if(isDraftOnly){console.log(JSON.stringify({jwtA:"PASS",jwtB:"PASS",draftBlocked:"PASS"}));process.exit(0);}
+if(isDraftOnly){
+ if(statusA.data.required.some(d=>d.status!=="draft")) throw new Error("All required client fixtures must begin draft");
+ const draft=await call(A,"/rpc/record_legal_acceptances","POST",{p_document_types:docsA,p_source:"login_gate"});
+ if(draft.status<400) throw new Error("Draft acceptance unexpectedly succeeded");
+ console.log(JSON.stringify({jwtA:"PASS",jwtB:"PASS",draftBlocked:"PASS"}));process.exit(0);
+}
 
 const forged=await call(A,"/rpc/record_legal_acceptances","POST",{p_document_types:docsA,p_source:"login_gate",user_id:B});
 const forgedRows=await call(B,"/terms_acceptances?select=user_id,doc_type&user_id=eq."+A,"GET");
