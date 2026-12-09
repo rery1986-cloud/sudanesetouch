@@ -1257,7 +1257,7 @@
       if (!box) return;
       const supportError = msg => { box.innerHTML = '<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm font-bold text-rose-800">' + esc(msg) + '<p class="mt-2 text-xs font-normal">إن استمرت المشكلة تواصلي مع الدعم.</p><button type="button" data-merchant-support class="mt-3 px-4 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">فتح الدعم</button></div>'; const b = box.querySelector('[data-merchant-support]'); if (b) b.onclick = () => navigate("messages"); };
       if (!supabaseClient || !user?.auth_user_id) return supportError("سجّل الدخول بحسابك الحقيقي لإدارة منتجاتك.");
-      let mr = await supabaseClient.from("merchants").select("id, business_name, verification_status, is_available").eq("user_id", user.auth_user_id).maybeSingle();
+      let mr = await supabaseClient.from("merchants").select("id, business_name").eq("user_id", user.auth_user_id).maybeSingle();
       if (!mr.data) mr = await supabaseClient.rpc("ensure_my_merchant", { p_business_name: user.store_name || user.full_name || "", p_city: user.city || "" });
       const m = Array.isArray(mr.data) ? mr.data[0] : mr.data;
       if (mr.error || !m) return supportError("تعذر تجهيز حساب التاجر: " + (mr.error ? mr.error.message : ""));
@@ -1268,7 +1268,6 @@
       const moderationLatest = {};
       (lr.data || []).forEach(x => { if (!moderationLatest[x.product_id]) moderationLatest[x.product_id] = x; });
       const curs = Array.from(new Set(Object.values(CURRENCY_BY_COUNTRY))), defCur = CURRENCY_BY_COUNTRY[user.country] || "SAR";
-      const approved = m.verification_status === "approved";
       const profRead = await supabaseClient.from("merchants").select("business_name, description, city, district, avatar_url, cover_url, store_email, social_links, qr_url").eq("id", m.id).maybeSingle();
       const prof = profRead.data || {};
       const profPhone = await supabaseClient.rpc("get_merchant_contact", { p_merchant_id: m.id });
@@ -1287,18 +1286,30 @@
           ${p.status === "sold" ? "" : `<button data-prod-toggle="${esc(p.id)}" data-prod-st="sold" class="prod-toggle-btn px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700">تم البيع</button>`}
           <button data-prod-del="${esc(p.id)}" class="prod-del-btn px-3 py-2 rounded-lg bg-rose-50 text-rose-700">حذف</button>
         </div></div>`; }).join("");
-      const storeHtml = `<details open class="bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA]"><summary class="cursor-pointer font-extrabold text-sm text-[#4A332A]">الأساسيات</summary><form id="storeProfileForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 mt-3 text-xs">
+      const completion = [
+        ["اسم المتجر", prof.business_name], ["المدينة", prof.city], ["النبذة", prof.description],
+        ["الشعار", prof.avatar_url], ["رقم التواصل", prof.contact_phone]
+      ];
+      const missing = completion.filter(x => !String(x[1] || "").trim()).map(x => x[0]);
+      const completionPct = Math.round(((completion.length - missing.length) / completion.length) * 100);
+      const completionCard = missing.length ? `<div class="p-4 rounded-2xl bg-[#FFF8E7] border border-[#C89D54]/60 text-sm"><div class="flex items-center justify-between gap-3"><strong class="text-[#4A332A]">أكملي بيانات متجرك</strong><span class="font-extrabold text-[#6D1A36]">${completionPct}%</span></div><div class="h-2 mt-2 rounded-full bg-[#EFE0C3] overflow-hidden"><div class="h-full bg-[#C89D54]" style="width:${completionPct}%"></div></div><p class="mt-2 text-xs text-[#735447]">ينقصك: ${esc(missing.join("، "))}</p></div>` : "";
+      const storeHtml = `${completionCard}<div class="bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA]"><form id="storeProfileForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs">
         <input name="business_name" required maxlength="100" value="${esc(prof.business_name || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم المتجر" />
-        <input name="city" maxlength="80" value="${esc(prof.city || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" placeholder="الموقع: الدولة أو المدينة" />
+        <input name="city" maxlength="80" value="${esc(prof.city || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" placeholder="المدينة" />
         <input name="district" maxlength="80" value="${esc(prof.district || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" placeholder="الحي (اختياري)" />
         <input name="contact_phone" maxlength="30" value="${esc(prof.contact_phone || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="رقم التواصل" />
         <textarea name="description" rows="3" maxlength="600" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="نبذة عن المتجر">${esc(prof.description || "")}</textarea>
         <label class="sm:col-span-3 text-[11px] font-bold">الشعار<input name="logo" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
-        <button type="submit" class="sm:col-span-6 btn-primary py-2 rounded-xl text-xs font-extrabold">حفظ الأساسيات</button></form></details>
-        <details class="bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA]"><summary class="cursor-pointer font-extrabold text-sm text-[#4A332A]">حسابات التواصل والإضافات</summary><form id="storeExtrasForm" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 text-xs">
-        ${["tiktok","instagram","snapchat","facebook","x","website"].map(k => `<input name="${k}" maxlength="200" value="${esc((prof.social_links || {})[k] || "")}" class="px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="${k}" />`).join("")}
-        <input name="store_email" value="${esc(prof.store_email || "")}" class="px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="بريد المتجر" /><label class="text-[11px] font-bold">QR<input name="qr" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label><label class="text-[11px] font-bold">الغلاف<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>
-        <button type="submit" class="sm:col-span-2 btn-primary py-2 rounded-xl text-xs font-extrabold">حفظ الإضافات</button></form></details>`;
+        <label class="sm:col-span-3 text-[11px] font-bold">الغلاف<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>
+        <input name="tiktok" maxlength="200" value="${esc((prof.social_links || {}).tiktok || "")}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="TikTok" />
+        <input name="instagram" maxlength="200" value="${esc((prof.social_links || {}).instagram || "")}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="Instagram" />
+        <input name="snapchat" maxlength="200" value="${esc((prof.social_links || {}).snapchat || "")}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="Snapchat" />
+        <input name="facebook" maxlength="200" value="${esc((prof.social_links || {}).facebook || "")}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="Facebook" />
+        <input name="x" maxlength="200" value="${esc((prof.social_links || {}).x || "")}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="X" />
+        <input name="website" maxlength="200" value="${esc((prof.social_links || {}).website || "")}" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="الموقع" />
+        <input name="store_email" value="${esc(prof.store_email || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="بريد المتجر" />
+        <label class="sm:col-span-3 text-[11px] font-bold">QR<input name="qr" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>
+        <button type="submit" class="sm:col-span-6 btn-primary py-2 rounded-xl text-xs font-extrabold">حفظ بيانات المتجر</button></form></div>`;
       const addHtml = `<form id="prodAddForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA] text-xs">
         <input name="name" required maxlength="150" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم المنتج" /><select name="category" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border">${SHOP_CATS.map(c => `<option value="${c}"${c === "أخرى" ? " selected" : ""}>${catLbl(c)}</option>`).join("")}</select>
         <select name="audience" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select><input name="price" type="number" min="0" step="0.01" required class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="السعر" /><select name="currency" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border">${curs.map(c => `<option value="${c}"${c === defCur ? " selected" : ""}>${c}</option>`).join("")}</select><input name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="sm:col-span-2 text-[11px]" /><textarea name="description" rows="2" maxlength="1000" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="وصف المنتج"></textarea><button type="submit" class="sm:col-span-6 btn-primary py-2 rounded-xl text-xs font-extrabold">+ إضافة المنتج</button></form>`;
@@ -1309,12 +1320,34 @@
       bindEmailInput(document.querySelector('#storeProfileForm input[name="store_email"]'));
       const add = document.getElementById("prodAddForm");
       if (add) add.onsubmit = async e => { e.preventDefault(); const fd = new FormData(e.target), btn = e.target.querySelector("button[type=submit]"); btn.disabled = true; let imageUrl = null; const file = fd.get("photo"); if (file && file.size) { if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { btn.disabled = false; return showToast("الصيغ المسموحة: JPG أو PNG أو WEBP فقط", "error"); } if (file.size > 25 * 1024 * 1024) { btn.disabled = false; return showToast("حجم الصورة أكبر من 25 ميغابايت", "error"); } const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg"); const path = user.auth_user_id + "/p" + Date.now() + "." + ext; const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false }); if (up.error) { btn.disabled = false; return showToast("تعذر رفع الصورة: " + up.error.message, "error"); } imageUrl = supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl; } const ins = await supabaseClient.from("products").insert({ merchant_id: m.id, name: String(fd.get("name")).trim(), description: String(fd.get("description") || ""), category: String(fd.get("category") || ""), price: Number(fd.get("price")), currency: fd.get("currency"), image_url: imageUrl, status: "published", audience: String(fd.get("audience") || "all") }); btn.disabled = false; if (ins.error) return showToast("تعذر حفظ المنتج: " + ins.error.message, "error"); showToast("أُرسل منتجك للمراجعة وسيظهر للجميع بعد موافقة الإدارة"); void loadMyProducts("products"); };
-      const saveProfile = async (form, extras) => { const fd = new FormData(form), btn = form.querySelector("button[type=submit]"); btn.disabled = true; try { const upd = {}; if (!extras) { upd.business_name = String(fd.get("business_name") || "").trim(); upd.city = String(fd.get("city") || "").trim(); upd.district = String(fd.get("district") || "").trim(); upd.description = String(fd.get("description") || "").trim(); const ph = String(fd.get("contact_phone") || "").trim(); if (ph) upd.contact_phone = ph; } else { const sl = {}; ["tiktok","instagram","snapchat","facebook","x","website"].forEach(k => { const v = String(fd.get(k) || "").trim(); if (v) sl[k] = v; }); upd.social_links = sl; upd.store_email = cleanEmail(fd.get("store_email")); } const upImg = async (file, tag) => { if (!file || !file.size) return null; if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("الصيغ المسموحة: JPG أو PNG أو WEBP فقط"); if (file.size > 25 * 1024 * 1024) throw new Error("حجم الصورة أكبر من 25 ميغابايت"); const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg"); const path = user.auth_user_id + "/" + tag + Date.now() + "." + ext; const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false }); if (up.error) throw up.error; return supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl; }; if (!extras) { const lg = await upImg(fd.get("logo"), "logo"); if (lg) upd.avatar_url = lg; } else { const qr = await upImg(fd.get("qr"), "qr"); const cv = await upImg(fd.get("cover"), "cover"); if (qr) upd.qr_url = qr; if (cv) upd.cover_url = cv; } const r = await supabaseClient.from("merchants").update(upd).eq("id", m.id); if (r.error) throw r.error; showToast("تم حفظ بيانات المتجر"); void loadMyProducts("store"); } catch (err) { showToast("تعذر الحفظ: " + err.message, "error"); } finally { btn.disabled = false; } };
-      const sf = document.getElementById("storeProfileForm"), se = document.getElementById("storeExtrasForm"); if (sf) sf.onsubmit = e => { e.preventDefault(); void saveProfile(e.target, false); }; if (se) se.onsubmit = e => { e.preventDefault(); void saveProfile(e.target, true); };
+      const saveProfile = async form => {
+        const fd = new FormData(form), btn = form.querySelector("button[type=submit]");
+        btn.disabled = true;
+        try {
+          const upd = {
+            business_name: String(fd.get("business_name") || "").trim(),
+            city: String(fd.get("city") || "").trim(), district: String(fd.get("district") || "").trim(),
+            description: String(fd.get("description") || "").trim(), contact_phone: String(fd.get("contact_phone") || "").trim(),
+            store_email: cleanEmail(fd.get("store_email"))
+          };
+          if (!upd.business_name) throw new Error("اسم المتجر مطلوب");
+          const sl = {}; ["tiktok","instagram","snapchat","facebook","x","website"].forEach(k => { const v = String(fd.get(k) || "").trim(); if (v) sl[k] = v; }); upd.social_links = sl;
+          const upImg = async (file, tag) => { if (!file || !file.size) return null; if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("الصيغ المسموحة: JPG أو PNG أو WEBP فقط"); if (file.size > 25 * 1024 * 1024) throw new Error("حجم الصورة أكبر من 25 ميغابايت"); const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg"); const path = user.auth_user_id + "/" + tag + Date.now() + "." + ext; const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false }); if (up.error) throw up.error; return supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl; };
+          const lg = await upImg(fd.get("logo"), "logo"); if (lg) upd.avatar_url = lg;
+          const cv = await upImg(fd.get("cover"), "cover"); if (cv) upd.cover_url = cv;
+          const qr = await upImg(fd.get("qr"), "qr"); if (qr) upd.qr_url = qr;
+          const r = await supabaseClient.from("merchants").update(upd).eq("id", m.id);
+          if (r.error) throw r.error;
+          showToast("تم حفظ بيانات المتجر");
+          void loadMyProducts("store");
+        } catch (err) { showFixedSaveError("تعذر الحفظ: " + (err && err.message ? err.message : String(err)), () => form.requestSubmit()); }
+        finally { btn.disabled = false; }
+      };
+      const sf = document.getElementById("storeProfileForm"); if (sf) sf.onsubmit = e => { e.preventDefault(); void saveProfile(e.target); };
       box.querySelectorAll(".prod-cat-sel").forEach(sel => sel.onchange = async () => { const r = await supabaseClient.from("products").update({ category: sel.value }).eq("id", sel.dataset.prodCat); if (r.error) return showToast("تعذر تحديث القسم: " + r.error.message, "error"); showToast("أُرسل منتجك للمراجعة وسيظهر للجميع بعد موافقة الإدارة"); void loadMyProducts("products"); });
       box.querySelectorAll(".prod-toggle-btn").forEach(b => b.onclick = async () => { const r = await supabaseClient.from("products").update({ status: b.dataset.prodSt }).eq("id", b.dataset.prodToggle); if (r.error) return showToast("تعذر التحديث: " + r.error.message, "error"); if (b.dataset.prodSt === "published") showToast("أُرسل منتجك للمراجعة وسيظهر للجميع بعد موافقة الإدارة"); void loadMyProducts("products"); });
       box.querySelectorAll(".prod-del-btn").forEach(b => b.onclick = async () => { if (!confirm("حذف هذا المنتج؟")) return; const r = await supabaseClient.from("products").delete().eq("id", b.dataset.prodDel); if (r.error) return showToast("تعذر الحذف: " + r.error.message, "error"); void loadMyProducts("products"); });
-      box.querySelectorAll(".prod-edit-btn").forEach(b => { b.onclick = () => { const p = rows.find(x => String(x.id) === String(b.dataset.prodEdit)); if (!p) return; const ov = document.createElement("div"); ov.className = "fixed inset-0 z-[300] bg-black/50 flex items-center justify-center p-4"; ov.innerHTML = '<form class="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 text-sm"><h3 class="font-extrabold text-base">تعديل السعر والصورة</h3><input name="p_name" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم المنتج" /><input name="p_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><select name="p_cur" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border">${curs.map(c => `<option value="${c}">${c}</option>`).join("")}</select><textarea name="p_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea><select name="p_audience" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select><input name="p_img" type="file" accept="image/jpeg,image/png,image/webp" /><div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="p-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>'; document.body.appendChild(ov); const fm = ov.querySelector("form"); fm.elements.p_name.value = p.name || ""; fm.elements.p_price.value = p.price; fm.elements.p_cur.value = p.currency || "SAR"; fm.elements.p_desc.value = p.description || ""; fm.elements.p_audience.value = p.audience || "all"; ov.querySelector(".p-edit-cancel").onclick = () => ov.remove(); fm.onsubmit = async e => { e.preventDefault(); const fd = new FormData(fm), upd = { name: String(fd.get("p_name") || "").trim(), price: Number(fd.get("p_price")), currency: fd.get("p_cur"), description: String(fd.get("p_desc") || ""), audience: String(fd.get("p_audience") || "all") }; const file = fd.get("p_img"); if (file && file.size) { if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return showToast("الصيغ المسموحة: JPG أو PNG أو WEBP فقط", "error"); if (file.size > 25 * 1024 * 1024) return showToast("حجم الصورة أكبر من 25 ميغابايت", "error"); const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg"); const path = user.auth_user_id + "/p" + Date.now() + "." + ext; const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false }); if (up.error) return showToast("تعذر رفع الصورة: " + up.error.message, "error"); upd.image_url = supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl; } const r = await supabaseClient.from("products").update(upd).eq("id", p.id).select("id").maybeSingle(); if (r.error || !r.data) return showToast("تعذر حفظ التعديل: " + (r.error ? r.error.message : "غير مسموح"), "error"); ov.remove(); showToast((p.status === "rejected" || p.status === "pending_review" || p.status === "published" && (upd.name !== p.name || upd.description !== (p.description || "") || !!upd.image_url)) ? "أُرسل منتجك للمراجعة وسيظهر للجميع بعد موافقة الإدارة" : "تم حفظ التعديل"); void loadMyProducts("products"); }; }; });
+      box.querySelectorAll(".prod-edit-btn").forEach(b => { b.onclick = () => { const p = rows.find(x => String(x.id) === String(b.dataset.prodEdit)); if (!p) return; const ov = document.createElement("div"); ov.className = "fixed inset-0 z-[300] bg-black/50 flex items-center justify-center p-4"; ov.innerHTML = '<form class="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 text-sm"><h3 class="font-extrabold text-base">تعديل السعر والصورة</h3><input name="p_name" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم المنتج" /><input name="p_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><select name="p_cur" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border">${curs.map(c => `<option value="${c}">${c}</option>`).join("")}</select><textarea name="p_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea><select name="p_audience" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select><input name="p_img" type="file" accept="image/jpeg,image/png,image/webp" /><div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="p-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>'; document.body.appendChild(ov); const fm = ov.querySelector("form"); fm.elements.p_name.value = p.name || ""; fm.elements.p_price.value = p.price; fm.elements.p_cur.value = p.currency || "SAR"; fm.elements.p_desc.value = p.description || ""; fm.elements.p_audience.value = p.audience || "all"; ov.querySelector(".p-edit-cancel").onclick = () => ov.remove(); fm.onsubmit = async e => { e.preventDefault(); const fd = new FormData(fm), upd = { name: String(fd.get("p_name") || "").trim(), price: Number(fd.get("p_price")), currency: fd.get("p_cur"), description: String(fd.get("p_desc") || ""), audience: String(fd.get("p_audience") || "all") }; const file = fd.get("p_img"); if (file && file.size) { if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return showToast("الصيغ المسموحة: JPG أو PNG أو WEBP فقط", "error"); if (file.size > 25 * 1024 * 1024) return showToast("حجم الصورة أكبر من 25 ميغابايت", "error"); const ext = file.type === "image/png" ? "png" : (file.type === "image/webp" ? "webp" : "jpg"); const path = user.auth_user_id + "/p" + Date.now() + "." + ext; const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false }); if (up.error) return showToast("تعذر رفع الصورة: " + up.error.message, "error"); upd.image_url = supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl; } const r = await supabaseClient.from("products").update(upd).eq("id", p.id); if (r.error) return showToast("تعذر حفظ التعديل: " + r.error.message, "error"); ov.remove(); showToast((p.status === "rejected" || p.status === "pending_review" || p.status === "published" && (upd.name !== p.name || upd.description !== (p.description || "") || !!upd.image_url)) ? "أُرسل منتجك للمراجعة وسيظهر للجميع بعد موافقة الإدارة" : "تم حفظ التعديل"); void loadMyProducts("products"); }; }; });
     }
     function renderShop() {
       return `
@@ -3153,14 +3186,18 @@ async function showDisputeDetail(id, box) {
       window.lastProviderSaveError = "";
       return !!(await ensureProviderRow(profile, authUserId));
     }
-    function showProviderProfileSaveError(form, message) {
-      const old = form.querySelector("[data-provider-save-error]"); if (old) old.remove();
-      const banner = document.createElement("div"); banner.dataset.providerSaveError = "1";
-      banner.className = "p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-sm font-bold space-y-2";
+    function showFixedSaveError(message, retryFn) {
+      const old = document.getElementById("fixedSaveError"); if (old) old.remove();
+      const banner = document.createElement("div"); banner.id = "fixedSaveError";
+      banner.className = "fixed top-4 left-1/2 -translate-x-1/2 z-[400] max-w-md w-[92%] bg-rose-700 text-white px-4 py-3 rounded-2xl shadow-2xl text-sm font-bold space-y-2";
       const text = document.createElement("div"); text.textContent = message;
-      const retry = document.createElement("button"); retry.type = "button"; retry.className = "px-3 py-2 rounded-lg bg-rose-700 text-white text-xs font-bold"; retry.textContent = "إعادة المحاولة";
-      retry.onclick = () => form.requestSubmit();
-      banner.append(text, retry); form.prepend(banner);
+      const row = document.createElement("div"); row.className = "flex gap-2";
+      const retry = document.createElement("button"); retry.type = "button"; retry.className = "px-3 py-2 rounded-lg bg-white text-rose-700 text-xs font-bold"; retry.textContent = "إعادة المحاولة"; retry.onclick = () => retryFn && retryFn();
+      const close = document.createElement("button"); close.type = "button"; close.className = "px-3 py-2 rounded-lg bg-rose-900 text-white text-xs font-bold"; close.textContent = "إغلاق"; close.onclick = () => banner.remove();
+      row.append(retry, close); banner.append(text, row); document.body.appendChild(banner);
+    }
+    function showProviderProfileSaveError(form, message) {
+      showFixedSaveError(message, () => form.requestSubmit());
     }
     function showSvcSaveBanner(service, prov) {
       try {
@@ -3477,6 +3514,12 @@ async function showDisputeDetail(id, box) {
       navigate("dashboard");
       showToast(`أهلاً بك يا ${appUser.full_name}`);
     }
+    let merchantClaimAttemptedFor = "";
+    async function claimMerchantStoreOnce(appUser) {
+      if (!appUser || appUser.role !== "merchant" || !appUser.auth_user_id || !supabaseClient || merchantClaimAttemptedFor === appUser.auth_user_id) return null;
+      merchantClaimAttemptedFor = appUser.auth_user_id;
+      try { const r = await supabaseClient.rpc("claim_my_store"); if (r.error || !r.data) return null; appState.claimNotice = "وجدنا متجرك، أكملي بياناته"; appState.merchantView = "store"; return r.data; } catch (e) { return null; }
+    }
     async function signInPublicUser(email, password) {
       if (!supabaseClient) return { error: new Error("Supabase غير متاح") };
       const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
@@ -3489,6 +3532,7 @@ async function showDisputeDetail(id, box) {
         await supabaseClient.auth.signOut();
         return { error: new Error("تم تسجيل دخولك لكن ملفك غير مكتمل. تواصل مع الدعم"), code: "profile_missing" };
       }
+      await claimMerchantStoreOnce(appUser);
       if (!appUser.is_active) {
         await supabaseClient.auth.signOut();
         return { error: new Error("هذا الحساب معطل من الإدارة") };
@@ -5085,11 +5129,10 @@ async function showDisputeDetail(id, box) {
         + '<img src="assets/logo.jpg" alt="Sudanese Touch" class="w-40 h-40 mx-auto rounded-3xl object-cover shadow-md mb-4" />'
         + '<p class="text-xs font-extrabold tracking-[0.25em] text-[#B3746E] mb-1">SUDANESE TOUCH</p>'
         + '<h1 class="text-3xl font-extrabold text-[#4A332A] mb-3">سودانيز تاتش</h1>'
-        + '<p class="text-lg font-extrabold text-[#6D1A36] mb-3">أنت سوداني... وموهبتك تستحق أن تُرى.</p>'
-        + '<p class="text-sm text-[#735447] leading-relaxed mb-4">السودان واحد يجمعنا وين ما كنا. هنا تبيع وتشتري وتعرض خدمتك وتلاقي أهلك من كل دول العالم.</p>'
-        + '<p class="text-sm font-bold text-[#4A332A] border-t border-[#C89D54]/40 pt-3 mb-4">من السودان لكل العالم.</p>'
+        + '<p class="text-lg font-extrabold text-[#6D1A36] mb-3">السودان واحد يجمعنا وين ما كنا، ولمتنا واحدة.</p>'
+        + '<p class="text-sm text-[#735447] leading-relaxed mb-4">رجالاً ونساءً، في كل دول العالم.</p>'
         + '<button type="button" id="welcomeStartBtn" class="btn-primary w-full py-3 rounded-xl font-extrabold">ابدأ الآن</button>'
-        + '<p class="text-[10px] text-[#735447] mt-3">اسحبي للأعلى للدخول</p></div>';
+        + '<p class="text-[10px] text-[#735447] mt-3">اسحب للأعلى للدخول</p></div>';
       document.body.appendChild(el);
       const done = () => { try { localStorage.setItem("lamsa_welcome_seen", "1"); } catch (e) {} el.remove(); };
       document.getElementById("welcomeStartBtn").onclick = done;
@@ -5164,9 +5207,22 @@ async function showDisputeDetail(id, box) {
             <div class="p-3 rounded-2xl bg-white border border-[#E8DACA]"><div class="text-[#735447] mb-1">${extraLabel}</div><div class="font-bold text-[#4A332A]">${esc(extraValue)}</div></div>
           </div>
           ${user.district ? `<p class="mt-3 text-xs text-[#735447]">الحي: <strong class="text-[#4A332A]">${esc(user.district)}</strong></p>` : ""}
-          ${user.is_demo ? "" : '<div class="mt-4 pt-3 border-t border-[#E8DACA]"><button type="button" id="deleteMyAccountBtn" class="text-xs font-bold text-rose-700 hover:underline">🗑️ حذف حسابي نهائياً</button></div>'}
+          ${user.is_demo ? "" : '<div class="mt-4 pt-3 border-t border-[#E8DACA] flex flex-wrap gap-3"><button type="button" id="editMyProfileBtn" class="text-xs font-bold text-[#6D1A36] hover:underline">✏️ تعديل بياناتي</button><button type="button" id="deleteMyAccountBtn" class="text-xs font-bold text-rose-700 hover:underline">🗑️ حذف حسابي نهائياً</button></div>'}
         </div>
       `;
+    }
+    async function openMyProfileEditor() {
+      const user = currentUser(); if (!user || !supabaseClient) return;
+      openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-3">✏️ تعديل بياناتي</h2><form id="myProfileEditForm" class="space-y-3"><input name="full_name" required maxlength="100" value="' + esc(user.full_name || "") + '" class="w-full px-3 py-2 rounded-xl bg-white border" placeholder="الاسم الكامل" /><input name="phone" required maxlength="30" value="' + esc(user.phone_private || "") + '" class="w-full px-3 py-2 rounded-xl bg-white border" dir="ltr" placeholder="الجوال" /><input name="country" maxlength="60" value="' + esc(user.country || "") + '" class="w-full px-3 py-2 rounded-xl bg-white border" placeholder="الدولة" /><input name="city" maxlength="80" value="' + esc(user.city || "") + '" class="w-full px-3 py-2 rounded-xl bg-white border" placeholder="المدينة" /><input name="district" maxlength="80" value="' + esc(user.district || "") + '" class="w-full px-3 py-2 rounded-xl bg-white border" placeholder="الحي (اختياري)" /><div id="myProfileEditError"></div><button type="submit" class="btn-primary w-full py-2.5 rounded-xl font-bold">حفظ البيانات</button></form>');
+      const form = document.getElementById("myProfileEditForm"); if (!form) return;
+      form.onsubmit = async e => {
+        e.preventDefault(); const btn = form.querySelector("button[type=submit]"); if (btn.disabled) return; btn.disabled = true;
+        const fd = new FormData(form); const payload = { p_full_name: String(fd.get("full_name") || ""), p_phone: String(fd.get("phone") || ""), p_country: String(fd.get("country") || ""), p_city: String(fd.get("city") || ""), p_district: String(fd.get("district") || "") };
+        const r = await supabaseClient.rpc("update_my_profile", payload); const errBox = document.getElementById("myProfileEditError");
+        if (r.error) { showFixedSaveError(r.error.message, () => form.requestSubmit()); if (errBox) errBox.textContent = ""; btn.disabled = false; return; }
+        Object.assign(user, { full_name: payload.p_full_name.trim().slice(0, 100), phone_private: payload.p_phone.trim().slice(0, 30), country: payload.p_country.trim().slice(0, 60), city: payload.p_city.trim().slice(0, 80), district: payload.p_district.trim().slice(0, 80) });
+        saveDB(); closeModal(); renderHeader(); renderMain(); showToast("تم تحديث بياناتك");
+      };
     }
     function renderOperationsPanel(user) {
       const statusMap = {
@@ -5772,8 +5828,8 @@ function merchantDashboardView() {
     function renderMerchantDashboard(user) {
       const view = merchantDashboardView();
       const shell = content => `<section class="max-w-7xl mx-auto px-4 py-8 space-y-6">${merchantHeader(user)}${content}</section>`;
-      if (view === "home") return shell(`${renderMerchantTiles()}${renderReferralCard(user)}${renderOperationsPanel(user)}`);
-      if (view === "products" || view === "add" || view === "store" || view === "sales" || view === "returns" || view === "top") return shell(`<div class="flex items-center justify-between gap-3"><h2 class="text-2xl font-extrabold text-[#4A332A]">لوحة التاجر</h2><a href="/dashboard" data-merchant-view="home" class="merchant-shortcut px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold">رجوع للوحة</a></div><div id="myProductsBox" class="glass-card p-5 rounded-3xl space-y-4">جاري التحميل...</div>`);
+      if (view === "home") return shell(`${appState.claimNotice ? '<div class="p-4 rounded-2xl bg-[#FFF8E7] border border-[#C89D54] text-sm font-bold text-[#4A332A]">' + esc(appState.claimNotice) + '</div>' : ""}${renderMerchantTiles()}${renderReferralCard(user)}${renderOperationsPanel(user)}`);
+      if (view === "products" || view === "add" || view === "store" || view === "sales" || view === "returns" || view === "top") return shell(`<div class="flex items-center justify-between gap-3"><h2 class="text-2xl font-extrabold text-[#4A332A]">لوحة التاجر</h2><a href="/dashboard" data-merchant-view="home" class="merchant-shortcut px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold">رجوع للوحة</a></div>${view === "store" && appState.claimNotice ? '<div class="p-4 rounded-2xl bg-[#FFF8E7] border border-[#C89D54] text-sm font-bold text-[#4A332A]">' + esc(appState.claimNotice) + '</div>' : ""}<div id="myProductsBox" class="glass-card p-5 rounded-3xl space-y-4">جاري التحميل...</div>`);
       if (view === "ads" || view === "add-ad") return shell(`<div class="flex items-center justify-between gap-3"><h2 class="text-2xl font-extrabold text-[#4A332A]">${view === "ads" ? "إعلاناتي وبازاراتي" : "إضافة إعلان"}</h2><a href="/dashboard" data-merchant-view="home" class="merchant-shortcut px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold">رجوع للوحة</a></div>${renderMerchantAdPanel(user, view === "add-ad")}`);
       if (view === "referrals") return shell(`<div class="flex items-center justify-between"><h2 class="text-2xl font-extrabold text-[#4A332A]">🎁 الإحالات</h2><a href="/dashboard" data-merchant-view="home" class="merchant-shortcut px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold">رجوع للوحة</a></div>${renderReferralCard(user)}`);
       if (view === "account") return shell(`<div class="flex items-center justify-between"><h2 class="text-2xl font-extrabold text-[#4A332A]">👤 بياناتي</h2><a href="/dashboard" data-merchant-view="home" class="merchant-shortcut px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold">رجوع للوحة</a></div>${renderAccountSummary(user)}`);
@@ -6573,6 +6629,7 @@ function merchantDashboardView() {
           if (data.session && data.user) {
             const appUser = await activateSupabaseUser(data.user);
             if (!appUser) return showToast("تم إنشاء الحساب لكن تعذر تحميل ملفه. طبّقي migration profiles ثم حاولي الدخول.", "error");
+            await claimMerchantStoreOnce(appUser);
             closeModal();
             navigate("dashboard");
             showToast(role === "provider" ? "تم تسجيلك! حسابك بانتظار اعتماد الإدارة" : "تم إنشاء حسابك بنجاح");
@@ -6868,7 +6925,7 @@ function merchantDashboardView() {
         '<label class="font-bold">الغلاف ' + img(m.cover_url, "w-24 h-12") + '<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>' +
         '<label class="font-bold sm:col-span-2">رمز QR ' + img(m.qr_url, "w-12 h-12") + '<input name="qr" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>' +
         '<button type="submit" class="sm:col-span-2 btn-primary py-2 rounded-xl font-extrabold">حفظ ملف المتجر</button></form>' +
-                (m.user_id ? "" : '<div class="p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA] space-y-2"><p class="font-bold">متجر بدون حساب تاجر</p><div class="flex flex-wrap gap-2"><input id="admLinkEmail" dir="ltr" placeholder="بريد حساب التاجر" class="px-2 py-1.5 rounded-lg bg-white border flex-1" /><button type="button" id="admLinkBtn" class="px-3 py-1.5 rounded-lg bg-[#4A332A] text-white font-bold">ربط بحسابها</button></div><button type="button" id="admDelStore" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold">حذف المتجر بمنتجاته</button></div>') +
+                (m.user_id ? '<div class="p-3 rounded-xl bg-[#FFF8E7] border border-[#C89D54] space-y-2"><p class="font-bold">المتجر مربوط بحساب</p><p class="text-[11px]" dir="ltr">' + esc(m.claimed_by_email || "") + '</p><button type="button" id="admUnlinkBtn" class="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-bold">فك الربط</button></div>' : '<div class="p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA] space-y-2"><p class="font-bold">متجر بدون حساب تاجر</p><div class="flex flex-wrap gap-2"><input id="admLinkEmail" value="' + esc(m.claim_email || "") + '" dir="ltr" placeholder="بريد الربط" class="px-2 py-1.5 rounded-lg bg-white border flex-1" /><button type="button" id="admLinkBtn" class="px-3 py-1.5 rounded-lg bg-[#4A332A] text-white font-bold">حفظ بريد الربط</button></div><button type="button" id="admDelStore" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold">حذف المتجر بمنتجاته</button></div>') +
         '<form id="admProdNew" class="grid grid-cols-1 sm:grid-cols-6 gap-2 p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA]"><p class="sm:col-span-6 font-extrabold">➕ إضافة منتج</p>' +
         '<input name="name" required maxlength="150" placeholder="اسم المنتج" class="sm:col-span-3 px-2 py-1.5 rounded-lg bg-white border" />' +
         '<input name="price" type="number" min="0" step="0.01" required placeholder="السعر" class="sm:col-span-1 px-2 py-1.5 rounded-lg bg-white border" />' +
@@ -6917,10 +6974,12 @@ function merchantDashboardView() {
       if (lb) lb.onclick = async () => {
         const em = readEmail((document.getElementById("admLinkEmail") || {}).value || "");
         if (!em) return showToast("تأكد من صيغة البريد الإلكتروني", "error");
-        const r = await supabaseClient.rpc("admin_link_store", { p_merchant_id: mid, p_email: em });
+        const r = await supabaseClient.rpc("admin_set_claim_email", { p_merchant_id: mid, p_email: em });
         if (r.error) return showToast("تعذر الربط: " + r.error.message, "error");
-        showToast("تم ربط المتجر بالحساب"); void openAdmStore(mid);
+        showToast("تم حفظ بريد الربط"); void openAdmStore(mid);
       };
+      const ub = document.getElementById("admUnlinkBtn");
+      if (ub) ub.onclick = async () => { if (!confirm("فك ربط هذا المتجر؟")) return; ub.disabled = true; const r = await supabaseClient.rpc("admin_unlink_store", { p_merchant_id: mid }); if (r.error) { ub.disabled = false; return showToast("تعذر فك الربط: " + r.error.message, "error"); } showToast("تم فك ربط المتجر"); void openAdmStore(mid); };
       const dsb = document.getElementById("admDelStore");
       if (dsb) dsb.onclick = async () => {
         if (!confirm("حذف المتجر ومنتجاته نهائياً؟")) return;
@@ -7516,6 +7575,7 @@ function merchantDashboardView() {
     }
 
     function bindEvents() {
+      document.querySelectorAll("#editMyProfileBtn").forEach(b => { b.onclick = () => { void openMyProfileEditor(); }; });
       const referralInput = document.getElementById("referralLinkInput");
       const copyReferralBtn = document.getElementById("copyReferralBtn");
       const waReferralBtn = document.getElementById("waReferralBtn");
