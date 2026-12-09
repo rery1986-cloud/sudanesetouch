@@ -291,7 +291,7 @@ jobs:
               RAISE EXCEPTION 'legal catalogue RLS is not enabled';
             END IF;
             IF NOT (
-              SELECT array_agg(policyname ORDER BY policyname) @>
+              SELECT array_agg(policyname::text ORDER BY policyname) @>
                 ARRAY[
                   'legal_catalog_writer_select',
                   'legal_current_writer_select',
@@ -307,7 +307,23 @@ jobs:
             ) THEN
               RAISE EXCEPTION 'one or more required legal RLS policies are missing';
             END IF;
-          END $$;
+          END $;
+
+          -- Emit the seven required policy definitions for an auditable review of
+          -- table mapping, roles, commands, USING, and WITH CHECK expressions.
+          SELECT policyname, tablename, roles, cmd, qual, with_check
+          FROM pg_policies
+          WHERE schemaname = 'public'
+            AND policyname IN (
+              'legal_catalog_writer_select',
+              'legal_current_writer_select',
+              'legal_catalog_approver_all',
+              'legal_current_approver_all',
+              'profiles_legal_consent_writer_select_own',
+              'terms_acceptances_writer_select_own',
+              'terms_acceptances_writer_insert_own'
+            )
+          ORDER BY policyname;
 
           SELECT n.nspname, p.proname, pg_get_userbyid(p.proowner) AS owner,
                  p.prosecdef AS security_definer, p.proconfig AS function_settings
