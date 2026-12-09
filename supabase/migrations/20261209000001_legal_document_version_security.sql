@@ -351,6 +351,7 @@ declare
   v_is_super boolean;
   v_role name;
   v_schema name;
+  v_schemas name[];
   v_added_memberships name[] := array[]::name[];
   v_added_schema_create text[] := array[]::text[];
   v_item text;
@@ -384,7 +385,11 @@ begin
       v_added_memberships := array_append(v_added_memberships, v_role);
     end if;
 
-    foreach v_schema in array array['private'::name, 'public'::name]
+    v_schemas := case when v_role = 'legal_document_approver'
+      then array['private'::name]
+      else array['private'::name, 'public'::name]
+    end;
+    foreach v_schema in array v_schemas
     loop
       if not pg_catalog.has_schema_privilege(v_role, v_schema, 'CREATE') then
         execute format('grant create on schema %I to %I', v_schema, v_role);
