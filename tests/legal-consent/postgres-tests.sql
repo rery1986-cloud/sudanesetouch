@@ -10,4 +10,19 @@ do $$ begin
  if pg_has_role('authenticated','legal_consent_writer','MEMBER') or pg_has_role('authenticated','legal_document_approver','MEMBER') then raise exception 'authenticated can assume internal role'; end if;
  if not (select relrowsecurity from pg_class where oid='public.terms_acceptances'::regclass) then raise exception 'acceptance RLS disabled'; end if;
  if (select count(*) from pg_policies where schemaname='public' and tablename='terms_acceptances') < 2 then raise exception 'expected owner and writer RLS policies'; end if;
+ if has_table_privilege('anon','public.terms_acceptances','INSERT')
+    or has_table_privilege('anon','public.terms_acceptances','UPDATE')
+    or has_table_privilege('anon','public.terms_acceptances','DELETE')
+    or has_table_privilege('authenticated','public.terms_acceptances','INSERT')
+    or has_table_privilege('authenticated','public.terms_acceptances','UPDATE')
+    or has_table_privilege('authenticated','public.terms_acceptances','DELETE')
+    or has_table_privilege('service_role','public.terms_acceptances','INSERT')
+    or has_table_privilege('service_role','public.terms_acceptances','UPDATE')
+    or has_table_privilege('service_role','public.terms_acceptances','DELETE') then
+   raise exception 'an API role retains direct mutation privileges on legal acceptances';
+ end if;
+ if not exists(select 1 from pg_trigger where tgrelid='public.terms_acceptances'::regclass
+               and tgname='legal_acceptances_immutable' and not tgisinternal) then
+   raise exception 'append-only acceptance trigger is missing';
+ end if;
 end $$;
