@@ -80,7 +80,10 @@ grant select, insert, update on public.legal_document_catalog to legal_document_
 grant select, insert, update on public.legal_document_current to legal_document_approver;
 grant select on public.legal_document_catalog, public.legal_document_current to service_role;
 
--- Writer can inspect only the caller's role and can insert acceptances only for nullif(current_setting('request.jwt.claim.sub', true), '')::uuid.
+-- Writer can inspect only the caller's role and can insert acceptances only for coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+  )::uuid.
 grant select (id, role) on public.profiles to legal_consent_writer;
 grant select on public.terms_acceptances to legal_consent_writer;
 grant insert on public.terms_acceptances to legal_consent_writer;
@@ -98,7 +101,10 @@ create policy legal_current_writer_select on public.legal_document_current
 drop policy if exists profiles_legal_consent_writer_select_own on public.profiles;
 create policy profiles_legal_consent_writer_select_own
   on public.profiles for select to legal_consent_writer
-  using (id = (select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid));
+  using (id = (select coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+  )::uuid));
 
 drop policy if exists legal_catalog_approver_all on public.legal_document_catalog;
 create policy legal_catalog_approver_all
@@ -113,12 +119,18 @@ create policy legal_current_approver_all
 drop policy if exists terms_acceptances_writer_select_own on public.terms_acceptances;
 create policy terms_acceptances_writer_select_own
   on public.terms_acceptances for select to legal_consent_writer
-  using (user_id = (select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid));
+  using (user_id = (select coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+  )::uuid));
 
 drop policy if exists terms_acceptances_writer_insert_own on public.terms_acceptances;
 create policy terms_acceptances_writer_insert_own
   on public.terms_acceptances for insert to legal_consent_writer
-  with check (user_id = (select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid));
+  with check (user_id = (select coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+  )::uuid));
 
 create or replace function private.guard_legal_document_immutability()
 returns trigger
@@ -206,7 +218,10 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_uid uuid := nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+  v_uid uuid := coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+  )::uuid;
   v_role text;
   v_required text[];
   v_key text;
@@ -260,7 +275,7 @@ begin
 end;
 $$;
 comment on function legal_consent_writer.record_legal_acceptances(text[],text) is
-  'Records consent only for the PostgREST JWT subject (request.jwt.claim.sub); version/title/hash are resolved server-side from the current approved catalogue.';
+  'Records consent only for the verified PostgREST JWT subject, preferring request.jwt.claim.sub and falling back to request.jwt.claims.sub; version/title/hash are resolved server-side from the current approved catalogue.';
 revoke all on function legal_consent_writer.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
 grant execute on function legal_consent_writer.record_legal_acceptances(text[],text) to authenticated;
 reset role;
@@ -291,7 +306,10 @@ security definer
 set search_path = ''
 as $status$
 declare
-  v_uid uuid := nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+  v_uid uuid := coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+  )::uuid;
   v_role text;
   v_required text[];
   v_required_json jsonb;
