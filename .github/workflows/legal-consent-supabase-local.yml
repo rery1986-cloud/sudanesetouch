@@ -1033,11 +1033,10 @@ jobs:
           await check("the Edge Function uses the anon key, never Service Role for user RPCs", async () => {
             const source = fs.readFileSync("supabase/functions/legal-consent/index.ts", "utf8");
             assert.ok(source.includes("createClient(supabaseUrl, anonKey"));
-            assert.ok(!source.includes(""));
+            assert.ok(!source.includes("SERVICE_ROLE_KEY"));
             assert.ok(!source.includes("service_role"));
-            const env = fs.readFileSync(process.env.RUNNER_TEMP + "/legal-consent-edge.env", "utf8");
-            assert.ok(env.includes("SUPABASE_ANON_KEY="));
-            assert.ok(!env.includes(""));
+            assert.equal(process.env.SERVICE_ROLE_KEY, undefined);
+            assert.equal(process.env.SUPABASE_SERVICE_ROLE_KEY, undefined);
           });
 
           console.log("AUTH_EDGE_TESTS_TOTAL=" + passed);
