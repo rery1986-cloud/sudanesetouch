@@ -216,6 +216,205 @@ jobs:
           echo "Local DB URL host verified; generated keys are not printed."
           echo "Only the disposable runner's local keys are used below."
 
+      - name: Read-only diagnosis of auth schema and auth.uid ownership, ACL, memberships, and effective postgres privileges
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          # This connection is the disposable Local Stack DB_URL. No API key,
+          # service-role credential, remote project link, or write statement is used.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN READ ONLY;
+
+          \echo '=== CONNECTION IDENTITY (this read-only diagnostic session) ==='
+          SELECT session_user, current_user, current_role,
+                 current_setting('role') AS role_setting,
+                 current_database() AS database_name,
+                 inet_server_addr() AS server_address,
+                 inet_server_port() AS server_port;
+
+          \echo '=== AUTH SCHEMA OWNER AND ROLE ATTRIBUTES ==='
+          SELECT n.nspname AS schema_name,
+                 owner_role.rolname AS owner_name,
+                 owner_role.rolcanlogin, owner_role.rolsuper,
+                 owner_role.rolcreatedb, owner_role.rolcreaterole,
+                 owner_role.rolinherit, owner_role.rolbypassrls,
+                 owner_role.rolreplication, owner_role.rolconnlimit,
+                 owner_role.rolvaliduntil
+          FROM pg_namespace n
+          JOIN pg_roles owner_role ON owner_role.oid = n.nspowner
+          WHERE n.nspname = 'auth';
+
+          \echo '=== AUTH.UID() OWNER, SIGNATURE, LANGUAGE, SECURITY AND ROLE ATTRIBUTES ==='
+          SELECT p.oid::regprocedure AS function_identity,
+                 owner_role.rolname AS owner_name,
+                 owner_role.rolcanlogin, owner_role.rolsuper,
+                 owner_role.rolcreatedb, owner_role.rolcreaterole,
+                 owner_role.rolinherit, owner_role.rolbypassrls,
+                 l.lanname AS language_name,
+                 p.prosecdef AS security_definer,
+                 p.provolatile AS volatility,
+                 p.proconfig AS function_settings,
+                 pg_get_function_result(p.oid) AS result_type
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+          JOIN pg_roles owner_role ON owner_role.oid = p.proowner
+          JOIN pg_language l ON l.oid = p.prolang
+          WHERE n.nspname = 'auth' AND p.proname = 'uid'
+          ORDER BY p.oid::regprocedure::text;
+
+          \echo '=== AUTH SCHEMA ACL (INCLUDING GRANT OPTION; DEFAULT ACL WHEN NULL) ==='
+          SELECT n.nspname AS object_name,
+                 grantor.rolname AS grantor,
+                 CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE grantee.rolname END AS grantee,
+                 x.privilege_type, x.is_grantable
+          FROM pg_namespace n
+          CROSS JOIN LATERAL aclexplode(COALESCE(n.nspacl, acldefault('n', n.nspowner))) x
+          LEFT JOIN pg_roles grantor ON grantor.oid = x.grantor
+          LEFT JOIN pg_roles grantee ON grantee.oid = x.grantee
+          WHERE n.nspname = 'auth'
+          ORDER BY grantee, x.privilege_type, grantor;
+
+          \echo '=== AUTH.UID() ACL (INCLUDING GRANT OPTION; DEFAULT ACL WHEN NULL) ==='
+          SELECT p.oid::regprocedure AS object_name,
+                 grantor.rolname AS grantor,
+                 CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE grantee.rolname END AS grantee,
+                 x.privilege_type, x.is_grantable
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+          CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) x
+          LEFT JOIN pg_roles grantor ON grantor.oid = x.grantor
+          LEFT JOIN pg_roles grantee ON grantee.oid = x.grantee
+          WHERE n.nspname = 'auth' AND p.proname = 'uid'
+          ORDER BY object_name::text, grantee, x.privilege_type, grantor;
+
+          \echo '=== POSTGRES ROLE ATTRIBUTES ==='
+          SELECT rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole,
+                 rolinherit, rolbypassrls, rolreplication, rolconnlimit
+          FROM pg_roles WHERE rolname = 'postgres';
+
+          \echo '=== DIRECT AND INDIRECT MEMBERSHIP PATHS: POSTGRES TO AUTH SCHEMA OWNER ==='
+          WITH RECURSIVE
+          targets AS (
+            SELECT 'auth_schema_owner'::text AS target_kind, n.nspowner AS target_oid
+            FROM pg_namespace n WHERE n.nspname = 'auth'
+          ),
+          walk AS (
+            SELECT t.target_kind, t.target_oid, m.roleid AS reached_oid,
+                   ARRAY[(SELECT oid FROM pg_roles WHERE rolname='postgres'), m.roleid]::oid[] AS role_path,
+                   ARRAY[m.admin_option]::boolean[] AS admin_path,
+                   ARRAY[m.inherit_option]::boolean[] AS inherit_path,
+                   ARRAY[m.set_option]::boolean[] AS set_path,
+                   1 AS depth
+            FROM targets t
+            JOIN pg_auth_members m
+              ON m.member = (SELECT oid FROM pg_roles WHERE rolname='postgres')
+            UNION ALL
+            SELECT w.target_kind, w.target_oid, m.roleid,
+                   w.role_path || m.roleid,
+                   w.admin_path || m.admin_option,
+                   w.inherit_path || m.inherit_option,
+                   w.set_path || m.set_option,
+                   w.depth + 1
+            FROM walk w
+            JOIN pg_auth_members m ON m.member = w.reached_oid
+            WHERE NOT m.roleid = ANY(w.role_path)
+              AND w.depth < 32
+          )
+          SELECT target_kind, pg_get_userbyid(target_oid) AS target_owner,
+                 array_to_string(ARRAY(SELECT rolname FROM unnest(role_path) oid
+                                       JOIN pg_roles r ON r.oid=oid), ' -> ') AS membership_path,
+                 depth, admin_path, inherit_path, set_path
+          FROM walk
+          WHERE reached_oid = target_oid
+          ORDER BY depth, membership_path;
+
+          \echo '=== DIRECT AND INDIRECT MEMBERSHIP PATHS: POSTGRES TO AUTH.UID() OWNER ==='
+          WITH RECURSIVE
+          targets AS (
+            SELECT 'auth_uid_owner'::text AS target_kind, p.proowner AS target_oid
+            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+            WHERE n.nspname='auth' AND p.proname='uid'
+          ),
+          walk AS (
+            SELECT t.target_kind, t.target_oid, m.roleid AS reached_oid,
+                   ARRAY[(SELECT oid FROM pg_roles WHERE rolname='postgres'), m.roleid]::oid[] AS role_path,
+                   ARRAY[m.admin_option]::boolean[] AS admin_path,
+                   ARRAY[m.inherit_option]::boolean[] AS inherit_path,
+                   ARRAY[m.set_option]::boolean[] AS set_path,
+                   1 AS depth
+            FROM targets t
+            JOIN pg_auth_members m
+              ON m.member = (SELECT oid FROM pg_roles WHERE rolname='postgres')
+            UNION ALL
+            SELECT w.target_kind, w.target_oid, m.roleid,
+                   w.role_path || m.roleid,
+                   w.admin_path || m.admin_option,
+                   w.inherit_path || m.inherit_option,
+                   w.set_path || m.set_option,
+                   w.depth + 1
+            FROM walk w
+            JOIN pg_auth_members m ON m.member = w.reached_oid
+            WHERE NOT m.roleid = ANY(w.role_path)
+              AND w.depth < 32
+          )
+          SELECT target_kind, pg_get_userbyid(target_oid) AS target_owner,
+                 array_to_string(ARRAY(SELECT r.rolname FROM unnest(role_path) AS path_oid(oid)
+                                       JOIN pg_roles r ON r.oid=path_oid.oid), ' -> ') AS membership_path,
+                 depth, admin_path, inherit_path, set_path
+          FROM walk
+          WHERE reached_oid = target_oid
+          ORDER BY depth, membership_path;
+
+          \echo '=== ALL DIRECT MEMBERSHIPS GRANTED TO POSTGRES (ROLE OPTIONS) ==='
+          SELECT granted.rolname AS granted_role,
+                 member.rolname AS member_role,
+                 m.admin_option, m.inherit_option, m.set_option
+          FROM pg_auth_members m
+          JOIN pg_roles granted ON granted.oid=m.roleid
+          JOIN pg_roles member ON member.oid=m.member
+          WHERE member.rolname='postgres'
+          ORDER BY granted.rolname;
+
+          \echo '=== EFFECTIVE PRIVILEGES OF POSTGRES AS ITSELF (NO SET ROLE) ==='
+          SELECT
+            has_schema_privilege('postgres','auth','USAGE') AS auth_usage,
+            has_schema_privilege('postgres','auth','CREATE') AS auth_create,
+            has_function_privilege('postgres','auth.uid()','EXECUTE') AS auth_uid_execute,
+            pg_has_role('postgres', n.nspowner, 'MEMBER') AS postgres_member_of_auth_schema_owner,
+            pg_has_role('postgres', n.nspowner, 'USAGE') AS postgres_inherits_auth_schema_owner_privileges,
+            pg_has_role('postgres', n.nspowner, 'SET') AS postgres_can_set_role_auth_schema_owner,
+            pg_has_role('postgres', p.proowner, 'MEMBER') AS postgres_member_of_auth_uid_owner,
+            pg_has_role('postgres', p.proowner, 'USAGE') AS postgres_inherits_auth_uid_owner_privileges,
+            pg_has_role('postgres', p.proowner, 'SET') AS postgres_can_set_role_auth_uid_owner,
+            (SELECT rolsuper FROM pg_roles WHERE rolname='postgres') AS postgres_is_superuser
+          FROM pg_namespace n
+          CROSS JOIN pg_proc p
+          JOIN pg_namespace fn ON fn.oid=p.pronamespace
+          WHERE n.nspname='auth' AND fn.nspname='auth' AND p.proname='uid';
+
+          \echo '=== GRANT OPTION DIRECTLY HELD BY POSTGRES (NOT INFERRED FROM MEMBERSHIP) ==='
+          SELECT 'schema auth' AS object_name, x.privilege_type, x.is_grantable,
+                 grantor.rolname AS grantor
+          FROM pg_namespace n
+          CROSS JOIN LATERAL aclexplode(COALESCE(n.nspacl, acldefault('n',n.nspowner))) x
+          LEFT JOIN pg_roles grantor ON grantor.oid=x.grantor
+          WHERE n.nspname='auth'
+            AND x.grantee=(SELECT oid FROM pg_roles WHERE rolname='postgres')
+          UNION ALL
+          SELECT p.oid::regprocedure::text, x.privilege_type, x.is_grantable,
+                 grantor.rolname
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid=p.pronamespace
+          CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f',p.proowner))) x
+          LEFT JOIN pg_roles grantor ON grantor.oid=x.grantor
+          WHERE n.nspname='auth' AND p.proname='uid'
+            AND x.grantee=(SELECT oid FROM pg_roles WHERE rolname='postgres');
+
+          COMMIT;
+          SQL
+          echo "Read-only auth ownership/ACL/membership/privilege diagnosis completed."
+
       - name: Audit legal function owners, role membership, SECURITY DEFINER, search_path and RLS
         shell: bash
         run: |
