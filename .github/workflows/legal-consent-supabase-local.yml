@@ -13,6 +13,7 @@ on:
       - "assets/js/terms-consent.js"
       - "tests/legal-consent/integrity-test.mjs"
       - "tests/legal-consent/legacy-metadata-tests.sql"
+      - "tests/platform/route-regression.mjs"
   workflow_dispatch:
 
 permissions:
@@ -63,6 +64,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Audit existing platform route wiring without production data
+        run: node tests/platform/route-regression.mjs
 
       - name: Install the pinned Supabase CLI
         uses: supabase/setup-cli@v3
