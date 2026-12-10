@@ -890,6 +890,7 @@ jobs:
           export API_URL ANON_KEY DB_URL
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
+          import fs from "node:fs";
 
           const api = process.env.API_URL;
           const anon = process.env.ANON_KEY;
