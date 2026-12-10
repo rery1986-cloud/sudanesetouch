@@ -22,3 +22,16 @@ async function fetchHomeBrandsData() {
     ((await supabaseClient.rpc("stores_rating_summary", { p_merchant_ids: merchantsResult.data.map(m => m.id) }).catch(() => ({ data: null }))).data || {});
   return { merchantsResult, ratings };
 }
+
+/* Storefront search and filters; DOM rendering stays in index.html. */
+function filterShopProducts(products, options) {
+  const { merchantId, category, countryCode, queryTokens, categoryOf, countryCodeOf, normalize, countryNameOf } = options;
+  return (products || []).filter(p =>
+    (!merchantId || p.merchant_id === merchantId) &&
+    (!category || categoryOf(p) === category) &&
+    (!countryCode || countryCodeOf(p) === countryCode) &&
+    (!(queryTokens || []).length || (hay => queryTokens.every(token => hay.includes(token)))(
+      normalize([p.name, p.category, p.description, p.merchantName, p.merchantCity, p.merchantDistrict, countryNameOf(countryCodeOf(p))].join(" "))
+    ))
+  );
+}

@@ -921,7 +921,7 @@
       if (shopCat === "براندات" && !appState.shopMerchant && supabaseClient) { drawShopBrands(grid); return; }
       const q = (document.getElementById("shopSearch")?.value || "").trim().toLowerCase();
       const qt = normAr(q).split(/\s+/).filter(Boolean); const cSel = document.getElementById("shopCountry")?.value || "";
-      const list = shopData.filter(p => (!appState.shopMerchant || p.merchant_id === appState.shopMerchant) && (!shopCat || shopCatOf(p) === shopCat) && (!cSel || shopCountryCode(p) === cSel) && (!qt.length || (hay => qt.every(t => hay.includes(t)))(normAr([p.name, p.category, p.description, p.merchantName, p.merchantCity, p.merchantDistrict, (COUNTRIES_DATA[shopCountryCode(p)] || {}).name].join(" ")))));
+      const list = filterShopProducts(shopData, { merchantId: appState.shopMerchant, category: shopCat, countryCode: cSel, queryTokens: qt, categoryOf: shopCatOf, countryCodeOf: shopCountryCode, normalize: normAr, countryNameOf: code => (COUNTRIES_DATA[code] || {}).name });
       drawShopHead();
       grid.innerHTML = soldLast(featSort(shopCountrySort(list))).map(p => `
         <div class="glass-card rounded-2xl overflow-hidden flex flex-col${p.status === "sold" ? " opacity-60" : ""}">
