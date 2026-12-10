@@ -638,9 +638,9 @@ jobs:
           B_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$B_EMAIL\",\"password\":\"$B_PASSWORD\"}")
           C_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$C_EMAIL\",\"password\":\"$C_PASSWORD\"}")
 
-          A_ID=$(jq -r '.id // empty' <<< "$A_USER")
-          B_ID=$(jq -r '.id // empty' <<< "$B_USER")
-          C_ID=$(jq -r '.id // empty' <<< "$C_USER")
+          A_ID=$(jq -r '.user.id // .id // empty' <<< "$A_USER")
+          B_ID=$(jq -r '.user.id // .id // empty' <<< "$B_USER")
+          C_ID=$(jq -r '.user.id // .id // empty' <<< "$C_USER")
           test -n "$A_ID" && test -n "$B_ID" && test -n "$C_ID"
 
           A_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$A_EMAIL\",\"password\":\"$A_PASSWORD\"}")
