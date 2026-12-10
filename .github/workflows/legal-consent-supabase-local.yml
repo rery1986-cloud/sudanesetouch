@@ -642,7 +642,7 @@ jobs:
           psql "$DB_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT count(*) FROM public.terms_acceptances) <> 50 THEN RAISE EXCEPTION 'historical rows changed during migrations'; END IF; IF (SELECT count(*) FROM public.legal_document_catalog WHERE document_status='draft') <> 7 THEN RAISE EXCEPTION 'expected seven draft documents'; END IF; END \$\$;"
           echo "Seven canonical documents seeded as draft; 50 synthetic legacy rows remain."
 
-      - name: Create three real Auth users and obtain password-grant JWTs
+      - name: Create four real Auth users and obtain password-grant JWTs
         shell: bash
         run: |
           set -euo pipefail
@@ -657,27 +657,33 @@ jobs:
           A_EMAIL="lamsa-a@local.test"
           B_EMAIL="lamsa-b@local.test"
           C_EMAIL="lamsa-c@local.test"
+          D_EMAIL="lamsa-d@local.test"
           A_PASSWORD="Local-Only-Test-A-2026!"
           B_PASSWORD="Local-Only-Test-B-2026!"
           C_PASSWORD="Local-Only-Test-C-2026!"
+          D_PASSWORD="Local-Only-Test-D-2026!"
 
           A_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$A_EMAIL\",\"password\":\"$A_PASSWORD\"}")
           B_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$B_EMAIL\",\"password\":\"$B_PASSWORD\"}")
           C_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$C_EMAIL\",\"password\":\"$C_PASSWORD\"}")
+          D_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$D_EMAIL\",\"password\":\"$D_PASSWORD\"}")
 
           A_ID=$(jq -r '.user.id // .id // empty' <<< "$A_USER")
           B_ID=$(jq -r '.user.id // .id // empty' <<< "$B_USER")
           C_ID=$(jq -r '.user.id // .id // empty' <<< "$C_USER")
-          test -n "$A_ID" && test -n "$B_ID" && test -n "$C_ID"
+          D_ID=$(jq -r '.user.id // .id // empty' <<< "$D_USER")
+          test -n "$A_ID" && test -n "$B_ID" && test -n "$C_ID" && test -n "$D_ID"
 
           A_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$A_EMAIL\",\"password\":\"$A_PASSWORD\"}")
           B_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$B_EMAIL\",\"password\":\"$B_PASSWORD\"}")
           C_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$C_EMAIL\",\"password\":\"$C_PASSWORD\"}")
+          D_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$D_EMAIL\",\"password\":\"$D_PASSWORD\"}")
 
           A_TOKEN=$(jq -r '.access_token // empty' <<< "$A_LOGIN")
           B_TOKEN=$(jq -r '.access_token // empty' <<< "$B_LOGIN")
           C_TOKEN=$(jq -r '.access_token // empty' <<< "$C_LOGIN")
-          test -n "$A_TOKEN" && test -n "$B_TOKEN" && test -n "$C_TOKEN"
+          D_TOKEN=$(jq -r '.access_token // empty' <<< "$D_LOGIN")
+          test -n "$A_TOKEN" && test -n "$B_TOKEN" && test -n "$C_TOKEN" && test -n "$D_TOKEN"
 
           # Verify token subject and local Auth /user identity separately for each signup.
           verify_auth_user() {
@@ -690,27 +696,33 @@ jobs:
           verify_auth_user A "$A_ID" "$A_TOKEN"
           verify_auth_user B "$B_ID" "$B_TOKEN"
           verify_auth_user C "$C_ID" "$C_TOKEN"
+          verify_auth_user D "$D_ID" "$D_TOKEN"
 
-          psql "$DB_URL" -v ON_ERROR_STOP=1 -v user_a="$A_ID" -v user_b="$B_ID" -v user_c="$C_ID" <<'SQL'
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -v user_a="$A_ID" -v user_b="$B_ID" -v user_c="$C_ID" -v user_d="$D_ID" <<'SQL'
           insert into public.profiles(id,role) values
             (:'user_a'::uuid,'client'),
             (:'user_b'::uuid,'merchant'),
-            (:'user_c'::uuid,'client');
+            (:'user_c'::uuid,'client'),
+            (:'user_d'::uuid,'client');
           SQL
 
           {
             echo "TEST_USER_A_ID=$A_ID"
             echo "TEST_USER_B_ID=$B_ID"
             echo "TEST_USER_C_ID=$C_ID"
+            echo "TEST_USER_D_ID=$D_ID"
             echo "TEST_USER_A_EMAIL=$A_EMAIL"
             echo "TEST_USER_B_EMAIL=$B_EMAIL"
             echo "TEST_USER_C_EMAIL=$C_EMAIL"
+            echo "TEST_USER_D_EMAIL=$D_EMAIL"
             echo "TEST_USER_A_PASSWORD=$A_PASSWORD"
             echo "TEST_USER_B_PASSWORD=$B_PASSWORD"
             echo "TEST_USER_C_PASSWORD=$C_PASSWORD"
+            echo "TEST_USER_D_PASSWORD=$D_PASSWORD"
             echo "TEST_USER_A_TOKEN=$A_TOKEN"
             echo "TEST_USER_B_TOKEN=$B_TOKEN"
             echo "TEST_USER_C_TOKEN=$C_TOKEN"
+            echo "TEST_USER_D_TOKEN=$D_TOKEN"
           } >> "$GITHUB_ENV"
 
       - name: Verify JWT-subject-based consent RPC and execute it as the Auth JWT user
