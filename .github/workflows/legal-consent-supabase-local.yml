@@ -1250,6 +1250,78 @@ jobs:
           cd "$RUNNER_TEMP/lamsa-browser-runtime"
           node browser-test.mjs
 
+      - name: Verify a newly approved version is requested and stored without rewriting history
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          # Create and approve a second Terms version only inside this disposable Local Stack.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $version_fixture$
+          DECLARE
+            v_old_version text;
+            v_new_version text;
+            v_title text;
+            v_content text;
+            v_hash text;
+          BEGIN
+            SELECT c.document_version, c.document_title, c.canonical_content
+              INTO v_old_version, v_title, v_content
+              FROM public.legal_document_current cur
+              JOIN public.legal_document_catalog c
+                ON c.document_type=cur.document_type AND c.document_version=cur.document_version
+             WHERE cur.document_type='terms' AND c.document_status='approved';
+            v_new_version := v_old_version || '-next';
+            v_content := replace(v_content,
+              '"document_version":"' || v_old_version || '"',
+              '"document_version":"' || v_new_version || '"');
+            v_hash := encode(extensions.digest(convert_to(v_content,'UTF8'),'sha256'),'hex');
+            INSERT INTO public.legal_document_catalog(
+              document_type,document_version,document_title,document_status,canonical_content,content_hash
+            ) VALUES ('terms',v_new_version,v_title,'draft',v_content,v_hash);
+          END
+          $version_fixture$;
+          SET ROLE legal_document_approver;
+          SELECT legal_document_approver.approve_legal_document(
+            'terms',
+            (SELECT document_version FROM public.legal_document_catalog
+             WHERE document_type='terms' AND document_version LIKE '%-next' ORDER BY created_at DESC LIMIT 1)
+          );
+          RESET ROLE;
+          SQL
+          psql "$DB_URL" -c "notify pgrst, 'reload schema';"
+          export API_URL ANON_KEY TEST_USER_A_ID TEST_USER_A_TOKEN
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import {createHash} from "node:crypto";
+          const api=process.env.API_URL, anon=process.env.ANON_KEY, uid=process.env.TEST_USER_A_ID, token=process.env.TEST_USER_A_TOKEN;
+          const headers={apikey:anon,Authorization:"Bearer "+token,"Content-Type":"application/json"};
+          const edge=async body=>{
+            const r=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers,body:JSON.stringify(body)});
+            const data=await r.json(); assert.equal(r.status,200,JSON.stringify(data)); return data;
+          };
+          const before=await edge({action:"status"});
+          assert.equal(before.role,"client");
+          assert.deepEqual(before.missing.map(d=>d.key),["terms"]);
+          const current=before.required.find(d=>d.key==="terms");
+          assert.ok(current.version.endsWith("-next"));
+          const accepted=await edge({action:"accept",doc_types:["terms"]});
+          assert.equal(accepted.saved_count,1);
+          assert.equal(accepted.missing.length,0);
+          const rowsResponse=await fetch(api+"/rest/v1/terms_acceptances?select=doc_type,version,document_title,document_hash&user_id=eq."+uid+"&doc_type=eq.terms",{headers});
+          assert.equal(rowsResponse.status,200);
+          const rows=await rowsResponse.json();
+          assert.equal(rows.length,2,"the old acceptance must remain alongside the new version");
+          assert.ok(rows.some(row=>row.version!==current.version));
+          const latest=rows.find(row=>row.version===current.version);
+          assert.ok(latest);
+          assert.equal(latest.document_title,current.title);
+          assert.equal(latest.document_hash,createHash("sha256").update(current.content,"utf8").digest("hex"));
+          console.log("VERSION_ROLLOVER_TESTS_TOTAL=7");
+          console.log("VERSION_ROLLOVER_TESTS_FAILED=0");
+          console.log("PASS — only the new approved version is requested; exact server version/hash is stored; prior acceptance remains unchanged.");
+          NODE
+
       - name: Publish test summary
         if: always()
         shell: bash
@@ -1260,7 +1332,7 @@ jobs:
             echo "- Runner: GitHub-hosted Ubuntu with Docker."
             echo "- Supabase CLI: 2.84.2 (pinned)."
             echo "- Stack: local Postgres, Auth, Kong, PostgREST, Edge Runtime."
-            echo "- Legal migrations: only the two requested migrations, plus a disposable test-only baseline."
+            echo "- Legal migrations: three legal migrations, plus a disposable test-only baseline."
             echo "- Edge RPC credentials: local anon key + each real Auth JWT; no Service Role key is passed to the function."
             echo "- Browser: actual assets/js/terms-consent.js in Playwright with the local Supabase JS client."
             echo "- No remote project link, production secret, production database, merge, or deployment is used."
