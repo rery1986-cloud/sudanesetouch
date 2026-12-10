@@ -133,10 +133,13 @@ async function handleRequest(req: Request): Promise<Response> {
       }, 409);
     }
     if (outstandingApproved.length === 0) {
-      return json({
-        error: "Consent for the selected approved document version has already been recorded",
-        code: "CONSENT_ALREADY_RECORDED",
-      }, 409);
+      if (isValidDocSelection(role, selected, approvedRequired)) {
+        return json({
+          error: "Consent for the selected approved document version has already been recorded",
+          code: "CONSENT_ALREADY_RECORDED",
+        }, 409);
+      }
+      return json({ error: "Selection must include exactly the outstanding approved documents" }, 400);
     }
     if (!isValidDocSelection(role, selected, outstandingApproved)) {
       return json({ error: "Selection must include exactly the outstanding approved documents" }, 400);
