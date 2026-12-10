@@ -810,27 +810,30 @@ jobs:
         run: |
           set -euo pipefail
           source "$RUNNER_TEMP/supabase-local.env"
-          # Edge Runtime is inside the same isolated Docker network; kong:8000
-          # is the local Kong service, not a hosted Supabase endpoint.
-          cat > "$RUNNER_TEMP/legal-consent-edge.env" <<EOF
-          SUPABASE_URL=http://kong:8000
-          SUPABASE_ANON_KEY=$ANON_KEY
-          EOF
+          # The CLI supplies its local project defaults; export the in-network
+          # Kong URL and local anon key directly to the runtime process.
+          export SUPABASE_URL=http://kong:8000
+          export SUPABASE_ANON_KEY="$ANON_KEY"
           cd "$WORKDIR"
-          supabase functions serve legal-consent --no-verify-jwt --env-file "$RUNNER_TEMP/legal-consent-edge.env" > "$RUNNER_TEMP/legal-consent-edge.log" 2>&1 &
+          supabase functions serve legal-consent --no-verify-jwt --debug > "$RUNNER_TEMP/legal-consent-edge.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/legal-consent-edge.pid"
           ready=false
           for i in $(seq 1 60); do
             code=$(curl -sS -o "$RUNNER_TEMP/edge-probe.txt" -w "%{http_code}" -X POST "$API_URL/functions/v1/legal-consent" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d '{"action":"status"}' || true)
-            if [ "$code" = "401" ]; then ready=true; break; fi
+            if [ "$code" = "401" ] && jq -e '.error == "Authentication required"' "$RUNNER_TEMP/edge-probe.txt" >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
             sleep 2
           done
           if [ "$ready" != true ]; then
-            cat "$RUNNER_TEMP/legal-consent-edge.log"
-            echo "The actual Edge Function did not return its expected unauthenticated 401."
+            cat "$RUNNER_TEMP/edge-probe.txt" || true
+            cat "$RUNNER_TEMP/legal-consent-edge.log" || true
+            for id in $(docker ps -aq --filter name=edge); do docker logs "$id" 2>&1 | tail -100; done
+            echo "The Edge Function runtime did not return its own unauthenticated response."
             exit 1
           fi
-          echo "Edge Function is serving through the local Supabase Functions endpoint."
+          echo "Edge Function code is executing through the local Supabase Functions endpoint."
 
       - name: Verify draft rejection through the actual Edge Function before approval
         shell: bash
@@ -838,6 +841,7 @@ jobs:
           set -euo pipefail
           source "$RUNNER_TEMP/supabase-local.env"
           export API_URL ANON_KEY
+          set +e
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
           const api=process.env.API_URL, anon=process.env.ANON_KEY, token=process.env.TEST_USER_A_TOKEN;
@@ -860,6 +864,14 @@ jobs:
           console.log("DRAFT_EDGE_TESTS_FAILED=0");
           console.log("PASS — draft status and draft acceptance rejection both traversed the running Edge Function.");
           NODE
+          draft_exit=$?
+          set -e
+          if [ "$draft_exit" -ne 0 ]; then
+            echo "--- Edge Function debug log ---"
+            cat "$RUNNER_TEMP/legal-consent-edge.log" || true
+            for id in $(docker ps -aq --filter name=edge); do docker logs "$id" 2>&1 | tail -100; done
+            exit "$draft_exit"
+          fi
 
       - name: Approve canonical documents using the restricted approver role
         shell: bash
