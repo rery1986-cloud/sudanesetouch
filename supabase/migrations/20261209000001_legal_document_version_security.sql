@@ -87,6 +87,10 @@ grant select on public.legal_document_catalog, public.legal_document_current to 
 
 -- Writer inserts only for the verified JWT subject (request.jwt.claim.sub or request.jwt.claims.sub).
 grant select (id, role) on public.profiles to legal_consent_writer;
+-- Acceptance records are append-only. API roles cannot mutate or inject rows directly;
+-- only the JWT-bound writer receives INSERT, through the validated RPC below.
+revoke insert, update, delete, truncate, references, trigger
+  on public.terms_acceptances from public, anon, authenticated, service_role;
 grant select on public.terms_acceptances to legal_consent_writer;
 grant insert on public.terms_acceptances to legal_consent_writer;
 grant select (document_type, document_version, document_title, document_status, content_hash)
@@ -477,4 +481,22 @@ comment on table public.legal_document_catalog is
 comment on table public.legal_document_current is
   'One explicit current approved version per document type.';
 
+
+
+-- A saved acceptance is a historical assertion and must never be rewritten or
+-- deleted to make it appear that the user accepted a different document version.
+create or replace function private.guard_legal_acceptance_immutability()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  raise exception 'saved legal acceptances are immutable' using errcode = '55000';
+end;
+$$;
+revoke all on function private.guard_legal_acceptance_immutability() from public, anon, authenticated, service_role;
+drop trigger if exists legal_acceptances_immutable on public.terms_acceptances;
+create trigger legal_acceptances_immutable
+before update or delete on public.terms_acceptances
+for each row execute function private.guard_legal_acceptance_immutability();
 commit;
