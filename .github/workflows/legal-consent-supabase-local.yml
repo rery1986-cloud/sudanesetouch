@@ -19,7 +19,7 @@ permissions:
 jobs:
   supabase-auth-edge-browser:
     name: Supabase Local Auth → Edge Function → PostgreSQL + Playwright
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
 
     steps:
