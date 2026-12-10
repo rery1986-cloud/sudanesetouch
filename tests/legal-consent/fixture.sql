@@ -11,12 +11,29 @@ do $$ begin
 end $$;
 grant anon, authenticated, service_role to authenticator;
 create or replace function auth.uid() returns uuid language sql stable
-as $$
+as $
   select coalesce(
     nullif(current_setting('request.jwt.claim.sub', true), ''),
     nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
   )::uuid
-$$;
+$;
+
+-- PostgREST v12 exposes the verified JWT as request.jwt.claims. The production
+-- consent routines deliberately use Supabase's request.jwt.claim.sub GUC, so
+-- this test-only pre-request hook maps the verified sub claim into that GUC.
+create or replace function public.set_test_jwt_subject()
+returns void
+language plpgsql
+set search_path = ''
+as $
+declare
+  v_claims jsonb;
+begin
+  v_claims := nullif(current_setting('request.jwt.claims', true), '')::jsonb;
+  perform set_config('request.jwt.claim.sub', coalesce(v_claims ->> 'sub', ''), true);
+end
+$;
+grant execute on function public.set_test_jwt_subject() to anon, authenticated, service_role;
 create table public.profiles(id uuid primary key, role text not null);
 create table public.terms_acceptances(
  id uuid primary key default gen_random_uuid(),
