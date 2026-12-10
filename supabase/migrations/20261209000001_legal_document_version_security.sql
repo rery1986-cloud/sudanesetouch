@@ -46,15 +46,14 @@ alter table public.legal_document_current enable row level security;
 revoke all on public.legal_document_catalog, public.legal_document_current from public, anon, authenticated, service_role;
 
 grant usage on schema public to legal_consent_writer, legal_document_approver;
-grant usage on schema auth, extensions to legal_consent_writer, legal_document_approver;
-grant execute on function auth.uid() to legal_consent_writer;
+grant usage on schema extensions to legal_document_approver;
 grant execute on function extensions.digest(bytea, text) to legal_document_approver;
 grant select on public.legal_document_catalog, public.legal_document_current to legal_consent_writer;
 grant select, insert, update on public.legal_document_catalog to legal_document_approver;
 grant select, insert, update on public.legal_document_current to legal_document_approver;
 grant select on public.legal_document_catalog, public.legal_document_current to service_role;
 
--- Writer can inspect only the caller's role and can insert acceptances only for auth.uid().
+-- Writer can inspect only the caller's role and can insert acceptances only for nullif(current_setting('request.jwt.claim.sub', true), '')::uuid.
 grant select (id, role) on public.profiles to legal_consent_writer;
 grant select on public.terms_acceptances to legal_consent_writer;
 grant insert on public.terms_acceptances to legal_consent_writer;
@@ -72,7 +71,7 @@ create policy legal_current_writer_select on public.legal_document_current
 drop policy if exists profiles_legal_consent_writer_select_own on public.profiles;
 create policy profiles_legal_consent_writer_select_own
   on public.profiles for select to legal_consent_writer
-  using (id = (select auth.uid()));
+  using (id = (select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid));
 
 drop policy if exists legal_catalog_approver_all on public.legal_document_catalog;
 create policy legal_catalog_approver_all
@@ -87,12 +86,12 @@ create policy legal_current_approver_all
 drop policy if exists terms_acceptances_writer_select_own on public.terms_acceptances;
 create policy terms_acceptances_writer_select_own
   on public.terms_acceptances for select to legal_consent_writer
-  using (user_id = (select auth.uid()));
+  using (user_id = (select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid));
 
 drop policy if exists terms_acceptances_writer_insert_own on public.terms_acceptances;
 create policy terms_acceptances_writer_insert_own
   on public.terms_acceptances for insert to legal_consent_writer
-  with check (user_id = (select auth.uid()));
+  with check (user_id = (select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid));
 
 create or replace function private.guard_legal_document_immutability()
 returns trigger
@@ -178,7 +177,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid := nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
   v_role text;
   v_required text[];
   v_key text;
@@ -232,13 +231,13 @@ begin
 end;
 $$;
 comment on function private.record_legal_acceptances(text[],text) is
-  'Records consent for auth.uid() only; version/title/hash are resolved server-side from the current approved catalogue.';
+  'Records consent only for the PostgREST JWT subject (request.jwt.claim.sub); version/title/hash are resolved server-side from the current approved catalogue.';
 -- Ownership transfer is performed together below after all function definitions.
 revoke all on function private.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
 -- The private writer function is callable only by its owner, legal_consent_writer.
 
 -- Public PostgREST entry point. SECURITY DEFINER owner is the restricted
--- legal_consent_writer role (not postgres); auth.uid() reads the original JWT claim.
+-- legal_consent_writer role (not postgres); nullif(current_setting('request.jwt.claim.sub', true), '')::uuid reads the original JWT claim.
 create or replace function public.record_legal_acceptances(
   p_document_types text[],
   p_source text default 'login_gate'
@@ -261,7 +260,7 @@ security definer
 set search_path = ''
 as $status$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid := nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
   v_role text;
   v_required text[];
   v_required_json jsonb;
