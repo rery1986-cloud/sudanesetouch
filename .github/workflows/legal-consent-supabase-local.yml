@@ -491,19 +491,17 @@ jobs:
             FROM pg_proc p
             JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE (n.nspname, p.proname) IN (
-              ('private','approve_legal_document'),
-              ('private','record_legal_acceptances'),
-              ('public','record_legal_acceptances'),
-              ('private','get_legal_consent_status'),
-              ('public','get_legal_consent_status')
+              ('legal_document_approver','approve_legal_document'),
+              ('legal_consent_writer','record_legal_acceptances'),
+              ('legal_consent_writer','get_legal_consent_status')
             )
             AND p.prosecdef
             AND p.proconfig @> ARRAY['search_path=""']::text[]
             AND pg_get_userbyid(p.proowner) =
               CASE WHEN n.nspname='private' AND p.proname='approve_legal_document'
                    THEN 'legal_document_approver' ELSE 'legal_consent_writer' END;
-            IF v_count <> 5 THEN
-              RAISE EXCEPTION 'expected 5 correctly-owned SECURITY DEFINER functions with empty search_path; found %', v_count;
+            IF v_count <> 3 THEN
+              RAISE EXCEPTION 'expected 3 correctly-owned SECURITY DEFINER functions with empty search_path; found %', v_count;
             END IF;
           END $$;
 
@@ -530,7 +528,20 @@ jobs:
                OR has_schema_privilege('legal_document_approver','public','CREATE')
                OR has_schema_privilege('legal_consent_writer','private','CREATE')
                OR has_schema_privilege('legal_consent_writer','public','CREATE') THEN
-              RAISE EXCEPTION 'temporary schema CREATE permission was not revoked';
+              RAISE EXCEPTION 'legal role has CREATE on a shared schema';
+            END IF;
+            IF (SELECT nspowner FROM pg_namespace WHERE nspname='legal_document_approver')
+                 <> (SELECT oid FROM pg_roles WHERE rolname='legal_document_approver')
+               OR (SELECT nspowner FROM pg_namespace WHERE nspname='legal_consent_writer')
+                 <> (SELECT oid FROM pg_roles WHERE rolname='legal_consent_writer') THEN
+              RAISE EXCEPTION 'dedicated legal schemas are not owned by restricted roles';
+            END IF;
+            IF EXISTS (
+              SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+              WHERE n.nspname='public' AND p.proname IN ('record_legal_acceptances','get_legal_consent_status')
+                AND p.prosecdef
+            ) THEN
+              RAISE EXCEPTION 'public RPC wrappers must be SECURITY INVOKER';
             END IF;
             IF EXISTS (
               SELECT 1 FROM pg_auth_members m
@@ -584,10 +595,10 @@ jobs:
                  p.prosecdef AS security_definer, p.proconfig AS function_settings
           FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
           WHERE (n.nspname, p.proname) IN (
-            ('private','approve_legal_document'),
-            ('private','record_legal_acceptances'),
+            ('legal_document_approver','approve_legal_document'),
+            ('legal_consent_writer','record_legal_acceptances'),
+            ('legal_consent_writer','get_legal_consent_status'),
             ('public','record_legal_acceptances'),
-            ('private','get_legal_consent_status'),
             ('public','get_legal_consent_status')
           )
           ORDER BY n.nspname,p.proname;
@@ -704,10 +715,13 @@ jobs:
 
           SELECT 'auth' AS schema_name,
                  has_schema_privilege('legal_consent_writer','auth','USAGE') AS writer_auth_usage,
-                 has_function_privilege('legal_consent_writer','auth.uid()','EXECUTE') AS writer_auth_uid_execute,
+                 EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f',p.proowner))) acl
+                   WHERE n.nspname='auth' AND p.proname='uid'
+                     AND acl.grantee=(SELECT oid FROM pg_roles WHERE rolname='legal_consent_writer')) AS writer_direct_auth_uid_execute,
                  has_function_privilege('authenticated','auth.uid()','EXECUTE') AS authenticated_auth_uid_execute,
                  (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-                   WHERE n.nspname IN ('private','public')
+                   WHERE n.nspname IN ('legal_consent_writer','public')
                      AND p.proname IN ('record_legal_acceptances','get_legal_consent_status')
                      AND pg_get_functiondef(p.oid) LIKE '%request.jwt.claim.sub%'
                      AND pg_get_functiondef(p.oid) NOT LIKE '%auth.uid()%') AS jwt_subject_function_definitions;
@@ -716,12 +730,15 @@ jobs:
           DECLARE v_count integer;
           BEGIN
             IF has_schema_privilege('legal_consent_writer','auth','USAGE')
-               OR has_function_privilege('legal_consent_writer','auth.uid()','EXECUTE') THEN
+               OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                 CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f',p.proowner))) acl
+                 WHERE n.nspname='auth' AND p.proname='uid'
+                   AND acl.grantee=(SELECT oid FROM pg_roles WHERE rolname='legal_consent_writer')) THEN
               RAISE EXCEPTION 'legal_consent_writer must not depend on auth schema usage or auth.uid execute';
             END IF;
             SELECT count(*) INTO v_count
             FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-            WHERE n.nspname IN ('private','public')
+            WHERE n.nspname = 'legal_consent_writer'
               AND p.proname IN ('record_legal_acceptances','get_legal_consent_status')
               AND pg_get_functiondef(p.oid) LIKE '%request.jwt.claim.sub%'
               AND pg_get_functiondef(p.oid) NOT LIKE '%auth.uid()%';
@@ -736,7 +753,7 @@ jobs:
                  has_function_privilege('legal_consent_writer',p.oid,'EXECUTE') AS writer_can_execute
           FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
           WHERE (n.nspname,p.proname) IN
-            (('public','get_legal_consent_status'),('private','get_legal_consent_status'))
+            (('public','get_legal_consent_status'),('legal_consent_writer','get_legal_consent_status'))
           ORDER BY n.nspname,p.proname;
 
           SELECT n.nspname, COALESCE(r.rolname,'PUBLIC') AS grantee,
