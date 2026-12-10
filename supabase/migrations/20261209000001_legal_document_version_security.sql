@@ -361,7 +361,7 @@ begin
   foreach v_role in array array['legal_document_approver'::name, 'legal_consent_writer'::name]
   loop
     if not v_is_super then
-      raise exception 'legal function ownership migration requires a superuser executor; refusing temporary role grants',
+      raise exception 'legal function ownership migration requires a superuser executor; refusing temporary role grants'
         using errcode = '42501';
     end if;
   end loop;
