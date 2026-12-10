@@ -408,18 +408,12 @@ begin
   loop
     if current_setting('legal_consent.added_' || v_role::text, true) = 'true' then
       execute format('revoke %I from %I', v_role, v_executor);
+      if pg_catalog.pg_has_role(v_executor, v_role, 'SET') then
+        raise exception 'temporary SET ROLE membership remains for executor % and role %',
+          v_executor, v_role using errcode='42501';
+      end if;
     end if;
   end loop;
-  if exists (
-    select 1 from pg_auth_members m
-    join pg_roles target on target.oid=m.roleid
-    where target.rolname in ('legal_document_approver','legal_consent_writer')
-      and m.member=(select oid from pg_roles where rolname=v_executor)
-      and m.set_option
-  ) and current_setting('legal_consent.added_legal_consent_writer', true) = 'true' then
-    raise exception 'temporary SET ROLE membership remains for migration executor'
-      using errcode='42501';
-  end if;
   raise notice 'Restricted functions created as their dedicated owners; temporary SET memberships revoked; no CREATE grants issued.';
 end
 $legal_owner_assertions$;
