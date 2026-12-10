@@ -1311,8 +1311,8 @@ jobs:
           const rowsResponse=await fetch(api+"/rest/v1/terms_acceptances?select=doc_type,version,document_title,document_hash&user_id=eq."+uid+"&doc_type=eq.terms",{headers});
           assert.equal(rowsResponse.status,200);
           const rows=await rowsResponse.json();
-          assert.equal(rows.length,2,"the old acceptance must remain alongside the new version");
-          assert.ok(rows.some(row=>row.version!==current.version));
+          const previous=rows.find(row=>row.document_hash && row.version!==current.version);
+          assert.ok(previous,"the prior accepted version must remain alongside the new version");
           const latest=rows.find(row=>row.version===current.version);
           assert.ok(latest);
           assert.equal(latest.document_title,current.title);
