@@ -3,6 +3,20 @@
 -- Existing acceptance rows are read only and are never backfilled or rewritten.
 begin;
 
+-- Temporarily permit only the migration executor to SET ROLE as the restricted
+-- function owner. Revoke this membership before commit, matching the original
+-- legal-consent migration's least-privilege bootstrap pattern.
+do $legal_writer_setup$
+declare
+  v_executor name := current_user;
+begin
+  if not pg_catalog.pg_has_role(v_executor, 'legal_consent_writer', 'SET') then
+    execute format('grant legal_consent_writer to %I with set true, inherit false', v_executor);
+    perform set_config('legal_consent.added_legal_consent_writer', 'true', true);
+  end if;
+end
+$legal_writer_setup$;
+
 set local role legal_consent_writer;
 create or replace function legal_consent_writer.record_legal_acceptances(
   p_document_types text[],
@@ -189,6 +203,20 @@ begin
 end;
 $status$;
 reset role;
+
+do $legal_writer_cleanup$
+declare
+  v_executor name := current_user;
+begin
+  if current_setting('legal_consent.added_legal_consent_writer', true) = 'true' then
+    execute format('revoke legal_consent_writer from %I', v_executor);
+    if pg_catalog.pg_has_role(v_executor, 'legal_consent_writer', 'SET') then
+      raise exception 'temporary legal_consent_writer SET membership remains for %', v_executor
+        using errcode = '42501';
+    end if;
+  end if;
+end
+$legal_writer_cleanup$;
 
 -- Preserve the existing invoker wrappers and their grants; rebind their bodies
 -- to the replacement restricted-owner implementations.
