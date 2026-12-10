@@ -14,10 +14,6 @@
     try { return Array.isArray(shopData) ? shopData : []; } catch (e) { return []; }
   }
 
-  function client() {
-    try { return supabaseClient; } catch (e) { return null; }
-  }
-
   function escValue(value) {
     try { return esc(value == null ? "" : String(value)); } catch (e) {
       return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; });
@@ -65,13 +61,11 @@
   }
 
   async function loadRating(product, box) {
-    var sb = client();
-    if (!product || !box || !sb || typeof rtLine !== "function") return;
+    if (!product || !box || typeof fetchProductRatingSummary !== "function" || typeof rtLine !== "function") return;
     var key = String(product.id);
     if (ratingCache[key]) { renderRating({ rating_summary: ratingCache[key] }, box); return; }
     try {
-      var response = await sb.rpc("products_rating_summary", { p_merchant_id: product.merchant_id });
-      var summary = response && response.data && response.data[key];
+      var summary = await fetchProductRatingSummary(product.merchant_id, key);
       if (!summary) return;
       ratingCache[key] = summary;
       if (box.isConnected) renderRating({ rating_summary: summary }, box);

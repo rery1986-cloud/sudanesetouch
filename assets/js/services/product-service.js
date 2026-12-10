@@ -21,3 +21,13 @@ async function deleteProductById(id) { return supabaseClient.from("products").de
 async function updateMerchantByUser(userId, payload) { return supabaseClient.from("merchants").update(payload).eq("user_id", userId); }
 async function updateProductCategory(id, category) { return updateProductById(id, { category }); }
 async function updateProductStatus(id, status) { return updateProductById(id, { status }); }
+
+/* Product detail rating data access; UI rendering stays in product-page.js. */
+async function fetchProductRatingSummary(merchantId, productId) {
+  try {
+    const response = await supabaseClient.rpc("products_rating_summary", { p_merchant_id: merchantId });
+    return response && response.data ? response.data[String(productId)] || null : null;
+  } catch (error) {
+    return null;
+  }
+}
