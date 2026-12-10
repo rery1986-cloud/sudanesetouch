@@ -20,9 +20,14 @@ async function call(user,path,method="POST",body) {
   return {status:response.status,data};
 }
 const statusA=await call(A,"/rpc/get_legal_consent_status");
-if(statusA.status!==200||statusA.data.role!=="client"||statusA.data.required.length!==0||statusA.data.missing.length!==0) throw new Error("Draft-only client must have no consent gate: "+JSON.stringify(statusA));
 const statusB=await call(B,"/rpc/get_legal_consent_status");
-if(statusB.status!==200||statusB.data.role!=="merchant"||statusB.data.required.length!==0||statusB.data.missing.length!==0) throw new Error("Draft-only merchant must have no consent gate: "+JSON.stringify(statusB));
+if(isDraftOnly){
+ if(statusA.status!==200||statusA.data.role!=="client"||statusA.data.required.length!==0||statusA.data.missing.length!==0) throw new Error("Draft-only client must have no consent gate: "+JSON.stringify(statusA));
+ if(statusB.status!==200||statusB.data.role!=="merchant"||statusB.data.required.length!==0||statusB.data.missing.length!==0) throw new Error("Draft-only merchant must have no consent gate: "+JSON.stringify(statusB));
+}else{
+ if(statusA.status!==200||statusA.data.role!=="client"||statusA.data.required.length!==5||statusA.data.missing.length!==5||statusA.data.required.some(d=>d.status!=="approved")) throw new Error("Approved client catalogue scope failed: "+JSON.stringify(statusA));
+ if(statusB.status!==200||statusB.data.role!=="merchant"||statusB.data.required.length!==6||statusB.data.missing.length!==6||statusB.data.required.some(d=>d.status!=="approved")) throw new Error("Approved merchant catalogue scope failed: "+JSON.stringify(statusB));
+}
 if(!statusB.data.accepted.some(x=>x.doc_type==="merchant_terms")) throw new Error("Legacy merchant_terms record was not retained in merchant consent status");
 if(isDraftOnly){
  const before=await call(A,"/terms_acceptances?select=id,user_id,doc_type,version,document_title,document_hash&user_id=eq."+A,"GET");
