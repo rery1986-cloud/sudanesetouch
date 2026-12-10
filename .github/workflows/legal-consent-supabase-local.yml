@@ -498,7 +498,7 @@ jobs:
             AND p.prosecdef
             AND p.proconfig @> ARRAY['search_path=""']::text[]
             AND pg_get_userbyid(p.proowner) =
-              CASE WHEN n.nspname='private' AND p.proname='approve_legal_document'
+              CASE WHEN n.nspname='legal_document_approver' AND p.proname='approve_legal_document'
                    THEN 'legal_document_approver' ELSE 'legal_consent_writer' END;
             IF v_count <> 3 THEN
               RAISE EXCEPTION 'expected 3 correctly-owned SECURITY DEFINER functions with empty search_path; found %', v_count;
@@ -770,7 +770,7 @@ jobs:
                  pg_get_functiondef(p.oid) AS full_definition
           FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
           WHERE (n.nspname,p.proname) IN
-            (('public','get_legal_consent_status'),('private','get_legal_consent_status'))
+            (('public','get_legal_consent_status'),('legal_consent_writer','get_legal_consent_status'))
           ORDER BY n.nspname,p.proname;
           SQL
 
@@ -860,7 +860,7 @@ jobs:
           source "$RUNNER_TEMP/supabase-local.env"
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/legal-documents-approve.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT count(*) FROM public.legal_document_catalog WHERE document_status='approved') <> 7 THEN RAISE EXCEPTION 'local approval count mismatch'; END IF; IF (SELECT count(*) FROM public.terms_acceptances) <> 50 THEN RAISE EXCEPTION 'unexpected acceptance count'; END IF; END \$\$;"
-          echo "Seven test-only documents approved through private.approve_legal_document as legal_document_approver."
+          echo "Seven test-only documents approved through legal_document_approver.approve_legal_document as legal_document_approver."
 
       - name: Run Auth JWT and Edge Function end-to-end security tests
         shell: bash
