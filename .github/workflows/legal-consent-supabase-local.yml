@@ -652,13 +652,17 @@ jobs:
           C_TOKEN=$(jq -r '.access_token // empty' <<< "$C_LOGIN")
           test -n "$A_TOKEN" && test -n "$B_TOKEN" && test -n "$C_TOKEN"
 
-          # Verify each token against the local Auth /user endpoint before using it.
-          for pair in "A:$A_ID:$A_TOKEN" "B:$B_ID:$B_TOKEN" "C:$C_ID:$C_TOKEN"; do
-            IFS=: read -r label uid token <<< "$pair"
+          # Verify token subject and local Auth /user identity separately for each signup.
+          verify_auth_user() {
+            label="$1"; uid="$2"; token="$3"
+            subject=$(python3 -c 'import base64,json,sys; p=sys.argv[1].split(".")[1]; print(json.loads(base64.urlsafe_b64decode(p+"="*((4-len(p)%4)%4)))["sub"])' "$token")
             verified=$(curl -fsS "$API_URL/auth/v1/user" -H "apikey: $ANON_KEY" -H "Authorization: Bearer $token" | jq -r '.id')
-            [ "$verified" = "$uid" ] || { echo "Auth token identity mismatch for $label"; exit 1; }
-            echo "Auth user $label verified by local /auth/v1/user: $verified"
-          done
+            echo "Auth identity $label: signup=$uid token_sub=$subject auth_user=$verified"
+            [ "$subject" = "$uid" ] && [ "$verified" = "$uid" ] || { echo "Auth token identity mismatch for $label"; exit 1; }
+          }
+          verify_auth_user A "$A_ID" "$A_TOKEN"
+          verify_auth_user B "$B_ID" "$B_TOKEN"
+          verify_auth_user C "$C_ID" "$C_TOKEN"
 
           psql "$DB_URL" -v ON_ERROR_STOP=1 -v user_a="$A_ID" -v user_b="$B_ID" -v user_c="$C_ID" <<'SQL'
           insert into public.profiles(id,role) values
