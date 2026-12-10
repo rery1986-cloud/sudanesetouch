@@ -32,6 +32,11 @@ begin
 end
 $legal_role_setup$;
 
+-- Clear any stale direct ACL left by an earlier local iteration. The writer
+-- deliberately has neither schema visibility nor EXECUTE on auth.uid().
+revoke usage on schema auth from legal_consent_writer;
+revoke execute on function auth.uid() from legal_consent_writer;
+
 create schema legal_consent_writer authorization legal_consent_writer;
 create schema legal_document_approver authorization legal_document_approver;
 set local role legal_consent_writer;
