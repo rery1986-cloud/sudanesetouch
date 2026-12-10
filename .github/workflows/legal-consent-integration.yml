@@ -5,6 +5,7 @@ on:
     paths:
       - "supabase/migrations/20261209000000_legal_document_acceptances.sql"
       - "supabase/migrations/20261209000001_legal_document_version_security.sql"
+      - "supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql"
       - "supabase/functions/legal-consent/**"
       - "assets/js/legal-documents.js"
       - "assets/js/terms-consent.js"
@@ -51,6 +52,7 @@ jobs:
         run: |
           psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209000000_legal_document_acceptances.sql
           psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209000001_legal_document_version_security.sql
+          psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql
       - name: Generate exact canonical document fixtures
         run: |
           deno run --allow-read --allow-write tests/legal-consent/generate-seed.ts

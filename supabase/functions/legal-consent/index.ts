@@ -29,21 +29,30 @@ export function requiredDocsForRole(role: Role): DocKey[] {
   return requiredDocumentTypesForRole(role) as DocKey[];
 }
 
-export function getMissingDocs(role: Role, acceptedRows: Array<{ doc_type: string; version: string }>): DocKey[] {
+export function getMissingDocs(
+  role: Role,
+  acceptedRows: Array<{ doc_type: string; version: string; document_hash?: string | null }>,
+  approvedTypes: DocKey[] = requiredDocsForRole(role),
+): DocKey[] {
   const accepted = new Set(
     acceptedRows
       .filter((row) => row.version === DOC_CATALOG[row.doc_type as DocKey]?.version)
       .map((row) => row.doc_type as DocKey),
   );
-  return requiredDocsForRole(role).filter((key) => !accepted.has(key));
+  return approvedTypes.filter((key) => requiredDocsForRole(role).includes(key) && !accepted.has(key));
 }
 
-export function isValidDocSelection(role: Role, selected: unknown): selected is DocKey[] {
+export function isValidDocSelection(
+  role: Role,
+  selected: unknown,
+  outstandingTypes: DocKey[] = requiredDocsForRole(role),
+): selected is DocKey[] {
   if (!Array.isArray(selected) || selected.length === 0) return false;
-  const required = requiredDocsForRole(role);
-  return selected.length === required.length &&
+  const allowed = requiredDocsForRole(role);
+  return selected.every((key) => allowed.includes(key as DocKey)) &&
+    selected.length === outstandingTypes.length &&
     new Set(selected).size === selected.length &&
-    required.every((key) => selected.includes(key));
+    outstandingTypes.every((key) => selected.includes(key));
 }
 
 async function handleRequest(req: Request): Promise<Response> {
@@ -97,19 +106,37 @@ async function handleRequest(req: Request): Promise<Response> {
   }
 
   if (body.action === "accept") {
-    const required = requiredDocsForRole(role);
-    if (!isValidDocSelection(role, body.doc_types)) return json({ error: "Invalid document selection" }, 400);
-    const selected = body.doc_types.filter((key) => required.includes(key));
-    const requiredVersions = Array.isArray(statusData.required) ? statusData.required : [];
-    const blockedDrafts = selected.filter((key) =>
-      requiredVersions.find((doc: { key?: string; status?: string }) => doc.key === key)?.status !== "approved"
-    );
-    if (blockedDrafts.length) {
+    const roleRequired = requiredDocsForRole(role);
+    const requested = body.doc_types;
+    if (!Array.isArray(requested) || requested.length === 0 ||
+        new Set(requested).size !== requested.length ||
+        requested.some((key) => !roleRequired.includes(key as DocKey))) {
+      return json({ error: "Invalid document selection" }, 400);
+    }
+
+    // The status RPC exposes only approved versions in required and only
+    // unaccepted approved versions in missing. Draft/missing rows are not consent requirements.
+    const outstanding = Array.isArray(statusData.missing) ? statusData.missing : [];
+    const outstandingApproved = outstanding
+      .filter((doc: { key?: string; status?: string }) => doc.status === "approved")
+      .map((doc: { key: DocKey }) => doc.key);
+    const selected = requested as DocKey[];
+    const unapproved = selected.filter((key) => !outstandingApproved.includes(key));
+    if (unapproved.length) {
       return json({
-        error: "Draft legal documents cannot be accepted",
+        error: "Only outstanding, currently approved legal documents can be accepted",
         code: "LEGAL_DOCUMENTS_NOT_APPROVED",
-        blocked: blockedDrafts,
+        blocked: unapproved,
       }, 409);
+    }
+    if (outstandingApproved.length === 0) {
+      return json({
+        error: "There are no approved legal documents awaiting consent",
+        code: "NO_APPROVED_DOCUMENTS_REQUIRED",
+      }, 409);
+    }
+    if (!isValidDocSelection(role, selected, outstandingApproved)) {
+      return json({ error: "Selection must include exactly the outstanding approved documents" }, 400);
     }
 
     const { data: savedCount, error: saveError } = await userClient.rpc("record_legal_acceptances", {

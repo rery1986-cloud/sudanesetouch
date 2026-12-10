@@ -35,7 +35,7 @@ async function rest(path, method = "GET", body) {
 let passed = 0;
 const check = async (name, fn) => { await fn(); console.log("PASS " + (++passed) + " — " + name); };
 
-const docs = ["terms", "privacy", "returns", "aup", "complaints"];
+const docs = ["terms", "privacy", "returns", "aup", "complaints", "provider"];
 await check("C accepts only the current approved required document set", async () => {
   const result = await edge({
     action: "accept",

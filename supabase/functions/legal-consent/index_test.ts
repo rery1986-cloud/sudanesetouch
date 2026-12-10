@@ -102,13 +102,29 @@ Deno.test("stale versions do not satisfy current consent", () => {
   assertEquals(missing, ["terms", "returns", "aup", "complaints"]);
 });
 
-Deno.test("invalid, duplicate, empty and cross-role selections are rejected", () => {
+Deno.test("selection is limited to the exact outstanding approved set", () => {
   assertEquals(isValidDocSelection("client", requiredDocsForRole("client")), true);
-  assertEquals(isValidDocSelection("client", ["terms"]), false);
-  assertEquals(isValidDocSelection("client", ["merchant"]), false);
-  assertEquals(isValidDocSelection("client", ["terms", "terms"]), false);
-  assertEquals(isValidDocSelection("client", []), false);
-  assertEquals(isValidDocSelection("client", ["terms", "not-a-doc"]), false);
+  assertEquals(isValidDocSelection("client", ["terms"], ["terms"]), true);
+  assertEquals(isValidDocSelection("client", ["terms", "privacy"], ["terms"]), false);
+  assertEquals(isValidDocSelection("client", ["merchant"], ["terms"]), false);
+  assertEquals(isValidDocSelection("client", ["terms", "terms"], ["terms"]), false);
+  assertEquals(isValidDocSelection("client", [], ["terms"]), false);
+  assertEquals(isValidDocSelection("client", ["terms"], []), false);
+  assertEquals(isValidDocSelection("client", ["terms", "not-a-doc"], ["terms"]), false);
+});
+
+Deno.test("draft-only catalogues create no consent requirement for ordinary roles", () => {
+  for (const role of ["client", "merchant", "provider"] as const) {
+    assertEquals(getMissingDocs(role, [], []), []);
+    assertEquals(isValidDocSelection(role, [], []), false);
+  }
+});
+
+Deno.test("a newly approved version is required even when historical rows exist", () => {
+  assertEquals(getMissingDocs("client", [
+    { doc_type: "terms", version: "old-version", document_hash: null },
+    { doc_type: "privacy", version: DOCUMENT_VERSIONS.privacy },
+  ], ["terms", "privacy"]), ["terms"]);
 });
 
 Deno.test("draft documents cannot be accepted as final legal consent", () => {

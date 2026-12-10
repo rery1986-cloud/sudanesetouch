@@ -20,15 +20,17 @@ async function call(user,path,method="POST",body) {
   return {status:response.status,data};
 }
 const statusA=await call(A,"/rpc/get_legal_consent_status");
-if(statusA.status!==200||statusA.data.role!=="client"||statusA.data.required.length!==5) throw new Error("JWT A identity/scope failed: "+JSON.stringify(statusA));
+if(statusA.status!==200||statusA.data.role!=="client"||statusA.data.required.length!==0||statusA.data.missing.length!==0) throw new Error("Draft-only client must have no consent gate: "+JSON.stringify(statusA));
 const statusB=await call(B,"/rpc/get_legal_consent_status");
-if(statusB.status!==200||statusB.data.role!=="merchant"||statusB.data.required.length!==6) throw new Error("JWT B identity/scope failed: "+JSON.stringify(statusB));
+if(statusB.status!==200||statusB.data.role!=="merchant"||statusB.data.required.length!==0||statusB.data.missing.length!==0) throw new Error("Draft-only merchant must have no consent gate: "+JSON.stringify(statusB));
 if(!statusB.data.accepted.some(x=>x.doc_type==="merchant_terms")) throw new Error("Legacy merchant_terms record was not retained in merchant consent status");
 if(isDraftOnly){
- if(statusA.data.required.some(d=>d.status!=="draft")) throw new Error("All required client fixtures must begin draft");
+ const before=await call(A,"/terms_acceptances?select=id,user_id,doc_type,version,document_title,document_hash&user_id=eq."+A,"GET");
  const draft=await call(A,"/rpc/record_legal_acceptances","POST",{p_document_types:docsA,p_source:"login_gate"});
  if(draft.status<400) throw new Error("Draft acceptance unexpectedly succeeded");
- console.log(JSON.stringify({jwtA:"PASS",jwtB:"PASS",draftBlocked:"PASS"}));process.exit(0);
+ const after=await call(A,"/terms_acceptances?select=id,user_id,doc_type,version,document_title,document_hash&user_id=eq."+A,"GET");
+ if(JSON.stringify(before.data)!==JSON.stringify(after.data)) throw new Error("Historical consent rows changed during draft-only status/acceptance check");
+ console.log(JSON.stringify({jwtA:"PASS",jwtB:"PASS",draftsExcludedFromRequired:"PASS",draftAcceptanceBlocked:"PASS",legacyRowsUnchanged:"PASS"}));process.exit(0);
 }
 
 const forged=await call(A,"/rpc/record_legal_acceptances","POST",{p_document_types:docsA,p_source:"login_gate",user_id:B});

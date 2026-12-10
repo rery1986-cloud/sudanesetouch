@@ -8,6 +8,7 @@ on:
       - ".github/workflows/legal-consent-supabase-local.yml"
       - "supabase/migrations/20261209000000_legal_document_acceptances.sql"
       - "supabase/migrations/20261209000001_legal_document_version_security.sql"
+      - "supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql"
       - "supabase/functions/legal-consent/**"
       - "assets/js/legal-documents.js"
       - "assets/js/terms-consent.js"
@@ -96,6 +97,7 @@ jobs:
           mkdir -p "$WORKDIR/supabase/migrations" "$WORKDIR/supabase/functions/legal-consent" "$WORKDIR/assets/js"
           cp supabase/migrations/20261209000000_legal_document_acceptances.sql "$WORKDIR/supabase/migrations/"
           cp supabase/migrations/20261209000001_legal_document_version_security.sql "$WORKDIR/supabase/migrations/"
+          cp supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql "$WORKDIR/supabase/migrations/"
           cp supabase/functions/legal-consent/index.ts "$WORKDIR/supabase/functions/legal-consent/index.ts"
           cp assets/js/legal-documents.js "$WORKDIR/assets/js/legal-documents.js"
 
@@ -703,7 +705,7 @@ jobs:
             (:'user_a'::uuid,'client'),
             (:'user_b'::uuid,'merchant'),
             (:'user_c'::uuid,'client'),
-            (:'user_d'::uuid,'client');
+            (:'user_d'::uuid,'provider');
           SQL
 
           {
@@ -864,25 +866,34 @@ jobs:
           set +e
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
-          const api=process.env.API_URL, anon=process.env.ANON_KEY, token=process.env.TEST_USER_A_TOKEN;
-          const headers={apikey:anon,Authorization:"Bearer "+token,"Content-Type":"application/json"};
-          const status=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers,body:JSON.stringify({action:"status"})});
-          const statusRaw=await status.text();
-          let data;
-          try { data=JSON.parse(statusRaw); } catch { data=statusRaw; }
-          console.log("DRAFT_STATUS_HTTP_STATUS="+status.status);
-          console.log("DRAFT_STATUS_RESPONSE_BODY="+(typeof data==="string"?data:JSON.stringify(data)));
-          assert.equal(status.status,200,"status RPC failed; full HTTP response body: "+(typeof data==="string"?data:JSON.stringify(data)));
-
-          assert.equal(data.required.length,5);
-          assert.ok(data.required.every(doc=>doc.status==="draft"));
-          const accept=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers,body:JSON.stringify({action:"accept",doc_types:["terms","privacy","returns","aup","complaints"]})});
+          const api=process.env.API_URL, anon=process.env.ANON_KEY;
+          const users=[
+            ["legacy client",process.env.TEST_USER_A_TOKEN],
+            ["merchant",process.env.TEST_USER_B_TOKEN],
+            ["new client",process.env.TEST_USER_C_TOKEN],
+            ["new provider",process.env.TEST_USER_D_TOKEN]
+          ];
+          const headersFor=token=>({apikey:anon,Authorization:"Bearer "+token,"Content-Type":"application/json"});
+          for (const [label,token] of users) {
+            const status=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers:headersFor(token),body:JSON.stringify({action:"status"})});
+            const data=await status.json();
+            assert.equal(status.status,200,label+" status failed: "+JSON.stringify(data));
+            assert.equal(data.required.length,0,label+" should not be shown draft documents");
+            assert.equal(data.missing.length,0,label+" should not be blocked by draft documents");
+            assert.equal(data.consent_gate_exempt,["admin","moderator"].includes(data.role));
+          }
+          const before=await fetch(api+"/rest/v1/terms_acceptances?select=id,user_id,doc_type,version,document_title,document_hash&user_id=eq."+process.env.TEST_USER_A_ID,{headers:headersFor(process.env.TEST_USER_A_TOKEN)});
+          assert.equal(before.status,200);
+          const accept=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers:headersFor(process.env.TEST_USER_A_TOKEN),body:JSON.stringify({action:"accept",doc_types:["terms","privacy","returns","aup","complaints"]})});
           assert.equal(accept.status,409);
           const rejected=await accept.json();
           assert.equal(rejected.code,"LEGAL_DOCUMENTS_NOT_APPROVED");
-          console.log("DRAFT_EDGE_TESTS_TOTAL=2");
+          const after=await fetch(api+"/rest/v1/terms_acceptances?select=id,user_id,doc_type,version,document_title,document_hash&user_id=eq."+process.env.TEST_USER_A_ID,{headers:headersFor(process.env.TEST_USER_A_TOKEN)});
+          assert.equal(after.status,200);
+          assert.deepEqual(await after.json(),await before.json());
+          console.log("DRAFT_EDGE_TESTS_TOTAL=6");
           console.log("DRAFT_EDGE_TESTS_FAILED=0");
-          console.log("PASS — draft status and draft acceptance rejection both traversed the running Edge Function.");
+          console.log("PASS — legacy client, merchant, new client, and new provider see no draft gate; draft acceptance is rejected; historical rows are unchanged.");
           NODE
           draft_exit=$?
           set -e
