@@ -282,6 +282,7 @@
   <div id="toastContainer" class="fixed bottom-4 left-4 z-[70] space-y-2"></div>
 
   <script src="assets/js/home-market.js"></script>
+<script src="assets/js/st-helpers.js"></script>
   <script>
     // =========================================================================
     // 1. EMBEDDED ASSETS & INITIAL SEED DATA (SEPARATED FROM REAL USERS)
@@ -814,6 +815,7 @@
       if (dl) dl.innerHTML = districtOptionsFor(c ? c.value : "").map(d => '<option value="' + esc(d) + '"></option>').join("");
     });
     const COUNTRY_LIST = Object.values(COUNTRIES_DATA);
+    window.COUNTRY_LIST = COUNTRY_LIST;
     const BASE_COUNTRIES = COUNTRY_LIST.filter(c => !c.extra);
     const HERO_COUNTRIES = COUNTRY_LIST.filter(c => !c.extra).concat(COUNTRY_LIST.filter(c => c.extra));
     const CITIES = COUNTRY_LIST.flatMap(c => c.cities);
@@ -1493,7 +1495,7 @@ const rtMsgs = [["only customer accounts", "التقييم لحسابات الع
 const rtErr = e => { const m = String((e && e.message) || e || "").toLowerCase(); const h = rtMsgs.find(x => m.indexOf(x[0]) >= 0); return h ? h[1] : "تعذر الحفظ، حاولي لاحقاً"; };
 const rtStars = v => { const r = Math.round(Number(v) || 0); return '<span style="color:#C8962E;letter-spacing:1px">' + "★".repeat(r) + '<span style="color:#D9CFC4">' + "★".repeat(5 - r) + "</span></span>"; };
 const rtLine = s => (s && Number(s.count)) ? rtStars(s.avg) + ' <span class="text-[11px] font-bold text-[#4A332A]">' + Number(s.avg).toFixed(1) + '</span> <span class="text-[11px] text-[#735447]">(' + s.count + ")</span>" : rtStars(0) + ' <span class="text-[11px] text-[#735447]">(0)</span>';
-const rtChip = s => (s && Number(s.count)) ? '<span style="color:#C8962E">★</span> <span class="text-[11px] font-bold text-[#4A332A]">' + Number(s.avg).toFixed(1) + '</span> <span class="text-[11px] text-[#735447]">(' + s.count + ' تقييم)</span>' : '<span style="color:#C9BDB0">☆</span> <span class="text-[11px] text-[#735447]">0</span>';
+const rtChip = s => (s && Number(s.count)) ? '<span style="color:#C8962E">★</span> <span class="text-[11px] font-bold text-[#4A332A]">' + Number(s.avg).toFixed(1) + '</span> <span class="text-[11px] text-[#735447]">(' + s.count + ' تقييم)</span>' : '<span class="text-[11px] text-[#735447]">جديد</span>';
 const rtUser = () => { const u = currentUser(); return (u && supabaseClient && u.auth_user_id) ? u : null; };
 const rtIsClient = () => { const u = rtUser(); return !!(u && u.role === "client"); };
 const rtIsMod = () => { const u = rtUser(); return !!(u && (u.role === "admin" || u.role === "moderator")); };
@@ -1510,8 +1512,9 @@ async function rtDecorate() {
     if (r.data) rtSt.sum = r.data;
   } catch (e) {}
   if (document.getElementById("shopGrid") !== grid) return;
-  grid.querySelectorAll("button[data-shop-store]").forEach(b => { const sp = document.createElement("span"); sp.className = "block mt-0.5"; sp.innerHTML = rtChip(rtSt.sum[b.dataset.shopStore]); b.after(sp); });
-  if (!sel) { const hd = document.getElementById("shopStoreHead"); if (hd) hd.querySelectorAll("button[data-shop-store]").forEach(b => { b.insertAdjacentHTML("beforeend", " " + rtChip(rtSt.sum[b.dataset.shopStore])); }); return; }
+  grid.querySelectorAll(".rt-prow").forEach(x => x.remove());
+  grid.querySelectorAll("button[data-shop-store]").forEach(b => { const next = b.nextElementSibling; if (next && next.classList.contains("rt-shop-chip")) return; const sp = document.createElement("span"); sp.className = "rt-shop-chip block mt-0.5"; sp.innerHTML = rtChip(rtSt.sum[b.dataset.shopStore]); b.after(sp); });
+  if (!sel) { const hd = document.getElementById("shopStoreHead"); if (hd) hd.querySelectorAll("button[data-shop-store]").forEach(b => { if (!b.querySelector(".rt-shop-chip")) b.insertAdjacentHTML("beforeend", '<span class="rt-shop-chip"> ' + rtChip(rtSt.sum[b.dataset.shopStore]) + "</span>"); }); return; }
   let psum = {}, my = { store: null, products: {} };
   try { const r = await supabaseClient.rpc("products_rating_summary", { p_merchant_id: sel }); if (r.data) psum = r.data; } catch (e) {}
   if (rtIsClient()) { try { const r = await supabaseClient.rpc("get_my_store_ratings", { p_merchant_id: sel }); if (r.data) my = r.data; } catch (e) {} }
@@ -1587,7 +1590,7 @@ async function rtModModal() {
     showToast("✓ تم"); ov.remove(); rtModModal(); drawShop();
   }; });
 }
-const adcDigits = v => { let d = String(v || "").replace(/\D/g, ""); if (!d) return ""; if (String(v).trim().charAt(0) !== "+") { if (d.indexOf("00") === 0) d = d.slice(2); else if (d.charAt(0) === "0") d = "966" + d.slice(1); } return d; };
+const adcDigits = (v, city) => window.stPhone.intl(v, city);
 const adcBtn = "px-4 py-3 rounded-xl text-sm font-extrabold text-center flex-1 whitespace-nowrap ";
 const adcRenderAdDetail0 = renderAdDetail;
 renderAdDetail = function () {
@@ -1595,7 +1598,7 @@ renderAdDetail = function () {
   const ad = getVisualAds().find(x => String(x.id) === String(appState.selectedAdId));
   if (!ad) return html;
   const m = ad.server_meta || {}; const btns = [];
-  const wa = adcDigits(m.contact_wa || m.contact_phone), ph = adcDigits(m.contact_phone || m.contact_wa);
+  const adCity = m.city || ad.city || ""; const wa = adcDigits(m.contact_wa || m.contact_phone, adCity), ph = adcDigits(m.contact_phone || m.contact_wa, adCity);
   const msg = encodeURIComponent("السلام عليكم، شفت إعلانكم في لمسة: " + (ad.title || ""));
   if (wa) btns.push('<a href="https://wa.me/' + wa + "?text=" + msg + '" target="_blank" rel="noopener" class="' + adcBtn + 'bg-emerald-600 text-white">💬 واتساب</a>');
   if (ph) btns.push('<a href="tel:+' + ph + '" class="' + adcBtn + 'bg-white border border-[#4A332A] text-[#4A332A]">📞 اتصال</a>');
@@ -1861,17 +1864,8 @@ function purgeDemoProv() {
     }
     function logStoreView(mid) { if (storeViewed.has(mid)) return; if (logStoreEvent(mid, null, "view")) storeViewed.add(mid); }
     const WA_DIAL = { SA: "966", EG: "20", AE: "971", SD: "249", KW: "965", QA: "974", BH: "973", OM: "968", JO: "962", LY: "218", US: "1", CA: "1", GB: "44", FR: "33", DE: "49", AU: "61", NL: "31", SE: "46", NO: "47", TR: "90" };
-    function waNumber(phone, city) {
-      const raw = String(phone || "").trim(); const d = raw.replace(/[^0-9]/g, "");
-      if (!d) return d;
-      if (raw.startsWith("+")) return d;
-      if (d.startsWith("00")) return d.slice(2);
-      const c = COUNTRY_LIST.find(x => x.cities.includes(city)) || COUNTRY_LIST.find(x => x.name === city);
-      if (!c) return /^05\d{8}$/.test(d) ? "966" + d.slice(1) : d;
-      const dial = WA_DIAL[c.code]; if (!dial) return d;
-      if (d.startsWith(dial) && d.length >= dial.length + 8) return d;
-      return dial + d.replace(/^0/, "");
-    }
+    window.WA_DIAL = WA_DIAL;
+    function waNumber(phone, city) { return window.stPhone.intl(phone, city); }
     const SITE_URL = "https://www.sudanesetouch.com/";
     const INSTAGRAM_URL = "https://www.instagram.com/sudanese_touch/";
     function storeLink(mid) { return SITE_URL + "#store=" + mid; }
@@ -1890,8 +1884,8 @@ function purgeDemoProv() {
       if (r.error) return showToast("تعذر جلب وسيلة التواصل: " + r.error.message, "error");
       const phone = String(r.data || "").trim();
       if (!phone && !isAdm) return showToast("لم يضف البائع رقم تواصل بعد", "warn");
-      const mcity = (shopData.find(x => x.merchant_id === merchantId) || {}).merchantCity || "";
-      const digits = waNumber(phone, mcity);
+      const merchant = merchantRecord(merchantId) || {}; const mcity = merchant.city || merchant.merchantCity || "";
+      const digits = window.stPhone.intl(phone, mcity); if (phone && !digits) return showToast("أضيفوا مفتاح الدولة للرقم (مثل +20) ثم أعيدوا المحاولة", "warn");
       const msg = isAdm ? adminWaText("general", { name, details: prod ? "بخصوص المنتج: " + prod.name : "بخصوص الاستفسار عن المتجر" }) : (prod ? "السلام عليكم، أريد هذا المنتج: " + prod.name + " (" + prod.price + " " + prod.currency + ") من متجر " + name + " عبر لمسة" + "\n" + storeLink(merchantId) : "السلام عليكم، أريد الاستفسار عن متجر " + name + " عبر لمسة" + "\n" + storeLink(merchantId));
       logStoreEvent(merchantId, prod ? prod.id : null, "contact"); setTimeout(() => { const wl = document.querySelector("#modalRoot a[href*='wa.me']"); if (wl) wl.addEventListener("click", () => { logStoreEvent(merchantId, prod ? prod.id : null, "whatsapp"); }); }, 50);
       openModal(`
@@ -1899,8 +1893,8 @@ function purgeDemoProv() {
         <p class="text-sm font-bold text-[#4A332A] mb-3" dir="ltr">${esc(phone || "لا يوجد رقم")}</p>
         <div class="flex flex-wrap gap-2">
           ${isAdm ? '<button type="button" id="admMsgBtn" class="px-4 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">رسالة داخل لمسة</button>' : ""}
-          ${phone ? `<a href="https://wa.me/${esc(digits)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">واتساب</a>
-          <a href="tel:${esc(phone)}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">اتصال</a>` : ""}
+          ${digits ? `<a href="https://wa.me/${esc(digits)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">واتساب</a>
+          <a href="tel:+${esc(digits)}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">اتصال</a>` : ""}
         </div>`);
       if (isAdm) setTimeout(() => admOfficialWire(null, merchantId, document.getElementById("admMsgBtn")), 60);
       if (isAdm) setTimeout(() => { const ab = document.getElementById("admMsgBtn"); if (ab) ab.onclick = () => { closeModal(); void openChatWithMerchant(merchantId, name); }; }, 50);
@@ -2226,11 +2220,11 @@ function purgeDemoProv() {
       const r = await supabaseClient.rpc("admin_get_user_detail", { p_user_id: x.advertiser_user_id });
       const box = document.getElementById("admAdCt"); if (!box) return;
       if (r.error || !r.data) { box.textContent = "تعذر جلب بيانات المعلنة"; return; }
-      const u = r.data; const phone = String(u.phone || "").trim(); const nm = u.full_name || (x.meta && x.meta.owner_name) || "";
+      const u = r.data; const phone = String(u.phone || "").trim(); const phoneIntl = window.stPhone.intl(phone, u.city); const nm = u.full_name || (x.meta && x.meta.owner_name) || "";
       const msg = adminWaText("ad_followup", { name: nm, title: x.title, details: x.description, city: u.city });
       box.innerHTML = '<h2 class="text-lg font-extrabold text-[#4A332A] mb-2">التواصل مع ' + esc(nm) + '</h2><p class="text-sm font-bold mb-3" dir="ltr">' + esc(phone || "لا يوجد رقم") + '</p><div class="flex flex-wrap gap-2">'
         + ((u.merchant_id || u.provider_id) ? '<button type="button" id="admAdMsg" class="px-4 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">رسالة داخل لمسة</button>' : "")
-        + (phone ? '<a href="https://wa.me/' + esc(waNumber(phone, u.city)) + "?text=" + encodeURIComponent(msg) + '" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">واتساب</a><a href="tel:' + esc(phone) + '" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">اتصال</a>' : "")
+        + (phoneIntl ? '<a href="https://wa.me/' + esc(phoneIntl) + "?text=" + encodeURIComponent(msg) + '" target="_blank" rel="noopener" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">واتساب</a><a href="tel:+' + esc(phoneIntl) + '" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">اتصال</a>' : "")
         + '<button type="button" id="admAdCtBack" class="px-4 py-2 rounded-xl bg-[#EFE0C3] text-xs font-bold">← رجوع للإعلان</button></div>';
       const mb = document.getElementById("admAdMsg"); if (mb) mb.onclick = () => { closeModal(); if (u.merchant_id) void openChatWithMerchant(u.merchant_id, nm); else void openChatWithProvider(u.provider_id); };
       if (mb && u.id) admOfficialWire(u.id, null, mb);
@@ -2311,9 +2305,9 @@ function purgeDemoProv() {
     const aovD = s => { if (!s) return "-"; const t = String(s); if (t.length <= 10) return esc(t); const d = new Date(t); return isNaN(d) ? esc(t.slice(0, 10)) : esc(d.toLocaleDateString("en-CA")); };
     const aovN = v => Number(v || 0).toLocaleString("en-US");
     const aovLtr = v => '<span dir="ltr">' + esc(v || "-") + '</span>';
-    const aovDigits = v => { let d = String(v || "").replace(/\D/g, ""); if (!d) return ""; if (String(v).trim().charAt(0) !== "+") { if (d.indexOf("00") === 0) d = d.slice(2); else if (d.charAt(0) === "0") d = "966" + d.slice(1); } return d; };
+    const aovDigits = (v, city) => window.stPhone.intl(v, city);
     const aovMail = v => v ? '<a href="mailto:' + esc(v) + '" dir="ltr" class="underline text-[#6D1A36]">' + esc(v) + '</a>' : "-";
-    const aovTel = (v, defaultTemplate, link) => { const d = aovDigits(v); return d ? '<button type="button" class="adm-ph underline text-[#6D1A36] font-bold" dir="ltr" data-d="' + esc(d) + '"' + (defaultTemplate ? ' data-tpl="' + esc(defaultTemplate) + '"' : '') + (link ? ' data-link="' + esc(link) + '"' : '') + '>' + esc(v) + '</button>' : "-"; };
+    const aovTel = (v, defaultTemplate, link, city) => { const d = aovDigits(v, city); return d ? '<button type="button" class="adm-ph underline text-[#6D1A36] font-bold" dir="ltr" data-d="' + esc(d) + '"' + (defaultTemplate ? ' data-tpl="' + esc(defaultTemplate) + '"' : '') + (link ? ' data-link="' + esc(link) + '"' : '') + '>' + esc(v) + '</button>' : "-"; };
     document.addEventListener("click", function (ev) {
       const b = ev.target.closest && ev.target.closest(".adm-ph"); if (!b) return;
       const old = document.getElementById("admPhPop"); if (old) old.remove();
@@ -3173,6 +3167,7 @@ async function showDisputeDetail(id, box) {
       return coreSyncInFlight;
     }
     const CURRENCY_BY_COUNTRY = { SA: "SAR", EG: "EGP", AE: "AED", SD: "SDG", KW: "KWD", QA: "QAR", BH: "BHD", OM: "OMR", JO: "JOD", LY: "LYD", US: "USD", CA: "CAD", GB: "GBP", FR: "EUR", DE: "EUR", AU: "AUD", NL: "EUR", SE: "SEK", NO: "NOK", TR: "TRY" };
+    window.CURRENCY_BY_COUNTRY = CURRENCY_BY_COUNTRY;
     async function uploadPortfolioImage(file, profile) {
       const user = currentUser();
       if (!supabaseClient || !user?.auth_user_id) { showToast("سجّل الدخول أولاً", "error"); return null; }
@@ -6961,7 +6956,7 @@ function merchantDashboardView() {
         '<form id="admProdNew" class="grid grid-cols-1 sm:grid-cols-6 gap-2 p-3 rounded-xl bg-[#FBF7F2] border border-[#E8DACA]"><p class="sm:col-span-6 font-extrabold">➕ إضافة منتج</p>' +
         '<input name="name" required maxlength="150" placeholder="اسم المنتج" class="sm:col-span-3 px-2 py-1.5 rounded-lg bg-white border" />' +
         '<input name="price" type="number" min="0" step="0.01" required placeholder="السعر" class="sm:col-span-1 px-2 py-1.5 rounded-lg bg-white border" />' +
-        '<select name="category" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border">' + SHOP_CATS.map(c => '<option value="' + c + '">' + catLbl(c) + "</option>").join("") + "</select>" + '<select name="audience" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select>' +
+        '<select name="category" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border">' + SHOP_CATS.map(c => '<option value="' + c + '">' + catLbl(c) + "</option>").join("") + "</select>" + '<select name="currency" required class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border">' + window.stCurrency.options().map(o => '<option value="' + o.value + '"' + (o.value === window.stCurrency.forCity(m.city) ? " selected" : "") + '>' + o.label + "</option>").join("") + '</select>' + '<select name="audience" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select>' +
         '<textarea name="description" rows="2" maxlength="1000" placeholder="وصف المنتج" class="sm:col-span-6 px-2 py-1.5 rounded-lg bg-white border"></textarea>' +
         '<label class="sm:col-span-4 text-[11px] font-bold">صورة المنتج<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>' +
         '<button type="submit" class="sm:col-span-2 btn-primary py-1.5 rounded-lg font-bold">إضافة</button></form>' +
@@ -6971,6 +6966,7 @@ function merchantDashboardView() {
           '<input name="name" required maxlength="150" value="' + esc(p.name) + '" class="sm:col-span-3 px-2 py-1.5 rounded-lg bg-white border font-bold" />' +
           '<input name="price" type="number" min="0" step="0.01" required value="' + esc(p.price) + '" class="sm:col-span-1 px-2 py-1.5 rounded-lg bg-white border" />' +
           '<select name="category" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border">' + SHOP_CATS.map(c => '<option value="' + c + '"' + (c === shopCatOf(p) ? " selected" : "") + ">" + catLbl(c) + "</option>").join("") + "</select>" +
+          '<select name="currency" required>' + window.stCurrency.options().filter(o => o.value).map(o => '<option value="' + o.value + '"' + (o.value === (p.currency || "") ? " selected" : "") + ' >' + o.label + "</option>").join("") + '</select>' +
           '<select name="audience" class="sm:col-span-2 px-2 py-1.5 rounded-lg bg-white border"><option value="all"' + (!p.audience || p.audience === "all" ? " selected" : "") + '>موجّه إلى: الكل</option><option value="women"' + (p.audience === "women" ? " selected" : "") + '>موجّه إلى: نساء</option><option value="men"' + (p.audience === "men" ? " selected" : "") + '>موجّه إلى: رجال</option></select>' +
           '<textarea name="description" rows="2" maxlength="1000" class="sm:col-span-6 px-2 py-1.5 rounded-lg bg-white border">' + esc(p.description || "") + "</textarea>" +
           '<label class="sm:col-span-3 text-[11px] font-bold">صورة جديدة (اختياري)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1" /></label>' +
@@ -7024,7 +7020,7 @@ function merchantDashboardView() {
         e.preventDefault();
         const fd = new FormData(pn); const btn = pn.querySelector("button[type=submit]"); btn.disabled = true;
         try {
-          const u = { name: String(fd.get("name") || "").trim(), price: Number(fd.get("price")), category: String(fd.get("category") || ""), description: String(fd.get("description") || ""), audience: String(fd.get("audience") || "all") };
+          const u = { name: String(fd.get("name") || "").trim(), price: Number(fd.get("price")), currency: String(fd.get("currency") || ""), category: String(fd.get("category") || ""), description: String(fd.get("description") || ""), audience: String(fd.get("audience") || "all") };
           if (!u.name || !(u.price >= 0)) throw new Error("الاسم والسعر مطلوبان");
           const ph = await admUpImg(fd.get("photo"), "p"); if (ph) u.image_url = ph;
           const r = await supabaseClient.rpc("admin_add_product", { p_merchant_id: mid, p_fields: u });
@@ -7036,7 +7032,7 @@ function merchantDashboardView() {
         e.preventDefault();
         const fd = new FormData(pf); const btn = pf.querySelector("button[type=submit]"); btn.disabled = true;
         try {
-          const u = { name: String(fd.get("name") || "").trim(), price: Number(fd.get("price")), category: String(fd.get("category") || ""), description: String(fd.get("description") || ""), audience: String(fd.get("audience") || "all") };
+          const u = { name: String(fd.get("name") || "").trim(), price: Number(fd.get("price")), currency: String(fd.get("currency") || ""), category: String(fd.get("category") || ""), description: String(fd.get("description") || ""), audience: String(fd.get("audience") || "all") };
           if (!u.name || !(u.price >= 0)) throw new Error("الاسم والسعر مطلوبان");
           const ph = await admUpImg(fd.get("photo"), "p"); if (ph) u.image_url = ph;
           const r = await supabaseClient.from("products").update(u).eq("id", pf.dataset.prodForm).select("id");
@@ -7903,7 +7899,8 @@ function merchantDashboardView() {
         const r = await supabaseClient.rpc("get_provider_contact", { p_provider_id: pr.supabase_id });
         const ph = r && r.data ? String(r.data).trim() : "";
         if (!ph) { el.textContent = "🔒 الرقم غير متاح الآن، راسلها داخل المنصة"; return; }
-        el.innerHTML = '📞 رقم مقدم الخدمة: <span dir="ltr">' + esc(ph) + '</span> · <a class="underline" target="_blank" rel="noopener" href="https://wa.me/' + esc(waNumber(ph, pr.city)) + '?text=' + esc(encodeURIComponent(window.g66CardWa ? window.g66CardWa(bk, pr) : '')) + '">واتساب</a>';
+        const providerIntl = window.stPhone.intl(ph, pr.city); if (!providerIntl) { el.textContent = '🔒 أضيفوا مفتاح الدولة للرقم ثم أعيدوا المحاولة'; return; }
+        el.innerHTML = '📞 رقم مقدم الخدمة: <span dir="ltr">' + esc(ph) + '</span> · <a class="underline" target="_blank" rel="noopener" href="https://wa.me/' + esc(providerIntl) + '?text=' + esc(encodeURIComponent(window.g66CardWa ? window.g66CardWa(bk, pr) : '')) + '">واتساب</a>';
       });
 
       // Provider Dashboard actions
@@ -8767,7 +8764,7 @@ function merchantDashboardView() {
   function modalOpen() { var m = document.getElementById("modalRoot"); return !!(m && !m.classList.contains("hidden")); }
   function fmt(v) { try { return new Date(v).toLocaleString("ar", { dateStyle: "full", timeStyle: "short" }); } catch (e) { return String(v || ""); } }
   function removeBanner() { var b = document.getElementById("g63Banner"); if (b) b.remove(); }
-  function digits(p) { var raw = String(p || "").trim(), d = raw.replace(/[^0-9]/g, ""); if (!d) return ""; if (raw.charAt(0) === "+") return d; if (d.indexOf("00") === 0) return d.slice(2); if (/^05\d{8}$/.test(d)) return "966" + d.slice(1); return d; }
+  function digits(p, city) { return window.stPhone.intl(p, city); }
   function g66WaText(bk) {
     var u = {}, loc = {}, pv = null, ph = "", NL = String.fromCharCode(10);
     try { u = currentUser() || {}; } catch (e) {}
@@ -8783,7 +8780,7 @@ function merchantDashboardView() {
     return L.join(NL);
   }
   function popup(bk) {
-    var key = bk.id + ":" + bk.status, ok = bk.status === "confirmed", ph = ok ? String(bk.provider_phone || "").trim() : "", wd = digits(ph);
+    var key = bk.id + ":" + bk.status, ok = bk.status === "confirmed", ph = ok ? String(bk.provider_phone || "").trim() : "", wd = digits(ph, bk.provider_city || bk.city || "");
     openModal(
       '<div class="space-y-3">' +
       '<div class="text-center text-3xl">' + (ok ? "✅" : "⚠️") + '</div>' +
@@ -8796,7 +8793,7 @@ function merchantDashboardView() {
       '</div>' +
       '<div class="grid grid-cols-2 gap-2">' +
       '<button type="button" id="g63Msg" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">💬 مراسلة مقدم الخدمة</button>' +
-      (ph ? '<a id="g63Tel" href="tel:' + esc(ph.replace(/[^0-9+]/g, "")) + '" class="py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold text-center">📞 ' + esc(ph) + '</a>' : "") +
+      (wd ? '<a id="g63Tel" href="tel:+' + esc(wd) + '" class="py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold text-center">📞 ' + esc(ph) + '</a>' : "") +
       (wd ? '<a id="g63Wa" href="https://wa.me/' + esc(wd) + '?text=' + esc(encodeURIComponent(g66WaText(bk))) + '" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-green-100 text-green-900 text-sm font-bold text-center">واتساب</a>' : "") +
       '</div>' + (ok && !ph ? '<p class="text-[11px] text-[#735447] text-center">لم تضف مقدم الخدمة رقم تواصل، يمكنك مراسلتها هنا.</p>' : "") + '</div>'
     );
