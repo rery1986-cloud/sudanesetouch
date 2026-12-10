@@ -242,6 +242,14 @@ jobs:
                OR (SELECT count(*) FROM public.terms_acceptances) <> 50 THEN
               RAISE EXCEPTION 'expected exactly 50 unchanged historical acceptance rows';
             END IF;
+            -- The legacy schema has doc_type (not document_id), and the new
+            -- title/hash columns must remain NULL for all pre-migration rows.
+            IF EXISTS (
+              SELECT 1 FROM public.terms_acceptances
+              WHERE document_title IS NOT NULL OR document_hash IS NOT NULL
+            ) THEN
+              RAISE EXCEPTION 'historical rows were backfilled or modified with current document metadata';
+            END IF;
           END $$;
           SQL
           echo "Historical acceptance preservation PASS — all 50 rows and values unchanged."
