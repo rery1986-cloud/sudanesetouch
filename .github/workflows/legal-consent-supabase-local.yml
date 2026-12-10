@@ -11,6 +11,7 @@ on:
       - "supabase/functions/legal-consent/**"
       - "assets/js/legal-documents.js"
       - "assets/js/terms-consent.js"
+      - "index.html"
       - "tests/legal-consent/integrity-test.mjs"
       - "tests/legal-consent/legacy-metadata-tests.sql"
       - "tests/platform/route-regression.mjs"
