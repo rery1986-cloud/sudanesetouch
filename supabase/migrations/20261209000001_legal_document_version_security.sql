@@ -186,12 +186,13 @@ as $$
 declare
   v_hash text;
   v_content text;
+  v_title text;
 begin
   if current_user <> 'legal_document_approver' then
     raise exception 'approval role required' using errcode = '42501';
   end if;
-  select canonical_content, content_hash
-    into v_content, v_hash
+  select canonical_content, content_hash, document_title
+    into v_content, v_hash, v_title
     from public.legal_document_catalog
    where document_type = p_document_type
      and document_version = p_document_version
@@ -199,6 +200,13 @@ begin
    for update;
   if not found then
     raise exception 'draft document version not found' using errcode = 'P0002';
+  end if;
+  -- The JSON document identity must agree with the catalogue columns before
+  -- its fingerprint can be approved and later copied to a user acceptance.
+  if (v_content::jsonb ->> 'document_type') is distinct from p_document_type
+     or (v_content::jsonb ->> 'document_title') is distinct from v_title
+     or (v_content::jsonb ->> 'document_version') is distinct from p_document_version then
+    raise exception 'canonical document identity mismatch' using errcode = '23514';
   end if;
   if encode(extensions.digest(convert_to(v_content, 'UTF8'), 'sha256'), 'hex') <> v_hash then
     raise exception 'canonical content hash mismatch' using errcode = '23514';
