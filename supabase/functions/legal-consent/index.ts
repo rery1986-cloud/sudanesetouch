@@ -116,23 +116,26 @@ async function handleRequest(req: Request): Promise<Response> {
 
     // The status RPC exposes only approved versions in required and only
     // unaccepted approved versions in missing. Draft/missing rows are not consent requirements.
+    const approvedRequired = (Array.isArray(statusData.required) ? statusData.required : [])
+      .filter((doc: { key?: string; status?: string }) => doc.status === "approved")
+      .map((doc: { key: DocKey }) => doc.key);
     const outstanding = Array.isArray(statusData.missing) ? statusData.missing : [];
     const outstandingApproved = outstanding
       .filter((doc: { key?: string; status?: string }) => doc.status === "approved")
       .map((doc: { key: DocKey }) => doc.key);
     const selected = requested as DocKey[];
-    const unapproved = selected.filter((key) => !outstandingApproved.includes(key));
+    const unapproved = selected.filter((key) => !approvedRequired.includes(key));
     if (unapproved.length) {
       return json({
-        error: "Only outstanding, currently approved legal documents can be accepted",
+        error: "Draft or unapproved legal documents cannot be accepted",
         code: "LEGAL_DOCUMENTS_NOT_APPROVED",
         blocked: unapproved,
       }, 409);
     }
     if (outstandingApproved.length === 0) {
       return json({
-        error: "There are no approved legal documents awaiting consent",
-        code: "NO_APPROVED_DOCUMENTS_REQUIRED",
+        error: "Consent for the selected approved document version has already been recorded",
+        code: "CONSENT_ALREADY_RECORDED",
       }, 409);
     }
     if (!isValidDocSelection(role, selected, outstandingApproved)) {
