@@ -19,6 +19,7 @@ permissions:
 jobs:
   supabase-auth-edge-browser:
     name: Supabase Local Auth → Edge Function → PostgreSQL + Playwright
+    # Playwright 1.56.1 supports Ubuntu 24.04; ubuntu-latest currently resolves to unsupported 26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
 
