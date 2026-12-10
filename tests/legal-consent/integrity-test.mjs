@@ -51,6 +51,16 @@ await check("C accepts only the current approved required document set", async (
   assert.equal(result.data.missing.length, 0);
 });
 
+await check("Edge rejects a document selection that does not match the caller role without partial writes", async () => {
+  const before = await rest("terms_acceptances?select=id&user_id=eq." + userId);
+  assert.equal(before.status, 200, JSON.stringify(before.data));
+  const rejected = await edge({ action: "accept", doc_types: docs.slice(1) });
+  assert.equal(rejected.status, 400, JSON.stringify(rejected.data));
+  const after = await rest("terms_acceptances?select=id&user_id=eq." + userId);
+  assert.equal(after.status, 200, JSON.stringify(after.data));
+  assert.deepEqual(after.data, before.data);
+});
+
 let status;
 await check("stored acceptance metadata exactly matches the approved server catalogue", async () => {
   const result = await edge({ action: "status" });
