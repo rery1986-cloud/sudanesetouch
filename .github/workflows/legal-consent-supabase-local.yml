@@ -286,7 +286,7 @@ jobs:
           LEFT JOIN pg_roles grantor ON grantor.oid = x.grantor
           LEFT JOIN pg_roles grantee ON grantee.oid = x.grantee
           WHERE n.nspname = 'auth' AND p.proname = 'uid'
-          ORDER BY object_name::text, grantee, x.privilege_type, grantor;
+          ORDER BY p.oid::regprocedure::text, grantee, x.privilege_type, grantor;
 
           \echo '=== POSTGRES ROLE ATTRIBUTES ==='
           SELECT rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole,
@@ -322,8 +322,8 @@ jobs:
               AND w.depth < 32
           )
           SELECT target_kind, pg_get_userbyid(target_oid) AS target_owner,
-                 array_to_string(ARRAY(SELECT rolname FROM unnest(role_path) oid
-                                       JOIN pg_roles r ON r.oid=oid), ' -> ') AS membership_path,
+                 array_to_string(ARRAY(SELECT r.rolname FROM unnest(role_path) AS path_oid(role_oid)
+                                       JOIN pg_roles r ON r.oid=path_oid.role_oid), ' -> ') AS membership_path,
                  depth, admin_path, inherit_path, set_path
           FROM walk
           WHERE reached_oid = target_oid
