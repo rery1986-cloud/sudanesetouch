@@ -26,3 +26,64 @@ do $$ begin
    raise exception 'append-only acceptance trigger is missing';
  end if;
 end $$;
+
+-- A draft cannot be approved if any catalogue identity field disagrees with
+-- the canonical JSON or if the stored SHA-256 does not match its exact bytes.
+DO $identity_guard$
+DECLARE
+  v_type text;
+  v_version text;
+  v_title text;
+  v_hash text;
+BEGIN
+  SELECT document_type, document_version, document_title, content_hash
+    INTO v_type, v_version, v_title, v_hash
+    FROM public.legal_document_catalog
+   WHERE document_type = 'terms'
+   LIMIT 1;
+
+  UPDATE public.legal_document_catalog
+     SET document_title = v_title || ' (tampered)'
+   WHERE document_type = v_type AND document_version = v_version;
+  BEGIN
+    PERFORM legal_document_approver.approve_legal_document(v_type, v_version);
+    RAISE EXCEPTION 'approval accepted a mismatched document title';
+  EXCEPTION WHEN SQLSTATE '23514' THEN NULL;
+  END;
+  UPDATE public.legal_document_catalog SET document_title = v_title
+   WHERE document_type = v_type AND document_version = v_version;
+
+  UPDATE public.legal_document_catalog
+     SET document_version = v_version || '-tampered'
+   WHERE document_type = v_type AND document_version = v_version;
+  BEGIN
+    PERFORM legal_document_approver.approve_legal_document(v_type, v_version || '-tampered');
+    RAISE EXCEPTION 'approval accepted a mismatched document version';
+  EXCEPTION WHEN SQLSTATE '23514' THEN NULL;
+  END;
+  UPDATE public.legal_document_catalog SET document_version = v_version
+   WHERE document_type = v_type AND document_version = v_version || '-tampered';
+
+  UPDATE public.legal_document_catalog
+     SET document_type = v_type || '-tampered'
+   WHERE document_type = v_type AND document_version = v_version;
+  BEGIN
+    PERFORM legal_document_approver.approve_legal_document(v_type || '-tampered', v_version);
+    RAISE EXCEPTION 'approval accepted a mismatched document type';
+  EXCEPTION WHEN SQLSTATE '23514' THEN NULL;
+  END;
+  UPDATE public.legal_document_catalog SET document_type = v_type
+   WHERE document_type = v_type || '-tampered' AND document_version = v_version;
+
+  UPDATE public.legal_document_catalog
+     SET content_hash = repeat('0', 64)
+   WHERE document_type = v_type AND document_version = v_version;
+  BEGIN
+    PERFORM legal_document_approver.approve_legal_document(v_type, v_version);
+    RAISE EXCEPTION 'approval accepted an invalid SHA-256 fingerprint';
+  EXCEPTION WHEN SQLSTATE '23514' THEN NULL;
+  END;
+  UPDATE public.legal_document_catalog SET content_hash = v_hash
+   WHERE document_type = v_type AND document_version = v_version;
+END
+$identity_guard$;
