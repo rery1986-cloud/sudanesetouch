@@ -2,7 +2,7 @@ import { DOCUMENT_KEYS, DOCUMENT_VERSIONS, DOCUMENT_TITLES, canonicalDocumentCon
 
 const quote = (value: string) => "'" + value.replaceAll("'", "''") + "'";
 const rows: string[] = [];
-const approvals: string[] = ["\\set ON_ERROR_STOP on", "set role legal_document_approver;"];
+const approvals: string[] = ["\\set ON_ERROR_STOP on"];
 for (const key of DOCUMENT_KEYS) {
   const version = DOCUMENT_VERSIONS[key];
   const content = canonicalDocumentContent(key);
@@ -11,7 +11,7 @@ for (const key of DOCUMENT_KEYS) {
   rows.push("(" + [quote(key), quote(version), quote(DOCUMENT_TITLES[key]), quote(content), quote(hash)].join(",") + ")");
   approvals.push("select legal_document_approver.approve_legal_document(" + quote(key) + "," + quote(version) + ");");
 }
-approvals.push("reset role;");
+
 await Deno.writeTextFile("/tmp/legal-documents-seed.sql",
   "insert into public.legal_document_catalog(document_type,document_version,document_title,canonical_content,content_hash) values\n" + rows.join(",\n") + ";\n");
 await Deno.writeTextFile("/tmp/legal-documents-approve.sql", approvals.join("\n") + "\n");
@@ -24,9 +24,7 @@ const nextDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encod
 const nextHash = Array.from(new Uint8Array(nextDigest), (b) => b.toString(16).padStart(2, "0")).join("");
 const nextVersionSql = [
   "insert into public.legal_document_catalog(document_type,document_version,document_title,canonical_content,content_hash) values('terms'," + quote(nextTermsVersion) + "," + quote(DOCUMENT_TITLES.terms) + "," + quote(nextContent) + "," + quote(nextHash) + ");",
-  "set role legal_document_approver;",
   "select legal_document_approver.approve_legal_document('terms'," + quote(nextTermsVersion) + ");",
-  "reset role;"
 ];
 const immutable = [
   "\\set ON_ERROR_STOP on",
