@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 
 const api = process.env.API_URL;
 const anon = process.env.ANON_KEY;
-const userId = process.env.TEST_USER_C_ID;
-const token = process.env.TEST_USER_C_TOKEN;
+const userId = process.env.TEST_USER_D_ID;
+const token = process.env.TEST_USER_D_TOKEN;
 assert.ok(api && anon && userId && token, "local Supabase test environment is incomplete");
 
 const headers = {
