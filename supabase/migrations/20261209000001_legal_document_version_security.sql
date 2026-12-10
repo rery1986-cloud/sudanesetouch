@@ -80,10 +80,7 @@ grant select, insert, update on public.legal_document_catalog to legal_document_
 grant select, insert, update on public.legal_document_current to legal_document_approver;
 grant select on public.legal_document_catalog, public.legal_document_current to service_role;
 
--- Writer can inspect only the caller's role and can insert acceptances only for coalesce(
-    nullif(current_setting('request.jwt.claim.sub', true), ''),
-    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
-  )::uuid.
+-- Writer inserts only for the verified JWT subject (request.jwt.claim.sub or request.jwt.claims.sub).
 grant select (id, role) on public.profiles to legal_consent_writer;
 grant select on public.terms_acceptances to legal_consent_writer;
 grant insert on public.terms_acceptances to legal_consent_writer;
