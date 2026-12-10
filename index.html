@@ -6544,14 +6544,13 @@ function merchantDashboardView() {
           </div>
           <input name="password" type="password" minlength="6" required placeholder="كلمة المرور (6 أحرف فأكثر)" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <input name="confirm_password" type="password" minlength="6" required placeholder="تأكيد كلمة المرور" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
-          <label class="flex items-start gap-2 text-xs leading-6 text-[#4A332A]">
-            <input name="accept_terms" type="checkbox" value="1" required class="mt-1 h-4 w-4 accent-[#6D1A36]" />
-            <span>أوافق على <button type="button" data-legal-open="terms" class="font-bold underline underline-offset-2">شروط الاستخدام العامة</button>، <button type="button" data-legal-open="privacy" class="font-bold underline underline-offset-2">سياسة الخصوصية وحماية البيانات</button>، <button type="button" data-legal-open="returns" class="font-bold underline underline-offset-2">سياسة الاسترجاع والاسترداد والإلغاء</button>، <button type="button" data-legal-open="aup" class="font-bold underline underline-offset-2">سياسة الاستخدام المقبول والمحتوى</button>، و<button type="button" data-legal-open="complaints" class="font-bold underline underline-offset-2">سياسة الشكاوى والنزاعات</button></span>
-          </label>
-          <label id="regMerchantConsentWrap" class="hidden items-start gap-2 text-xs leading-6 text-[#4A332A]">
-            <input name="accept_merchant_terms" type="checkbox" value="1" class="mt-1 h-4 w-4 accent-[#6D1A36]" />
-            <span>أوافق على <button type="button" data-legal-open="merchant" class="font-bold underline underline-offset-2">اتفاقية التجار والتاجرات</button> أو <button type="button" data-legal-open="provider" class="font-bold underline underline-offset-2">اتفاقية مقدمي ومقدمات الخدمات</button> بحسب نوع الحساب</span>
-          </label>
+          <p class="text-xs leading-6 text-[#735447]">
+            الوثائق القانونية المعروضة أدناه مسودات للمراجعة فقط، وليست جاهزة للموافقة. لا يُطلب منك قبول مسودة عند إنشاء الحساب.
+            <span class="block mt-1">للمعاينة: <button type="button" data-legal-open="terms" class="font-bold underline underline-offset-2">شروط الاستخدام</button>، <button type="button" data-legal-open="privacy" class="font-bold underline underline-offset-2">الخصوصية</button>، <button type="button" data-legal-open="returns" class="font-bold underline underline-offset-2">الاسترجاع والإلغاء</button>، <button type="button" data-legal-open="aup" class="font-bold underline underline-offset-2">الاستخدام المقبول</button>، و<button type="button" data-legal-open="complaints" class="font-bold underline underline-offset-2">الشكاوى والنزاعات</button>.</span>
+          </p>
+          <p id="regMerchantConsentWrap" class="hidden text-xs leading-6 text-[#735447]">
+            اتفاقية التاجر/مقدم الخدمة مسودة للمراجعة فقط، ولا يُطلب قبولها عند إنشاء الحساب. للمعاينة: <button type="button" data-legal-open="merchant" class="font-bold underline underline-offset-2">اتفاقية التجار والتاجرات</button> أو <button type="button" data-legal-open="provider" class="font-bold underline underline-offset-2">اتفاقية مقدمي ومقدمات الخدمات</button>.
+          </p>
           <button type="submit" class="btn-rose w-full py-2.5 rounded-xl font-bold text-sm">إنشاء الحساب</button>
         </form>
       `);
@@ -6570,7 +6569,7 @@ function merchantDashboardView() {
         const merchantConsent = document.getElementById("regMerchantConsentWrap");
         merchantConsent.classList.toggle("hidden", !isProvider && !isMerchant);
         merchantConsent.classList.toggle("flex", isProvider || isMerchant);
-        merchantConsent.querySelector('input[name="accept_merchant_terms"]').required = isProvider || isMerchant;
+
       };
       { // اختيار نوع الحساب مسبقاً (مثلاً عند القدوم من شاشة الدخول)
         const regRoleSel = document.getElementById("regRoleSelect");
@@ -6587,12 +6586,6 @@ function merchantDashboardView() {
         if (!["client", "provider", "merchant"].includes(role)) {
           showToast("اختر نوع الحساب أولاً (عميل أو مقدم خدمة أو تاجر)", "error");
           document.getElementById("regRoleSelect")?.focus();
-          return;
-        }
-        const acceptsTerms = form.querySelector('input[name="accept_terms"]')?.checked;
-        const acceptsMerchantTerms = form.querySelector('input[name="accept_merchant_terms"]')?.checked;
-        if (!acceptsTerms || (["provider", "merchant"].includes(role) && !acceptsMerchantTerms)) {
-          showToast("يجب الموافقة على الشروط للتسجيل", "error");
           return;
         }
         const email = readEmail(fd.get("email"));
