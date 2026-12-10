@@ -1,0 +1,29 @@
+name: Refactor location data checks
+
+on:
+  push:
+    branches:
+      - refactor/split-large-files
+    paths:
+      - "index.html"
+      - "assets/js/location-data.js"
+      - "tests/location-data.test.cjs"
+      - ".github/workflows/refactor-location-data.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  location-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refactor/split-large-files
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax-check extracted script
+        run: node --check assets/js/location-data.js
+      - name: Run location data regression tests
+        run: node --test tests/location-data.test.cjs
