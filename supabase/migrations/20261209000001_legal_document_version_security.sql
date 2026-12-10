@@ -34,9 +34,14 @@ $legal_role_setup$;
 
 create schema legal_consent_writer authorization legal_consent_writer;
 create schema legal_document_approver authorization legal_document_approver;
+set local role legal_consent_writer;
 revoke all on schema legal_consent_writer from public, anon, service_role;
-revoke all on schema legal_document_approver from public, anon, authenticated, service_role;
 grant usage on schema legal_consent_writer to authenticated;
+reset role;
+set local role legal_document_approver;
+revoke all on schema legal_document_approver from public, anon, authenticated, service_role;
+grant usage on schema legal_document_approver to postgres;
+reset role;
 
 create table if not exists public.legal_document_catalog (
   document_type text not null,
@@ -189,9 +194,9 @@ begin
     set document_version = excluded.document_version, changed_at = now();
 end;
 $$;
-reset role;
 revoke all on function legal_document_approver.approve_legal_document(text,text) from public, anon, authenticated, service_role;
 grant execute on function legal_document_approver.approve_legal_document(text,text) to postgres, legal_document_approver;
+reset role;
 
 set local role legal_consent_writer;
 create or replace function legal_consent_writer.record_legal_acceptances(p_document_types text[], p_source text default 'login_gate')
@@ -254,11 +259,11 @@ begin
   return v_count;
 end;
 $$;
-reset role;
 comment on function legal_consent_writer.record_legal_acceptances(text[],text) is
   'Records consent only for the PostgREST JWT subject (request.jwt.claim.sub); version/title/hash are resolved server-side from the current approved catalogue.';
 revoke all on function legal_consent_writer.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
 grant execute on function legal_consent_writer.record_legal_acceptances(text[],text) to authenticated;
+reset role;
 
 -- Public PostgREST entry point is SECURITY INVOKER. Authenticated callers have
 -- EXECUTE on this wrapper and the restricted schema; the internal SECURITY DEFINER
@@ -351,9 +356,9 @@ begin
     'consent_gate_exempt', cardinality(v_required) = 0);
 end;
 $status$;
-reset role;
 revoke all on function legal_consent_writer.get_legal_consent_status() from public, anon, authenticated, service_role;
 grant execute on function legal_consent_writer.get_legal_consent_status() to authenticated;
+reset role;
 
 create or replace function public.get_legal_consent_status()
 returns jsonb
@@ -443,8 +448,9 @@ as $status_rpc_final$
   select legal_consent_writer.get_legal_consent_status();
 $status_rpc_final$;
 
-revoke usage on schema auth from legal_consent_writer, legal_document_approver;
-revoke execute on function auth.uid() from legal_consent_writer;
+-- No auth schema/function grant is issued to either internal role. In particular,
+-- auth.uid() retains the platform's existing PUBLIC ACL; the writer has no auth
+-- schema USAGE and therefore cannot resolve or invoke it.
 
 comment on table public.legal_document_catalog is
   'Immutable approved versions; canonical_content is byte-exact UTF-8 JSON text from assets/js/legal-documents.js.';
