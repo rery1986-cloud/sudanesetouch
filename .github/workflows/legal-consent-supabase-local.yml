@@ -1311,7 +1311,17 @@ jobs:
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
           import {createHash} from "node:crypto";
-          const api=process.env.API_URL, anon=process.env.ANON_KEY, uid=process.env.TEST_USER_A_ID, token=process.env.TEST_USER_A_TOKEN;
+          const api=process.env.API_URL, anon=process.env.ANON_KEY, uid=process.env.TEST_USER_A_ID;
+          // Re-authenticate after the long browser suite so the JWT has a fresh expiry.
+          const login=await fetch(api+"/auth/v1/token?grant_type=password",{
+            method:"POST",
+            headers:{apikey:anon,"Content-Type":"application/json"},
+            body:JSON.stringify({email:process.env.TEST_USER_A_EMAIL,password:process.env.TEST_USER_A_PASSWORD})
+          });
+          const loginData=await login.json();
+          assert.equal(login.status,200,JSON.stringify(loginData));
+          const token=loginData.access_token;
+          assert.ok(token);
           const headers={apikey:anon,Authorization:"Bearer "+token,"Content-Type":"application/json"};
           const edge=async body=>{
             const r=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers,body:JSON.stringify(body)});
