@@ -14,8 +14,24 @@ begin
   end if;
 end $$;
 
--- Dedicated role-owned schemas confine each SECURITY DEFINER owner.
--- Schema ownership is scoped to these schemas; no GRANT CREATE is issued.
+-- Temporary SET memberships are limited to the migration executor and revoked
+-- before COMMIT. They permit schema/function creation as each restricted owner;
+-- no CREATE privilege is granted on public or private.
+do $legal_role_setup$
+declare
+  v_executor name := current_user;
+  v_role name;
+begin
+  foreach v_role in array array['legal_consent_writer'::name, 'legal_document_approver'::name]
+  loop
+    if not pg_catalog.pg_has_role(v_executor, v_role, 'SET') then
+      execute format('grant %I to %I with set true, inherit false', v_role, v_executor);
+      perform set_config('legal_consent.added_' || v_role::text, 'true', true);
+    end if;
+  end loop;
+end
+$legal_role_setup$;
+
 create schema legal_consent_writer authorization legal_consent_writer;
 create schema legal_document_approver authorization legal_document_approver;
 revoke all on schema legal_consent_writer from public, anon, service_role;
@@ -137,7 +153,8 @@ create trigger legal_document_immutability
 before insert or update or delete on public.legal_document_catalog
 for each row execute function private.guard_legal_document_immutability();
 
-create or replace function private.approve_legal_document(p_document_type text, p_document_version text)
+set local role legal_document_approver;
+create or replace function legal_document_approver.approve_legal_document(p_document_type text, p_document_version text)
 returns void
 language plpgsql
 security definer
@@ -172,11 +189,12 @@ begin
     set document_version = excluded.document_version, changed_at = now();
 end;
 $$;
--- Ownership transfer is performed together below after all function definitions.
-revoke all on function private.approve_legal_document(text,text) from public, anon, authenticated, service_role;
-grant execute on function private.approve_legal_document(text,text) to postgres, legal_document_approver;
+reset role;
+revoke all on function legal_document_approver.approve_legal_document(text,text) from public, anon, authenticated, service_role;
+grant execute on function legal_document_approver.approve_legal_document(text,text) to postgres, legal_document_approver;
 
-create or replace function private.record_legal_acceptances(p_document_types text[], p_source text default 'login_gate')
+set local role legal_consent_writer;
+create or replace function legal_consent_writer.record_legal_acceptances(p_document_types text[], p_source text default 'login_gate')
 returns integer
 language plpgsql
 security definer
@@ -236,11 +254,11 @@ begin
   return v_count;
 end;
 $$;
-comment on function private.record_legal_acceptances(text[],text) is
+reset role;
+comment on function legal_consent_writer.record_legal_acceptances(text[],text) is
   'Records consent only for the PostgREST JWT subject (request.jwt.claim.sub); version/title/hash are resolved server-side from the current approved catalogue.';
--- Ownership transfer is performed together below after all function definitions.
-revoke all on function private.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
--- The private writer function is callable only by its owner, legal_consent_writer.
+revoke all on function legal_consent_writer.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
+grant execute on function legal_consent_writer.record_legal_acceptances(text[],text) to authenticated;
 
 -- Public PostgREST entry point is SECURITY INVOKER. Authenticated callers have
 -- EXECUTE on this wrapper and the restricted schema; the internal SECURITY DEFINER
@@ -254,13 +272,14 @@ language sql
 security invoker
 set search_path = ''
 as $rpc$
-  select private.record_legal_acceptances(p_document_types, p_source);
+  select legal_consent_writer.record_legal_acceptances(p_document_types, p_source);
 $rpc$;
 -- Ownership transfer is performed together below after all function definitions.
 revoke all on function public.record_legal_acceptances(text[],text) from public, anon, service_role;
 grant execute on function public.record_legal_acceptances(text[],text) to authenticated;
 
-create or replace function private.get_legal_consent_status()
+set local role legal_consent_writer;
+create or replace function legal_consent_writer.get_legal_consent_status()
 returns jsonb
 language plpgsql
 security definer
@@ -332,9 +351,9 @@ begin
     'consent_gate_exempt', cardinality(v_required) = 0);
 end;
 $status$;
--- Ownership transfer is performed together below after all function definitions.
-revoke all on function private.get_legal_consent_status() from public, anon, authenticated, service_role;
-grant execute on function private.get_legal_consent_status() to authenticated;
+reset role;
+revoke all on function legal_consent_writer.get_legal_consent_status() from public, anon, authenticated, service_role;
+grant execute on function legal_consent_writer.get_legal_consent_status() to authenticated;
 
 create or replace function public.get_legal_consent_status()
 returns jsonb
@@ -342,55 +361,70 @@ language sql
 security invoker
 set search_path = ''
 as $status_rpc$
-  select private.get_legal_consent_status();
+  select legal_consent_writer.get_legal_consent_status();
 $status_rpc$;
 -- Ownership transfer is performed together below after all function definitions.
 revoke all on function public.get_legal_consent_status() from public, anon, service_role;
 grant execute on function public.get_legal_consent_status() to authenticated;
 
 
--- Move privileged routines into their restricted owners' dedicated schemas.
--- Never create temporary role memberships or GRANT CREATE on shared schemas.
-do $legal_owner_transfer$
+-- Assert the three implementation routines were created as their restricted
+-- owners, then revoke only the SET memberships added by this migration.
+do $legal_owner_assertions$
 declare
   v_executor name := current_user;
-  v_is_super boolean;
   v_role name;
 begin
-  select rolsuper into v_is_super from pg_catalog.pg_roles where rolname = v_executor;
-  foreach v_role in array array['legal_document_approver'::name, 'legal_consent_writer'::name]
-  loop
-    if not v_is_super then
-      raise exception 'legal function ownership migration requires a superuser executor; refusing temporary role grants'
-        using errcode = '42501';
-    end if;
-  end loop;
-
-  execute 'alter function private.approve_legal_document(text,text) set schema legal_document_approver';
-  execute 'alter function legal_document_approver.approve_legal_document(text,text) owner to legal_document_approver';
-  execute 'alter function private.record_legal_acceptances(text[],text) set schema legal_consent_writer';
-  execute 'alter function legal_consent_writer.record_legal_acceptances(text[],text) owner to legal_consent_writer';
-  execute 'alter function private.get_legal_consent_status() set schema legal_consent_writer';
-  execute 'alter function legal_consent_writer.get_legal_consent_status() owner to legal_consent_writer';
-
+  if (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+      where (n.nspname,p.proname) in (
+        ('legal_document_approver','approve_legal_document'),
+        ('legal_consent_writer','record_legal_acceptances'),
+        ('legal_consent_writer','get_legal_consent_status')
+      )
+      and p.prosecdef
+      and p.proconfig @> array['search_path=""']::text[]
+      and pg_get_userbyid(p.proowner)=n.nspname) <> 3 then
+    raise exception 'restricted SECURITY DEFINER ownership or search_path assertion failed'
+      using errcode='42501';
+  end if;
   if has_schema_privilege('legal_consent_writer','public','CREATE')
      or has_schema_privilege('legal_consent_writer','private','CREATE')
      or has_schema_privilege('legal_document_approver','public','CREATE')
      or has_schema_privilege('legal_document_approver','private','CREATE') then
-    raise exception 'legal roles have CREATE on a shared schema' using errcode = '42501';
+    raise exception 'legal roles unexpectedly have CREATE on a shared schema'
+      using errcode='42501';
   end if;
   if exists (
-    select 1 from pg_catalog.pg_auth_members m
-    join pg_catalog.pg_roles target on target.oid=m.roleid
-    join pg_catalog.pg_roles member on member.oid=m.member
+    select 1 from pg_auth_members m
+    join pg_roles target on target.oid=m.roleid
+    join pg_roles member on member.oid=m.member
     where target.rolname in ('legal_document_approver','legal_consent_writer')
       and member.rolname in ('anon','authenticated','service_role')
   ) then
-    raise exception 'an API role is a member of a restricted legal role' using errcode = '42501';
+    raise exception 'an API role is a member of a restricted legal role'
+      using errcode='42501';
   end if;
-  raise notice 'Ownership transfer complete; no CREATE grant or temporary membership was issued.';
+  foreach v_role in array array['legal_consent_writer'::name, 'legal_document_approver'::name]
+  loop
+    if current_setting('legal_consent.added_' || v_role::text, true) = 'true' then
+      execute format('revoke %I from %I', v_role, v_executor);
+    end if;
+  end loop;
+  if exists (
+    select 1 from pg_auth_members m
+    join pg_roles target on target.oid=m.roleid
+    where target.rolname in ('legal_document_approver','legal_consent_writer')
+      and m.member=(select oid from pg_roles where rolname=v_executor)
+      and m.set_option
+  ) and current_setting('legal_consent.added_legal_consent_writer', true) = 'true' then
+    raise exception 'temporary SET ROLE membership remains for migration executor'
+      using errcode='42501';
+  end if;
+  raise notice 'Restricted functions created as their dedicated owners; temporary SET memberships revoked; no CREATE grants issued.';
 end
-$legal_owner_transfer$;
+$legal_owner_assertions$;
+
+
 
 -- Rebind the invoker-only public RPCs after the implementation routines have
 -- moved from the bootstrap schema into their dedicated role-owned schemas.
