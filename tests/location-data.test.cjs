@@ -45,3 +45,14 @@ assert.ok(listeners.has("focusin"));
 console.log("PASS: country, city, region, currency fallback and rendered options");
 console.log("PASS: approved provider districts are included; unapproved districts are excluded");
 console.log("PASS: location autocomplete focus listener is registered");
+
+const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+const locationScriptTag = '<script src="assets/js/location-data.js"></script>';
+assert.ok(html.includes(locationScriptTag), "location data script must be loaded");
+assert.ok(html.indexOf(locationScriptTag) < html.indexOf("<script>"), "location data must load before the main inline application script");
+const inlineScripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)]
+  .filter(match => !/\\bsrc\\s*=/.test(match[1]) && match[2].trim());
+for (const [index, match] of inlineScripts.entries()) {
+  new vm.Script(match[2], { filename: `index-inline-${index + 1}.js` });
+}
+console.log(`PASS: ${inlineScripts.length} remaining inline application scripts compile`);
