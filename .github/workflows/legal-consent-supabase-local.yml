@@ -1286,11 +1286,11 @@ jobs:
           BEGIN
             IF NOT pg_catalog.pg_has_role(v_executor, 'legal_document_approver', 'SET') THEN
               EXECUTE format('grant legal_document_approver to %I with set true, inherit false', v_executor);
-              PERFORM set_config('legal_consent.test_added_approver', 'true', true);
+              PERFORM set_config('legal_consent.test_added_approver', 'true', false);
             END IF;
           END
           $approver_setup$;
-          SET LOCAL ROLE legal_document_approver;
+          SET ROLE legal_document_approver;
           SELECT legal_document_approver.approve_legal_document(
             'terms',
             (SELECT document_version FROM public.legal_document_catalog
