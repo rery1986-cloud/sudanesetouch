@@ -721,8 +721,8 @@ jobs:
               AND p.proname IN ('record_legal_acceptances','get_legal_consent_status')
               AND pg_get_functiondef(p.oid) LIKE '%request.jwt.claim.sub%'
               AND pg_get_functiondef(p.oid) NOT LIKE '%auth.uid()%';
-            IF v_count <> 4 THEN
-              RAISE EXCEPTION 'expected four JWT-subject legal consent function definitions; found %', v_count;
+            IF v_count <> 2 THEN
+              RAISE EXCEPTION 'expected two JWT-subject private function definitions; found %', v_count;
             END IF;
           END $;
 
