@@ -11,6 +11,8 @@ on:
       - "supabase/functions/legal-consent/**"
       - "assets/js/legal-documents.js"
       - "assets/js/terms-consent.js"
+      - "tests/legal-consent/integrity-test.mjs"
+      - "tests/legal-consent/legacy-metadata-tests.sql"
   workflow_dispatch:
 
 permissions:
@@ -1044,6 +1046,15 @@ jobs:
           console.log("AUTH_EDGE_TESTS_TOTAL=" + passed);
           console.log("AUTH_EDGE_TESTS_FAILED=0");
           NODE
+
+      - name: Verify saved consent fingerprints, version binding, and legacy preservation
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          export API_URL ANON_KEY TEST_USER_C_ID TEST_USER_C_TOKEN
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/legal-consent/legacy-metadata-tests.sql
+          node tests/legal-consent/integrity-test.mjs
 
       - name: Install Playwright and the pinned Supabase browser client
         run: |
