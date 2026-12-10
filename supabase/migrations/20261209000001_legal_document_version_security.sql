@@ -242,8 +242,9 @@ comment on function private.record_legal_acceptances(text[],text) is
 revoke all on function private.record_legal_acceptances(text[],text) from public, anon, authenticated, service_role;
 -- The private writer function is callable only by its owner, legal_consent_writer.
 
--- Public PostgREST entry point. SECURITY DEFINER owner is the restricted
--- legal_consent_writer role (not postgres); nullif(current_setting('request.jwt.claim.sub', true), '')::uuid reads the original JWT claim.
+-- Public PostgREST entry point is SECURITY INVOKER. Authenticated callers have
+-- EXECUTE on this wrapper and the restricted schema; the internal SECURITY DEFINER
+-- implementation alone runs as legal_consent_writer and reads the original JWT claim.
 create or replace function public.record_legal_acceptances(
   p_document_types text[],
   p_source text default 'login_gate'
