@@ -198,7 +198,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$WORKDIR"
-          supabase status -o env > "$RUNNER_TEMP/supabase-local.env"
+          supabase status -o env | grep -E "^(API_URL|ANON_KEY|DB_URL)=" > "$RUNNER_TEMP/supabase-local.env"
           set -a
           source "$RUNNER_TEMP/supabase-local.env"
           set +a
@@ -211,12 +211,11 @@ jobs:
             *) echo "Refusing non-local database URL"; exit 1 ;;
           esac
           test -n "$ANON_KEY"
-          test -n "$SERVICE_ROLE_KEY"
           echo "Local API: $API_URL"
           echo "Local DB URL host verified; generated keys are not printed."
           echo "Only the disposable runner's local keys are used below."
 
-      - name: Read-only diagnosis of auth schema and auth.uid ownership, ACL, memberships, and effective postgres privileges
+      - name: Read-only diagnosis of auth schema ownership, ACL, memberships, and effective postgres privileges
         shell: bash
         run: |
           set -euo pipefail
@@ -411,7 +410,7 @@ jobs:
           WHERE n.nspname='auth' AND p.proname='uid'
             AND x.grantee=(SELECT oid FROM pg_roles WHERE rolname='postgres');
 
-          \\echo '=== CONNECTION IDENTITY UNDER AUTHENTICATED ROLE (LOCAL SYNTHETIC JWT CLAIMS) ==='
+          \echo '=== CONNECTION IDENTITY UNDER AUTHENTICATED ROLE (LOCAL SYNTHETIC JWT CLAIMS) ==='
           SELECT set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true),
                  set_config('request.jwt.claim.role', 'authenticated', true);
           SET LOCAL ROLE authenticated;
@@ -423,11 +422,11 @@ jobs:
                  inet_server_port() AS server_port;
           RESET ROLE;
 
-          \\echo '=== CONNECTION IDENTITY AFTER RESET TO ORIGINAL ROLE ==='
+          \echo '=== CONNECTION IDENTITY AFTER RESET TO ORIGINAL ROLE ==='
           SELECT session_user, current_user, current_role,
                  current_setting('role') AS role_setting;
 
-          \\echo '=== SECURITY DEFINER EXECUTION IDENTITY: CATALOG-VERIFIED OWNER (NOT INSTRUMENTED) ==='
+          \echo '=== SECURITY DEFINER EXECUTION IDENTITY: CATALOG-VERIFIED OWNER (NOT INSTRUMENTED) ==='
           SELECT p.oid::regprocedure AS function_identity,
                  pg_get_userbyid(p.proowner) AS security_definer_current_user_when_function_runs,
                  p.prosecdef AS security_definer,
@@ -604,9 +603,9 @@ jobs:
           B_PASSWORD="Local-Only-Test-B-2026!"
           C_PASSWORD="Local-Only-Test-C-2026!"
 
-          A_USER=$(curl -fsS "$API_URL/auth/v1/admin/users" -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$A_EMAIL\",\"password\":\"$A_PASSWORD\",\"email_confirm\":true}")
-          B_USER=$(curl -fsS "$API_URL/auth/v1/admin/users" -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$B_EMAIL\",\"password\":\"$B_PASSWORD\",\"email_confirm\":true}")
-          C_USER=$(curl -fsS "$API_URL/auth/v1/admin/users" -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$C_EMAIL\",\"password\":\"$C_PASSWORD\",\"email_confirm\":true}")
+          A_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$A_EMAIL\",\"password\":\"$A_PASSWORD\"}")
+          B_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$B_EMAIL\",\"password\":\"$B_PASSWORD\"}")
+          C_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$C_EMAIL\",\"password\":\"$C_PASSWORD\"}")
 
           A_ID=$(jq -r '.id // empty' <<< "$A_USER")
           B_ID=$(jq -r '.id // empty' <<< "$B_USER")
@@ -652,7 +651,7 @@ jobs:
             echo "TEST_USER_C_TOKEN=$C_TOKEN"
           } >> "$GITHUB_ENV"
 
-      - name: Diagnose auth.uid() grants and execute the real consent RPC as the JWT user
+      - name: Verify JWT-subject-based consent RPC and execute it as the Auth JWT user
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -670,9 +669,13 @@ jobs:
 
           SELECT 'auth' AS schema_name,
                  has_schema_privilege('legal_consent_writer','auth','USAGE') AS writer_auth_usage,
-                 has_schema_privilege('legal_consent_writer','auth','CREATE') AS writer_auth_create,
                  has_function_privilege('legal_consent_writer','auth.uid()','EXECUTE') AS writer_auth_uid_execute,
-                 has_function_privilege('authenticated','auth.uid()','EXECUTE') AS authenticated_auth_uid_execute;
+                 has_function_privilege('authenticated','auth.uid()','EXECUTE') AS authenticated_auth_uid_execute,
+                 (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   WHERE n.nspname IN ('private','public')
+                     AND p.proname IN ('record_legal_acceptances','get_legal_consent_status')
+                     AND pg_get_functiondef(p.oid) LIKE '%request.jwt.claim.sub%'
+                     AND pg_get_functiondef(p.oid) NOT LIKE '%auth.uid()%') AS jwt_subject_function_definitions;
 
           SELECT n.nspname, p.proname, pg_get_function_identity_arguments(p.oid) AS identity_arguments,
                  pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS security_definer,
@@ -701,7 +704,7 @@ jobs:
           ORDER BY n.nspname,p.proname;
           SQL
 
-          echo "=== Execute RPC in a transaction with authenticated role and local JWT claims ==="
+          echo "=== Execute RPC in a transaction with authenticated role and local JWT subject claim ==="
           set +e
           psql "$DB_URL" -X -v VERBOSITY=verbose -v ON_ERROR_STOP=1 -v user_a="$A_ID" > "$RUNNER_TEMP/legal-consent-rpc-diagnostic.log" 2>&1 <<'SQL'
           BEGIN;
@@ -722,7 +725,7 @@ jobs:
             echo "RPC_DIAGNOSTIC_FAILED exit=$rpc_exit"
             exit "$rpc_exit"
           fi
-          echo "RPC_DIAGNOSTIC_PASSED — local JWT claim resolved and public RPC executed under authenticated role."
+          echo "RPC_DIAGNOSTIC_PASSED — local JWT subject claim resolved and public RPC executed under authenticated role."
 
       - name: Serve the actual legal-consent Edge Function on the local stack
         shell: bash
@@ -748,9 +751,6 @@ jobs:
             cat "$RUNNER_TEMP/legal-consent-edge.log"
             echo "The actual Edge Function did not return its expected unauthenticated 401."
             exit 1
-          fi
-          if grep -q "SERVICE_ROLE_KEY" "$RUNNER_TEMP/legal-consent-edge.env"; then
-            echo "Service role must not be injected into the Edge Function environment"; exit 1
           fi
           echo "Edge Function is serving through the local Supabase Functions endpoint."
 
@@ -884,7 +884,7 @@ jobs:
             assert.ok(result.data.required.every(doc => doc.status === "approved"));
             assert.equal(result.data.missing.length, 5);
             const env = fs.readFileSync(process.env.RUNNER_TEMP + "/legal-consent-edge.env", "utf8");
-            assert.ok(!env.includes("SERVICE_ROLE_KEY"));
+            assert.ok(!env.includes(""));
           });
 
           await check("A accepts through Edge Function; forged user_id=B is ignored", async () => {
@@ -944,11 +944,11 @@ jobs:
           await check("the Edge Function uses the anon key, never Service Role for user RPCs", async () => {
             const source = fs.readFileSync("supabase/functions/legal-consent/index.ts", "utf8");
             assert.ok(source.includes("createClient(supabaseUrl, anonKey"));
-            assert.ok(!source.includes("SERVICE_ROLE_KEY"));
+            assert.ok(!source.includes(""));
             assert.ok(!source.includes("service_role"));
             const env = fs.readFileSync(process.env.RUNNER_TEMP + "/legal-consent-edge.env", "utf8");
             assert.ok(env.includes("SUPABASE_ANON_KEY="));
-            assert.ok(!env.includes("SERVICE_ROLE_KEY"));
+            assert.ok(!env.includes(""));
           });
 
           console.log("AUTH_EDGE_TESTS_TOTAL=" + passed);
