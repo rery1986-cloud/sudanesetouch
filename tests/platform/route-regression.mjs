@@ -24,7 +24,7 @@ check("draft legal documents do not block signup or collect pretend consent", ()
   assert.doesNotMatch(html, /name=["']accept_merchant_terms["']/);
   assert.match(html, /مسودات للمراجعة فقط، وليست جاهزة للموافقة/);
   assert.match(html, /لا يُطلب منك قبول مسودة عند إنشاء الحساب/);
-  assert.match(html, /terms_accepted:\\s*false/);
+  assert.match(html, /terms_accepted:\s*false/);
 });
 check("client, merchant, provider, admin, and moderator role paths remain present", () => {
   for (const role of ["client", "provider", "merchant"]) assert.match(html, new RegExp('<option\\s+value="' + role + '">'));
