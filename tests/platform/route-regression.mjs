@@ -17,6 +17,7 @@ check("email/password signup, sign-in, sign-out, and profile activation are wire
   assert.match(html, /supabaseClient\.auth\.signInWithPassword\s*\(/);
   assert.match(html, /supabaseClient\.auth\.signOut\s*\(/);
   assert.match(html, /async function activateSupabaseUser\s*\(/);
+  assert.match(html, /terms_accepted:\s*false/, "signup must not pre-mark legal consent before the consent gate");
 });
 check("client, merchant, provider, admin, and moderator role paths remain present", () => {
   for (const role of ["client", "provider", "merchant"]) assert.match(html, new RegExp('<option\\s+value="' + role + '">'));
