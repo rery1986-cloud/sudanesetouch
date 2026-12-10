@@ -9,6 +9,7 @@ on:
       - "assets/js/location-data.js"
       - "assets/js/services/**"
       - "tests/supabase-services.test.cjs"
+      - "tests/store-product-services.test.cjs"
       - "tests/location-data.test.cjs"
       - ".github/workflows/refactor-location-data.yml"
 
@@ -27,7 +28,11 @@ jobs:
           node-version: "22"
       - name: Syntax-check extracted script
         run: node --check assets/js/location-data.js
-      - name: Syntax-check extracted Supabase service
-        run: node --check assets/js/services/provider-read-service.js
+      - name: Syntax-check extracted Supabase services
+        run: |
+          node --check assets/js/services/provider-read-service.js
+          node --check assets/js/services/store-service.js
+          node --check assets/js/services/product-service.js
+          node --check assets/js/services/storage-service.js
       - name: Run regression tests
-        run: node --test tests/location-data.test.cjs tests/supabase-services.test.cjs
+        run: node --test tests/location-data.test.cjs tests/supabase-services.test.cjs tests/store-product-services.test.cjs
