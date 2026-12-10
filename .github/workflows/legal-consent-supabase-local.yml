@@ -140,6 +140,12 @@ jobs:
                  case when i % 2 = 0 then 'signup' else 'login_gate' end,
                  timestamptz '2025-01-01 00:00:00+00' + i * interval '1 minute'
           from generate_series(1,50) i;
+
+          -- Preserve an exact local snapshot so later assertions detect edits,
+          -- not merely a stable row count.
+          create table public.legacy_terms_acceptances_snapshot as
+          select id, user_id, doc_type, version, source, accepted_at
+          from public.terms_acceptances;
           SQL
 
           cat > "$WORKDIR/supabase/config.toml" <<'TOML'
@@ -213,7 +219,32 @@ jobs:
           test -n "$ANON_KEY"
           echo "Local API: $API_URL"
           echo "Local DB URL host verified; generated keys are not printed."
-          echo "Only the disposable runner's local keys are used below."
+          echo "Only the disposable runner's local keys are used below." 
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF EXISTS (
+              (SELECT id,user_id,doc_type,version,source,accepted_at
+               FROM public.legacy_terms_acceptances_snapshot
+               EXCEPT
+               SELECT id,user_id,doc_type,version,source,accepted_at
+               FROM public.terms_acceptances)
+              UNION ALL
+              (SELECT id,user_id,doc_type,version,source,accepted_at
+               FROM public.terms_acceptances
+               EXCEPT
+               SELECT id,user_id,doc_type,version,source,accepted_at
+               FROM public.legacy_terms_acceptances_snapshot)
+            ) THEN
+              RAISE EXCEPTION 'historical acceptance rows were modified or removed';
+            END IF;
+            IF (SELECT count(*) FROM public.legacy_terms_acceptances_snapshot) <> 50
+               OR (SELECT count(*) FROM public.terms_acceptances) <> 50 THEN
+              RAISE EXCEPTION 'expected exactly 50 unchanged historical acceptance rows';
+            END IF;
+          END $$;
+          SQL
+          echo "Historical acceptance preservation PASS — all 50 rows and values unchanged."
 
       - name: Read-only diagnosis of auth schema ownership, ACL, memberships, and effective postgres privileges
         shell: bash
@@ -676,6 +707,24 @@ jobs:
                      AND p.proname IN ('record_legal_acceptances','get_legal_consent_status')
                      AND pg_get_functiondef(p.oid) LIKE '%request.jwt.claim.sub%'
                      AND pg_get_functiondef(p.oid) NOT LIKE '%auth.uid()%') AS jwt_subject_function_definitions;
+
+          DO $
+          DECLARE v_count integer;
+          BEGIN
+            IF has_schema_privilege('legal_consent_writer','auth','USAGE')
+               OR has_function_privilege('legal_consent_writer','auth.uid()','EXECUTE') THEN
+              RAISE EXCEPTION 'legal_consent_writer must not depend on auth schema usage or auth.uid execute';
+            END IF;
+            SELECT count(*) INTO v_count
+            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+            WHERE n.nspname IN ('private','public')
+              AND p.proname IN ('record_legal_acceptances','get_legal_consent_status')
+              AND pg_get_functiondef(p.oid) LIKE '%request.jwt.claim.sub%'
+              AND pg_get_functiondef(p.oid) NOT LIKE '%auth.uid()%';
+            IF v_count <> 4 THEN
+              RAISE EXCEPTION 'expected four JWT-subject legal consent function definitions; found %', v_count;
+            END IF;
+          END $;
 
           SELECT n.nspname, p.proname, pg_get_function_identity_arguments(p.oid) AS identity_arguments,
                  pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS security_definer,
