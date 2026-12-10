@@ -411,6 +411,32 @@ jobs:
           WHERE n.nspname='auth' AND p.proname='uid'
             AND x.grantee=(SELECT oid FROM pg_roles WHERE rolname='postgres');
 
+          \\echo '=== CONNECTION IDENTITY UNDER AUTHENTICATED ROLE (LOCAL SYNTHETIC JWT CLAIMS) ==='
+          SELECT set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true),
+                 set_config('request.jwt.claim.role', 'authenticated', true);
+          SET LOCAL ROLE authenticated;
+          SELECT session_user, current_user, current_role,
+                 current_setting('role') AS role_setting,
+                 auth.uid() AS auth_uid_for_synthetic_claim,
+                 current_database() AS database_name,
+                 inet_server_addr() AS server_address,
+                 inet_server_port() AS server_port;
+          RESET ROLE;
+
+          \\echo '=== CONNECTION IDENTITY AFTER RESET TO ORIGINAL ROLE ==='
+          SELECT session_user, current_user, current_role,
+                 current_setting('role') AS role_setting;
+
+          \\echo '=== SECURITY DEFINER EXECUTION IDENTITY: CATALOG-VERIFIED OWNER (NOT INSTRUMENTED) ==='
+          SELECT p.oid::regprocedure AS function_identity,
+                 pg_get_userbyid(p.proowner) AS security_definer_current_user_when_function_runs,
+                 p.prosecdef AS security_definer,
+                 session_user AS caller_session_user,
+                 'The function body is not modified; runtime current_user is established by PostgreSQL SECURITY DEFINER semantics and catalog owner.'::text AS interpretation
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE n.nspname='public' AND p.proname='get_legal_consent_status';
+
           COMMIT;
           SQL
           echo "Read-only auth ownership/ACL/membership/privilege diagnosis completed."
