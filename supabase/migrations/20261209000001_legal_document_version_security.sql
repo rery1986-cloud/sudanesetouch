@@ -483,20 +483,21 @@ comment on table public.legal_document_current is
 
 
 
--- A saved acceptance is a historical assertion and must never be rewritten or
--- deleted to make it appear that the user accepted a different document version.
+-- A saved acceptance is a historical assertion and must never be rewritten to
+-- make it appear that the user accepted a different document version. Account
+-- erasure remains able to cascade-delete rows when the schema requires it.
 create or replace function private.guard_legal_acceptance_immutability()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  raise exception 'saved legal acceptances are immutable' using errcode = '55000';
+  raise exception 'saved legal acceptances cannot be updated' using errcode = '55000';
 end;
 $$;
 revoke all on function private.guard_legal_acceptance_immutability() from public, anon, authenticated, service_role;
 drop trigger if exists legal_acceptances_immutable on public.terms_acceptances;
 create trigger legal_acceptances_immutable
-before update or delete on public.terms_acceptances
+before update on public.terms_acceptances
 for each row execute function private.guard_legal_acceptance_immutability();
 commit;
