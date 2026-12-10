@@ -254,7 +254,7 @@ language sql
 security invoker
 set search_path = ''
 as $rpc$
-  select legal_consent_writer.record_legal_acceptances(p_document_types, p_source);
+  select private.record_legal_acceptances(p_document_types, p_source);
 $rpc$;
 -- Ownership transfer is performed together below after all function definitions.
 revoke all on function public.record_legal_acceptances(text[],text) from public, anon, service_role;
@@ -342,7 +342,7 @@ language sql
 security invoker
 set search_path = ''
 as $status_rpc$
-  select legal_consent_writer.get_legal_consent_status();
+  select private.get_legal_consent_status();
 $status_rpc$;
 -- Ownership transfer is performed together below after all function definitions.
 revoke all on function public.get_legal_consent_status() from public, anon, service_role;
@@ -391,6 +391,29 @@ begin
   raise notice 'Ownership transfer complete; no CREATE grant or temporary membership was issued.';
 end
 $legal_owner_transfer$;
+
+-- Rebind the invoker-only public RPCs after the implementation routines have
+-- moved from the bootstrap schema into their dedicated role-owned schemas.
+create or replace function public.record_legal_acceptances(
+  p_document_types text[],
+  p_source text default 'login_gate'
+)
+returns integer
+language sql
+security invoker
+set search_path = ''
+as $rpc_final$
+  select legal_consent_writer.record_legal_acceptances(p_document_types, p_source);
+$rpc_final$;
+
+create or replace function public.get_legal_consent_status()
+returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $status_rpc_final$
+  select legal_consent_writer.get_legal_consent_status();
+$status_rpc_final$;
 
 revoke usage on schema auth from legal_consent_writer, legal_document_approver;
 revoke execute on function auth.uid() from legal_consent_writer;
