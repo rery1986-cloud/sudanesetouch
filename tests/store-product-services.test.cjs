@@ -1,7 +1,7 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const root=path.join(__dirname,".."),html=fs.readFileSync(path.join(root,"index.html"),"utf8");
-const files=["assets/js/services/store-service.js","assets/js/services/product-service.js","assets/js/services/storage-service.js","assets/js/product-page.js"];
+const files=["assets/js/services/store-service.js","assets/js/services/product-service.js","assets/js/services/storage-service.js"];
 for(const file of files){const src=fs.readFileSync(path.join(root,file),"utf8");new vm.Script(src,{filename:file});assert.ok(html.includes('<script src="'+file+'"></script>'));assert.ok(html.indexOf('<script src="'+file+'"></script>')<html.indexOf("<script>"));assert.doesNotMatch(src,/createClient\s*\(/);}
 assert.equal((html.match(/createClient\s*\(/g)||[]).length,1);
 for(const name of ["fetchPublicShopCatalog","fetchHomeShopData","fetchHomeBrandsData","fetchMerchantProductDashboard","insertMerchantProduct","updateProductById","deleteProductById","updateMerchantByUser","updateProductCategory","updateProductStatus"])assert.match(html,new RegExp("\\b"+name+"\\s*\\("),name+" must be used by app");

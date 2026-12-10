@@ -8,8 +8,10 @@ on:
       - "index.html"
       - "assets/js/location-data.js"
       - "assets/js/services/**"
+      - "assets/js/product-page.js"
       - "tests/supabase-services.test.cjs"
       - "tests/store-product-services.test.cjs"
+      - "tests/product-page.test.cjs"
       - "tests/location-data.test.cjs"
       - ".github/workflows/refactor-location-data.yml"
 
