@@ -1,0 +1,1382 @@
+name: Legal consent — local Supabase Auth, Edge Function, and browser integration
+
+on:
+  push:
+    branches:
+      - fix/legal-consent-data-branding
+    paths:
+      - ".github/workflows/legal-consent-supabase-local.yml"
+      - "supabase/migrations/20261209000000_legal_document_acceptances.sql"
+      - "supabase/migrations/20261209000001_legal_document_version_security.sql"
+      - "supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql"
+      - "supabase/functions/legal-consent/**"
+      - "assets/js/legal-documents.js"
+      - "assets/js/terms-consent.js"
+      - "index.html"
+      - "tests/legal-consent/integrity-test.mjs"
+      - "tests/legal-consent/legacy-metadata-tests.sql"
+      - "tests/platform/route-regression.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  supabase-auth-edge-browser:
+    name: Supabase Local Auth → Edge Function → PostgreSQL + Playwright
+    # Playwright 1.56.1 supports Ubuntu 24.04; ubuntu-latest currently resolves to unsupported 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout the permitted branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/legal-consent-data-branding
+
+      - name: Regression guard for existing registration, login, and account roles
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("node:fs");
+          const assert = require("node:assert/strict");
+          const html = fs.readFileSync("index.html", "utf8");
+
+          // Existing public signup choices must remain available and unchanged.
+          for (const role of ["client", "provider", "merchant"]) {
+            assert.match(html, new RegExp('<option\\s+value="' + role + '">'), "missing public signup role: " + role);
+          }
+
+          // Staff roles remain supported by the existing invitation/admin paths.
+          assert.match(html, /role:\s*"admin"/, "admin role contract disappeared");
+          assert.match(html, /role\s*===\s*"moderator"/, "moderator role routing disappeared");
+
+          // Existing Supabase signup, password login, and profile activation remain wired.
+          assert.match(html, /supabaseClient\.auth\.signUp\s*\(/, "Supabase signup flow disappeared");
+          assert.match(html, /function\s+signInPublicUser\s*\(/, "public password-login handler disappeared");
+          assert.match(html, /supabaseClient\.auth\.signInWithPassword\s*\(/, "password login call disappeared");
+          assert.match(html, /async function activateSupabaseUser\s*\(/, "profile activation flow disappeared");
+          console.log("REGRESSION PASS — signup roles: client/provider/merchant");
+          console.log("REGRESSION PASS — staff roles: admin/moderator");
+          console.log("REGRESSION PASS — Supabase signup/password login/profile activation");
+          NODE
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Audit existing platform route wiring without production data
+        run: node tests/platform/route-regression.mjs
+
+      - name: Install the pinned Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: "2.84.2"
+
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: "v2.x"
+
+      - name: Verify GitHub-hosted Docker runtime
+        run: |
+          docker version
+          docker info
+          docker compose version
+          node --version
+          supabase --version
+          deno --version
+
+      - name: Build an isolated Supabase workspace with only the legal migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKDIR="$RUNNER_TEMP/lamsa-supabase-local"
+          mkdir -p "$WORKDIR/supabase/migrations" "$WORKDIR/supabase/functions/legal-consent" "$WORKDIR/assets/js"
+          cp supabase/migrations/20261209000000_legal_document_acceptances.sql "$WORKDIR/supabase/migrations/"
+          cp supabase/migrations/20261209000001_legal_document_version_security.sql "$WORKDIR/supabase/migrations/"
+          cp supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql "$WORKDIR/supabase/migrations/"
+          cp supabase/functions/legal-consent/index.ts "$WORKDIR/supabase/functions/legal-consent/index.ts"
+          cp assets/js/legal-documents.js "$WORKDIR/assets/js/legal-documents.js"
+
+          # The repository has no supabase/config.toml and its legacy migration
+          # history is explicitly marked obsolete/non-replayable. This baseline
+          # exists only in this disposable CI workspace; it is never committed.
+          cat > "$WORKDIR/supabase/migrations/20261208000000_local_test_baseline.sql" <<'SQL'
+          create extension if not exists pgcrypto with schema extensions;
+
+          create table public.profiles (
+            id uuid primary key references auth.users(id) on delete cascade,
+            role text not null check (role in ('client','provider','merchant','moderator','admin'))
+          );
+          alter table public.profiles enable row level security;
+          grant select on public.profiles to authenticated;
+          drop policy if exists profiles_select_self on public.profiles;
+          create policy profiles_select_self on public.profiles
+            for select to authenticated using (id = (select auth.uid()));
+
+          create table public.terms_acceptances (
+            id uuid primary key default gen_random_uuid(),
+            user_id uuid not null,
+            doc_type text not null check (doc_type in ('terms','privacy','merchant_terms')),
+            version text not null check (length(version) between 3 and 40),
+            source text not null check (source in ('signup','login_gate')),
+            accepted_at timestamptz not null default now(),
+            constraint terms_acceptances_user_id_doc_type_version_key unique(user_id,doc_type,version)
+          );
+          alter table public.terms_acceptances enable row level security;
+          grant select on public.terms_acceptances to authenticated;
+          drop policy if exists terms_acceptances_select_own on public.terms_acceptances;
+          create policy terms_acceptances_select_own on public.terms_acceptances
+            for select to authenticated using (user_id = (select auth.uid()));
+
+          create or replace function public.test_auth_uid()
+          returns uuid language sql stable
+          set search_path = ''
+          as $$ select auth.uid() $$;
+          grant execute on function public.test_auth_uid() to authenticated;
+
+          -- Historical rows are synthetic and local-only. The legal migrations
+          -- must preserve these rows and must not rewrite/delete them.
+          insert into public.terms_acceptances(id,user_id,doc_type,version,source,accepted_at)
+          select ('00000000-0000-4000-8000-' || lpad(i::text,12,'0'))::uuid,
+                 case when i % 3 = 0 then '22222222-2222-4222-8222-222222222222'::uuid
+                      else '11111111-1111-4111-8111-111111111111'::uuid end,
+                 case when i % 3 = 0 then 'merchant_terms'
+                      when i % 3 = 1 then 'terms' else 'privacy' end,
+                 'legacy-v1-' || i::text,
+                 case when i % 2 = 0 then 'signup' else 'login_gate' end,
+                 timestamptz '2025-01-01 00:00:00+00' + i * interval '1 minute'
+          from generate_series(1,50) i;
+
+          -- Preserve an exact local snapshot so later assertions detect edits,
+          -- not merely a stable row count.
+          create table public.legacy_terms_acceptances_snapshot as
+          select id, user_id, doc_type, version, source, accepted_at
+          from public.terms_acceptances;
+          SQL
+
+          cat > "$WORKDIR/supabase/config.toml" <<'TOML'
+          project_id = "lamsa-legal-consent-ci"
+
+          [api]
+          enabled = true
+          port = 54321
+          schemas = ["public", "graphql_public"]
+          extra_search_path = ["public", "extensions"]
+          max_rows = 1000
+
+          [db]
+          port = 54322
+          shadow_port = 54320
+          major_version = 17
+
+          [auth]
+          enabled = true
+          site_url = "http://127.0.0.1:4173"
+          additional_redirect_urls = ["http://127.0.0.1:4173"]
+          enable_signup = true
+          jwt_expiry = 3600
+
+          [auth.email]
+          enable_signup = true
+          double_confirm_changes = false
+          enable_confirmations = false
+
+          [edge_runtime]
+          enabled = true
+          policy = "per_worker"
+          inspector_port = 8083
+
+          [functions.legal-consent]
+          verify_jwt = true
+          TOML
+
+          echo "WORKDIR=$WORKDIR" >> "$GITHUB_ENV"
+          echo "Temporary project contains exactly three migrations:"
+          find "$WORKDIR/supabase/migrations" -maxdepth 1 -type f -printf '%f\n' | sort
+
+      - name: Start the real Supabase Local Stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$WORKDIR"
+          # No supabase link/login is used. All services belong to this disposable
+          # Docker project. Keep Auth, Postgres, Kong, PostgREST and Edge Runtime.
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,logflare,vector,supavisor
+          supabase status
+          supabase db reset --local --no-seed
+
+      - name: Confirm local-only endpoints and export generated local keys
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$WORKDIR"
+          supabase status -o env | grep -E "^(API_URL|ANON_KEY|DB_URL)=" > "$RUNNER_TEMP/supabase-local.env"
+          set -a
+          source "$RUNNER_TEMP/supabase-local.env"
+          set +a
+          case "$API_URL" in
+            http://127.0.0.1:*|http://localhost:*) ;;
+            *) echo "Refusing non-local Supabase API URL: $API_URL"; exit 1 ;;
+          esac
+          case "$DB_URL" in
+            *127.0.0.1*|*localhost*) ;;
+            *) echo "Refusing non-local database URL"; exit 1 ;;
+          esac
+          test -n "$ANON_KEY"
+          echo "Local API: $API_URL"
+          echo "Local DB URL host verified; generated keys are not printed."
+          echo "Only the disposable runner's local keys are used below." 
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF EXISTS (
+              (SELECT id,user_id,doc_type,version,source,accepted_at
+               FROM public.legacy_terms_acceptances_snapshot
+               EXCEPT
+               SELECT id,user_id,doc_type,version,source,accepted_at
+               FROM public.terms_acceptances)
+              UNION ALL
+              (SELECT id,user_id,doc_type,version,source,accepted_at
+               FROM public.terms_acceptances
+               EXCEPT
+               SELECT id,user_id,doc_type,version,source,accepted_at
+               FROM public.legacy_terms_acceptances_snapshot)
+            ) THEN
+              RAISE EXCEPTION 'historical acceptance rows were modified or removed';
+            END IF;
+            IF (SELECT count(*) FROM public.legacy_terms_acceptances_snapshot) <> 50
+               OR (SELECT count(*) FROM public.terms_acceptances) <> 50 THEN
+              RAISE EXCEPTION 'expected exactly 50 unchanged historical acceptance rows';
+            END IF;
+            -- The legacy schema has doc_type (not document_id), and the new
+            -- title/hash columns must remain NULL for all pre-migration rows.
+            IF EXISTS (
+              SELECT 1 FROM public.terms_acceptances
+              WHERE document_title IS NOT NULL OR document_hash IS NOT NULL
+            ) THEN
+              RAISE EXCEPTION 'historical rows were backfilled or modified with current document metadata';
+            END IF;
+          END $$;
+          SQL
+          echo "Historical acceptance preservation PASS — all 50 rows and values unchanged."
+
+      - name: Read-only diagnosis of auth schema ownership, ACL, memberships, and effective postgres privileges
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          # This connection is the disposable Local Stack DB_URL. No API key,
+          # service-role credential, remote project link, or write statement is used.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN READ ONLY;
+
+          \echo '=== CONNECTION IDENTITY (this read-only diagnostic session) ==='
+          SELECT session_user, current_user, current_role,
+                 current_setting('role') AS role_setting,
+                 current_database() AS database_name,
+                 inet_server_addr() AS server_address,
+                 inet_server_port() AS server_port;
+
+          \echo '=== AUTH SCHEMA OWNER AND ROLE ATTRIBUTES ==='
+          SELECT n.nspname AS schema_name,
+                 owner_role.rolname AS owner_name,
+                 owner_role.rolcanlogin, owner_role.rolsuper,
+                 owner_role.rolcreatedb, owner_role.rolcreaterole,
+                 owner_role.rolinherit, owner_role.rolbypassrls,
+                 owner_role.rolreplication, owner_role.rolconnlimit,
+                 owner_role.rolvaliduntil
+          FROM pg_namespace n
+          JOIN pg_roles owner_role ON owner_role.oid = n.nspowner
+          WHERE n.nspname = 'auth';
+
+          \echo '=== AUTH.UID() OWNER, SIGNATURE, LANGUAGE, SECURITY AND ROLE ATTRIBUTES ==='
+          SELECT p.oid::regprocedure AS function_identity,
+                 owner_role.rolname AS owner_name,
+                 owner_role.rolcanlogin, owner_role.rolsuper,
+                 owner_role.rolcreatedb, owner_role.rolcreaterole,
+                 owner_role.rolinherit, owner_role.rolbypassrls,
+                 l.lanname AS language_name,
+                 p.prosecdef AS security_definer,
+                 p.provolatile AS volatility,
+                 p.proconfig AS function_settings,
+                 pg_get_function_result(p.oid) AS result_type
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+          JOIN pg_roles owner_role ON owner_role.oid = p.proowner
+          JOIN pg_language l ON l.oid = p.prolang
+          WHERE n.nspname = 'auth' AND p.proname = 'uid'
+          ORDER BY p.oid::regprocedure::text;
+
+          \echo '=== AUTH SCHEMA ACL (INCLUDING GRANT OPTION; DEFAULT ACL WHEN NULL) ==='
+          SELECT n.nspname AS object_name,
+                 grantor.rolname AS grantor,
+                 CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE grantee.rolname END AS grantee,
+                 x.privilege_type, x.is_grantable
+          FROM pg_namespace n
+          CROSS JOIN LATERAL aclexplode(COALESCE(n.nspacl, acldefault('n', n.nspowner))) x
+          LEFT JOIN pg_roles grantor ON grantor.oid = x.grantor
+          LEFT JOIN pg_roles grantee ON grantee.oid = x.grantee
+          WHERE n.nspname = 'auth'
+          ORDER BY grantee, x.privilege_type, grantor;
+
+          \echo '=== AUTH.UID() ACL (INCLUDING GRANT OPTION; DEFAULT ACL WHEN NULL) ==='
+          SELECT p.oid::regprocedure AS object_name,
+                 grantor.rolname AS grantor,
+                 CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE grantee.rolname END AS grantee,
+                 x.privilege_type, x.is_grantable
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+          CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) x
+          LEFT JOIN pg_roles grantor ON grantor.oid = x.grantor
+          LEFT JOIN pg_roles grantee ON grantee.oid = x.grantee
+          WHERE n.nspname = 'auth' AND p.proname = 'uid'
+          ORDER BY p.oid::regprocedure::text, grantee, x.privilege_type, grantor;
+
+          \echo '=== POSTGRES ROLE ATTRIBUTES ==='
+          SELECT rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole,
+                 rolinherit, rolbypassrls, rolreplication, rolconnlimit
+          FROM pg_roles WHERE rolname = 'postgres';
+
+          \echo '=== DIRECT AND INDIRECT MEMBERSHIP PATHS: POSTGRES TO AUTH SCHEMA OWNER ==='
+          WITH RECURSIVE
+          targets AS (
+            SELECT 'auth_schema_owner'::text AS target_kind, n.nspowner AS target_oid
+            FROM pg_namespace n WHERE n.nspname = 'auth'
+          ),
+          walk AS (
+            SELECT t.target_kind, t.target_oid, m.roleid AS reached_oid,
+                   ARRAY[(SELECT oid FROM pg_roles WHERE rolname='postgres'), m.roleid]::oid[] AS role_path,
+                   ARRAY[m.admin_option]::boolean[] AS admin_path,
+                   ARRAY[m.inherit_option]::boolean[] AS inherit_path,
+                   ARRAY[m.set_option]::boolean[] AS set_path,
+                   1 AS depth
+            FROM targets t
+            JOIN pg_auth_members m
+              ON m.member = (SELECT oid FROM pg_roles WHERE rolname='postgres')
+            UNION ALL
+            SELECT w.target_kind, w.target_oid, m.roleid,
+                   w.role_path || m.roleid,
+                   w.admin_path || m.admin_option,
+                   w.inherit_path || m.inherit_option,
+                   w.set_path || m.set_option,
+                   w.depth + 1
+            FROM walk w
+            JOIN pg_auth_members m ON m.member = w.reached_oid
+            WHERE NOT m.roleid = ANY(w.role_path)
+              AND w.depth < 32
+          )
+          SELECT target_kind, pg_get_userbyid(target_oid) AS target_owner,
+                 array_to_string(ARRAY(SELECT r.rolname FROM unnest(role_path) AS path_oid(role_oid)
+                                       JOIN pg_roles r ON r.oid=path_oid.role_oid), ' -> ') AS membership_path,
+                 depth, admin_path, inherit_path, set_path
+          FROM walk
+          WHERE reached_oid = target_oid
+          ORDER BY depth, membership_path;
+
+          \echo '=== DIRECT AND INDIRECT MEMBERSHIP PATHS: POSTGRES TO AUTH.UID() OWNER ==='
+          WITH RECURSIVE
+          targets AS (
+            SELECT 'auth_uid_owner'::text AS target_kind, p.proowner AS target_oid
+            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+            WHERE n.nspname='auth' AND p.proname='uid'
+          ),
+          walk AS (
+            SELECT t.target_kind, t.target_oid, m.roleid AS reached_oid,
+                   ARRAY[(SELECT oid FROM pg_roles WHERE rolname='postgres'), m.roleid]::oid[] AS role_path,
+                   ARRAY[m.admin_option]::boolean[] AS admin_path,
+                   ARRAY[m.inherit_option]::boolean[] AS inherit_path,
+                   ARRAY[m.set_option]::boolean[] AS set_path,
+                   1 AS depth
+            FROM targets t
+            JOIN pg_auth_members m
+              ON m.member = (SELECT oid FROM pg_roles WHERE rolname='postgres')
+            UNION ALL
+            SELECT w.target_kind, w.target_oid, m.roleid,
+                   w.role_path || m.roleid,
+                   w.admin_path || m.admin_option,
+                   w.inherit_path || m.inherit_option,
+                   w.set_path || m.set_option,
+                   w.depth + 1
+            FROM walk w
+            JOIN pg_auth_members m ON m.member = w.reached_oid
+            WHERE NOT m.roleid = ANY(w.role_path)
+              AND w.depth < 32
+          )
+          SELECT target_kind, pg_get_userbyid(target_oid) AS target_owner,
+                 array_to_string(ARRAY(SELECT r.rolname FROM unnest(role_path) AS path_oid(oid)
+                                       JOIN pg_roles r ON r.oid=path_oid.oid), ' -> ') AS membership_path,
+                 depth, admin_path, inherit_path, set_path
+          FROM walk
+          WHERE reached_oid = target_oid
+          ORDER BY depth, membership_path;
+
+          \echo '=== ALL DIRECT MEMBERSHIPS GRANTED TO POSTGRES (ROLE OPTIONS) ==='
+          SELECT granted.rolname AS granted_role,
+                 member.rolname AS member_role,
+                 m.admin_option, m.inherit_option, m.set_option
+          FROM pg_auth_members m
+          JOIN pg_roles granted ON granted.oid=m.roleid
+          JOIN pg_roles member ON member.oid=m.member
+          WHERE member.rolname='postgres'
+          ORDER BY granted.rolname;
+
+          \echo '=== EFFECTIVE PRIVILEGES OF POSTGRES AS ITSELF (NO SET ROLE) ==='
+          SELECT
+            has_schema_privilege('postgres','auth','USAGE') AS auth_usage,
+            has_schema_privilege('postgres','auth','CREATE') AS auth_create,
+            has_function_privilege('postgres','auth.uid()','EXECUTE') AS auth_uid_execute,
+            pg_has_role('postgres', n.nspowner, 'MEMBER') AS postgres_member_of_auth_schema_owner,
+            pg_has_role('postgres', n.nspowner, 'USAGE') AS postgres_inherits_auth_schema_owner_privileges,
+            pg_has_role('postgres', n.nspowner, 'SET') AS postgres_can_set_role_auth_schema_owner,
+            pg_has_role('postgres', p.proowner, 'MEMBER') AS postgres_member_of_auth_uid_owner,
+            pg_has_role('postgres', p.proowner, 'USAGE') AS postgres_inherits_auth_uid_owner_privileges,
+            pg_has_role('postgres', p.proowner, 'SET') AS postgres_can_set_role_auth_uid_owner,
+            (SELECT rolsuper FROM pg_roles WHERE rolname='postgres') AS postgres_is_superuser
+          FROM pg_namespace n
+          CROSS JOIN pg_proc p
+          JOIN pg_namespace fn ON fn.oid=p.pronamespace
+          WHERE n.nspname='auth' AND fn.nspname='auth' AND p.proname='uid';
+
+          \echo '=== GRANT OPTION DIRECTLY HELD BY POSTGRES (NOT INFERRED FROM MEMBERSHIP) ==='
+          SELECT 'schema auth' AS object_name, x.privilege_type, x.is_grantable,
+                 grantor.rolname AS grantor
+          FROM pg_namespace n
+          CROSS JOIN LATERAL aclexplode(COALESCE(n.nspacl, acldefault('n',n.nspowner))) x
+          LEFT JOIN pg_roles grantor ON grantor.oid=x.grantor
+          WHERE n.nspname='auth'
+            AND x.grantee=(SELECT oid FROM pg_roles WHERE rolname='postgres')
+          UNION ALL
+          SELECT p.oid::regprocedure::text, x.privilege_type, x.is_grantable,
+                 grantor.rolname
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid=p.pronamespace
+          CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f',p.proowner))) x
+          LEFT JOIN pg_roles grantor ON grantor.oid=x.grantor
+          WHERE n.nspname='auth' AND p.proname='uid'
+            AND x.grantee=(SELECT oid FROM pg_roles WHERE rolname='postgres');
+
+          \echo '=== CONNECTION IDENTITY UNDER AUTHENTICATED ROLE (LOCAL SYNTHETIC JWT CLAIMS) ==='
+          SELECT set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true),
+                 set_config('request.jwt.claim.role', 'authenticated', true);
+          SET LOCAL ROLE authenticated;
+          SELECT session_user, current_user, current_role,
+                 current_setting('role') AS role_setting,
+                 auth.uid() AS auth_uid_for_synthetic_claim,
+                 current_database() AS database_name,
+                 inet_server_addr() AS server_address,
+                 inet_server_port() AS server_port;
+          RESET ROLE;
+
+          \echo '=== CONNECTION IDENTITY AFTER RESET TO ORIGINAL ROLE ==='
+          SELECT session_user, current_user, current_role,
+                 current_setting('role') AS role_setting;
+
+          \echo '=== SECURITY DEFINER EXECUTION IDENTITY: CATALOG-VERIFIED OWNER (NOT INSTRUMENTED) ==='
+          SELECT p.oid::regprocedure AS function_identity,
+                 pg_get_userbyid(p.proowner) AS security_definer_current_user_when_function_runs,
+                 p.prosecdef AS security_definer,
+                 session_user AS caller_session_user,
+                 'The function body is not modified; runtime current_user is established by PostgreSQL SECURITY DEFINER semantics and catalog owner.'::text AS interpretation
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE n.nspname='public' AND p.proname='get_legal_consent_status';
+
+          COMMIT;
+          SQL
+          echo "Read-only auth ownership/ACL/membership/privilege diagnosis completed."
+
+      - name: Audit legal function owners, role membership, SECURITY DEFINER, search_path and RLS
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          -- Report the actual connection identity and role attributes used for this audit.
+          SELECT session_user, current_user,
+                 r.rolsuper, r.rolcreaterole, r.rolinherit
+          FROM pg_roles r WHERE r.rolname = current_user;
+
+          -- The three SECURITY DEFINER implementation routines must be owned by their restricted roles; public RPC wrappers are invoker-only.
+          DO $$
+          DECLARE
+            v_count integer;
+          BEGIN
+            SELECT count(*) INTO v_count
+            FROM pg_proc p
+            JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE (n.nspname, p.proname) IN (
+              ('legal_document_approver','approve_legal_document'),
+              ('legal_consent_writer','record_legal_acceptances'),
+              ('legal_consent_writer','get_legal_consent_status')
+            )
+            AND p.prosecdef
+            AND p.proconfig @> ARRAY['search_path=""']::text[]
+            AND pg_get_userbyid(p.proowner) =
+              CASE WHEN n.nspname='legal_document_approver' AND p.proname='approve_legal_document'
+                   THEN 'legal_document_approver' ELSE 'legal_consent_writer' END;
+            IF v_count <> 3 THEN
+              RAISE EXCEPTION 'expected 3 correctly-owned SECURITY DEFINER functions with empty search_path; found %', v_count;
+            END IF;
+          END $$;
+
+          -- Restricted role attributes must remain least-privilege.
+          DO $$
+          BEGIN
+            IF EXISTS (
+              SELECT 1 FROM pg_roles
+              WHERE rolname IN ('legal_document_approver','legal_consent_writer')
+                AND (rolcanlogin OR rolsuper OR rolcreatedb OR rolcreaterole OR rolinherit OR rolbypassrls)
+            ) THEN
+              RAISE EXCEPTION 'a legal internal role has an unsafe role attribute';
+            END IF;
+            IF EXISTS (
+              SELECT 1 FROM pg_auth_members m
+              JOIN pg_roles target ON target.oid=m.roleid
+              JOIN pg_roles member ON member.oid=m.member
+              WHERE target.rolname IN ('legal_document_approver','legal_consent_writer')
+                AND member.rolname IN ('anon','authenticated','service_role')
+            ) THEN
+              RAISE EXCEPTION 'an API role is a member of an internal legal role';
+            END IF;
+            IF has_schema_privilege('legal_document_approver','private','CREATE')
+               OR has_schema_privilege('legal_document_approver','public','CREATE')
+               OR has_schema_privilege('legal_consent_writer','private','CREATE')
+               OR has_schema_privilege('legal_consent_writer','public','CREATE') THEN
+              RAISE EXCEPTION 'legal role has CREATE on a shared schema';
+            END IF;
+            IF (SELECT nspowner FROM pg_namespace WHERE nspname='legal_document_approver')
+                 <> (SELECT oid FROM pg_roles WHERE rolname='legal_document_approver')
+               OR (SELECT nspowner FROM pg_namespace WHERE nspname='legal_consent_writer')
+                 <> (SELECT oid FROM pg_roles WHERE rolname='legal_consent_writer') THEN
+              RAISE EXCEPTION 'dedicated legal schemas are not owned by restricted roles';
+            END IF;
+            IF EXISTS (
+              SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+              WHERE n.nspname='public' AND p.proname IN ('record_legal_acceptances','get_legal_consent_status')
+                AND p.prosecdef
+            ) THEN
+              RAISE EXCEPTION 'public RPC wrappers must be SECURITY INVOKER';
+            END IF;
+            IF EXISTS (
+              SELECT 1 FROM pg_auth_members m
+              JOIN pg_roles target ON target.oid=m.roleid
+              WHERE target.rolname IN ('legal_document_approver','legal_consent_writer')
+                AND m.member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+                AND m.set_option
+            ) THEN
+              RAISE EXCEPTION 'temporary SET ROLE membership remains for the migration executor';
+            END IF;
+            IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.legal_document_catalog'::regclass)
+               OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.legal_document_current'::regclass) THEN
+              RAISE EXCEPTION 'legal catalogue RLS is not enabled';
+            END IF;
+            IF NOT (
+              SELECT array_agg(policyname::text ORDER BY policyname) @>
+                ARRAY[
+                  'legal_catalog_writer_select',
+                  'legal_current_writer_select',
+                  'legal_catalog_approver_all',
+                  'legal_current_approver_all',
+                  'profiles_legal_consent_writer_select_own',
+                  'terms_acceptances_writer_select_own',
+                  'terms_acceptances_writer_insert_own'
+                ]::text[]
+              FROM pg_policies
+              WHERE (schemaname='public' AND tablename IN
+                ('legal_document_catalog','legal_document_current','profiles','terms_acceptances'))
+            ) THEN
+              RAISE EXCEPTION 'one or more required legal RLS policies are missing';
+            END IF;
+          END $$;
+
+          -- Emit the seven required policy definitions for an auditable review of
+          -- table mapping, roles, commands, USING, and WITH CHECK expressions.
+          SELECT policyname, tablename, roles, cmd, qual, with_check
+          FROM pg_policies
+          WHERE schemaname = 'public'
+            AND policyname IN (
+              'legal_catalog_writer_select',
+              'legal_current_writer_select',
+              'legal_catalog_approver_all',
+              'legal_current_approver_all',
+              'profiles_legal_consent_writer_select_own',
+              'terms_acceptances_writer_select_own',
+              'terms_acceptances_writer_insert_own'
+            )
+          ORDER BY policyname;
+
+          SELECT n.nspname, p.proname, pg_get_userbyid(p.proowner) AS owner,
+                 p.prosecdef AS security_definer, p.proconfig AS function_settings
+          FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE (n.nspname, p.proname) IN (
+            ('legal_document_approver','approve_legal_document'),
+            ('legal_consent_writer','record_legal_acceptances'),
+            ('legal_consent_writer','get_legal_consent_status'),
+            ('public','record_legal_acceptances'),
+            ('public','get_legal_consent_status')
+          )
+          ORDER BY n.nspname,p.proname;
+
+          SELECT target.rolname AS target_role, member.rolname AS member_role,
+                 m.admin_option, m.inherit_option, m.set_option
+          FROM pg_auth_members m
+          JOIN pg_roles target ON target.oid=m.roleid
+          JOIN pg_roles member ON member.oid=m.member
+          WHERE target.rolname IN ('legal_document_approver','legal_consent_writer')
+          ORDER BY target.rolname,member.rolname;
+
+          SELECT rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolbypassrls
+          FROM pg_roles
+          WHERE rolname IN ('legal_document_approver','legal_consent_writer')
+          ORDER BY rolname;
+          SQL
+          echo "Ownership, SECURITY DEFINER, empty search_path, role attributes, no API memberships, no temporary CREATE grants, and RLS assertions passed."
+
+      - name: Generate canonical local-only legal document fixtures
+        run: |
+          deno run --allow-read --allow-write tests/legal-consent/generate-seed.ts
+          source "$RUNNER_TEMP/supabase-local.env"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/legal-documents-seed.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT count(*) FROM public.terms_acceptances) <> 50 THEN RAISE EXCEPTION 'historical rows changed during migrations'; END IF; IF (SELECT count(*) FROM public.legal_document_catalog WHERE document_status='draft') <> 7 THEN RAISE EXCEPTION 'expected seven draft documents'; END IF; END \$\$;"
+          echo "Seven canonical documents seeded as draft; 50 synthetic legacy rows remain."
+
+      - name: Create four real Auth users and obtain password-grant JWTs
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          for i in $(seq 1 40); do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -H "apikey: $ANON_KEY" "$API_URL/auth/v1/health" || true)
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          [ "$code" = "200" ] || { echo "Local Auth health endpoint did not become ready"; exit 1; }
+
+          A_EMAIL="lamsa-a@local.test"
+          B_EMAIL="lamsa-b@local.test"
+          C_EMAIL="lamsa-c@local.test"
+          D_EMAIL="lamsa-d@local.test"
+          A_PASSWORD="Local-Only-Test-A-2026!"
+          B_PASSWORD="Local-Only-Test-B-2026!"
+          C_PASSWORD="Local-Only-Test-C-2026!"
+          D_PASSWORD="Local-Only-Test-D-2026!"
+
+          A_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$A_EMAIL\",\"password\":\"$A_PASSWORD\"}")
+          B_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$B_EMAIL\",\"password\":\"$B_PASSWORD\"}")
+          C_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$C_EMAIL\",\"password\":\"$C_PASSWORD\"}")
+          D_USER=$(curl -fsS "$API_URL/auth/v1/signup" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$D_EMAIL\",\"password\":\"$D_PASSWORD\"}")
+
+          A_ID=$(jq -r '.user.id // .id // empty' <<< "$A_USER")
+          B_ID=$(jq -r '.user.id // .id // empty' <<< "$B_USER")
+          C_ID=$(jq -r '.user.id // .id // empty' <<< "$C_USER")
+          D_ID=$(jq -r '.user.id // .id // empty' <<< "$D_USER")
+          test -n "$A_ID" && test -n "$B_ID" && test -n "$C_ID" && test -n "$D_ID"
+
+          A_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$A_EMAIL\",\"password\":\"$A_PASSWORD\"}")
+          B_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$B_EMAIL\",\"password\":\"$B_PASSWORD\"}")
+          C_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$C_EMAIL\",\"password\":\"$C_PASSWORD\"}")
+          D_LOGIN=$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$D_EMAIL\",\"password\":\"$D_PASSWORD\"}")
+
+          A_TOKEN=$(jq -r '.access_token // empty' <<< "$A_LOGIN")
+          B_TOKEN=$(jq -r '.access_token // empty' <<< "$B_LOGIN")
+          C_TOKEN=$(jq -r '.access_token // empty' <<< "$C_LOGIN")
+          D_TOKEN=$(jq -r '.access_token // empty' <<< "$D_LOGIN")
+          test -n "$A_TOKEN" && test -n "$B_TOKEN" && test -n "$C_TOKEN" && test -n "$D_TOKEN"
+
+          # Verify token subject and local Auth /user identity separately for each signup.
+          verify_auth_user() {
+            label="$1"; uid="$2"; token="$3"
+            subject=$(python3 -c 'import base64,json,sys; p=sys.argv[1].split(".")[1]; print(json.loads(base64.urlsafe_b64decode(p+"="*((4-len(p)%4)%4)))["sub"])' "$token")
+            verified=$(curl -fsS "$API_URL/auth/v1/user" -H "apikey: $ANON_KEY" -H "Authorization: Bearer $token" | jq -r '.id')
+            echo "Auth identity $label: signup=$uid token_sub=$subject auth_user=$verified"
+            [ "$subject" = "$uid" ] && [ "$verified" = "$uid" ] || { echo "Auth token identity mismatch for $label"; exit 1; }
+          }
+          verify_auth_user A "$A_ID" "$A_TOKEN"
+          verify_auth_user B "$B_ID" "$B_TOKEN"
+          verify_auth_user C "$C_ID" "$C_TOKEN"
+          verify_auth_user D "$D_ID" "$D_TOKEN"
+
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -v user_a="$A_ID" -v user_b="$B_ID" -v user_c="$C_ID" -v user_d="$D_ID" <<'SQL'
+          insert into public.profiles(id,role) values
+            (:'user_a'::uuid,'client'),
+            (:'user_b'::uuid,'merchant'),
+            (:'user_c'::uuid,'client'),
+            (:'user_d'::uuid,'provider');
+          SQL
+
+          {
+            echo "TEST_USER_A_ID=$A_ID"
+            echo "TEST_USER_B_ID=$B_ID"
+            echo "TEST_USER_C_ID=$C_ID"
+            echo "TEST_USER_D_ID=$D_ID"
+            echo "TEST_USER_A_EMAIL=$A_EMAIL"
+            echo "TEST_USER_B_EMAIL=$B_EMAIL"
+            echo "TEST_USER_C_EMAIL=$C_EMAIL"
+            echo "TEST_USER_D_EMAIL=$D_EMAIL"
+            echo "TEST_USER_A_PASSWORD=$A_PASSWORD"
+            echo "TEST_USER_B_PASSWORD=$B_PASSWORD"
+            echo "TEST_USER_C_PASSWORD=$C_PASSWORD"
+            echo "TEST_USER_D_PASSWORD=$D_PASSWORD"
+            echo "TEST_USER_A_TOKEN=$A_TOKEN"
+            echo "TEST_USER_B_TOKEN=$B_TOKEN"
+            echo "TEST_USER_C_TOKEN=$C_TOKEN"
+            echo "TEST_USER_D_TOKEN=$D_TOKEN"
+          } >> "$GITHUB_ENV"
+
+      - name: Verify JWT-subject-based consent RPC and execute it as the Auth JWT user
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          A_ID="$TEST_USER_A_ID"
+          echo "=== Connection and role identity (before SET ROLE) ==="
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v user_a="$A_ID" <<'SQL'
+          SELECT session_user, current_user, current_setting('role') AS active_role,
+                 current_setting('request.jwt.claim.sub', true) AS jwt_subject;
+          SELECT rolname, rolcanlogin, rolsuper, rolcreatedb, rolcreaterole,
+                 rolinherit, rolbypassrls
+          FROM pg_roles
+          WHERE rolname IN ('legal_consent_writer','authenticated','anon','service_role')
+          ORDER BY rolname;
+
+          SELECT 'auth' AS schema_name,
+                 has_schema_privilege('legal_consent_writer','auth','USAGE') AS writer_auth_usage,
+                 EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f',p.proowner))) acl
+                   WHERE n.nspname='auth' AND p.proname='uid'
+                     AND acl.grantee=(SELECT oid FROM pg_roles WHERE rolname='legal_consent_writer')) AS writer_direct_auth_uid_execute,
+                 has_function_privilege('authenticated','auth.uid()','EXECUTE') AS authenticated_auth_uid_execute,
+                 (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                   WHERE n.nspname IN ('legal_consent_writer','public')
+                     AND p.proname IN ('record_legal_acceptances','get_legal_consent_status')
+                     AND pg_get_functiondef(p.oid) LIKE '%request.jwt.claim.sub%'
+                     AND pg_get_functiondef(p.oid) NOT LIKE '%auth.uid()%') AS jwt_subject_function_definitions;
+
+          DO $jwt_assert$
+          DECLARE v_count integer;
+          BEGIN
+            IF has_schema_privilege('legal_consent_writer','auth','USAGE')
+               OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                 CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f',p.proowner))) acl
+                 WHERE n.nspname='auth' AND p.proname='uid'
+                   AND acl.grantee=(SELECT oid FROM pg_roles WHERE rolname='legal_consent_writer')) THEN
+              RAISE EXCEPTION 'legal_consent_writer must not depend on auth schema usage or auth.uid execute';
+            END IF;
+            SELECT count(*) INTO v_count
+            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+            WHERE n.nspname = 'legal_consent_writer'
+              AND p.proname IN ('record_legal_acceptances','get_legal_consent_status')
+              AND pg_get_functiondef(p.oid) LIKE '%request.jwt.claim.sub%'
+              AND pg_get_functiondef(p.oid) NOT LIKE '%auth.uid()%';
+            IF v_count <> 2 THEN
+              RAISE EXCEPTION 'expected two JWT-subject private function definitions; found %', v_count;
+            END IF;
+          END $jwt_assert$;
+
+          SELECT n.nspname, p.proname, pg_get_function_identity_arguments(p.oid) AS identity_arguments,
+                 pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS security_definer,
+                 p.proconfig AS function_settings,
+                 has_function_privilege('legal_consent_writer',p.oid,'EXECUTE') AS writer_can_execute
+          FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE (n.nspname,p.proname) IN
+            (('public','get_legal_consent_status'),('legal_consent_writer','get_legal_consent_status'))
+          ORDER BY n.nspname,p.proname;
+
+          SELECT n.nspname, COALESCE(r.rolname,'PUBLIC') AS grantee,
+                 a.privilege_type, a.is_grantable
+          FROM pg_namespace n
+          CROSS JOIN LATERAL aclexplode(COALESCE(n.nspacl, acldefault('n',n.nspowner))) a
+          LEFT JOIN pg_roles r ON r.oid=a.grantee
+          WHERE n.nspname='auth'
+          ORDER BY grantee, privilege_type;
+
+          SELECT p.oid::regprocedure AS function_name,
+                 pg_get_userbyid(p.proowner) AS owner,
+                 p.prosecdef AS security_definer, p.proconfig AS function_settings,
+                 pg_get_functiondef(p.oid) AS full_definition
+          FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE (n.nspname,p.proname) IN
+            (('public','get_legal_consent_status'),('legal_consent_writer','get_legal_consent_status'))
+          ORDER BY n.nspname,p.proname;
+          SQL
+
+          echo "=== Execute RPC in a transaction with authenticated role and local JWT subject claim ==="
+          set +e
+          psql "$DB_URL" -X -v VERBOSITY=verbose -v ON_ERROR_STOP=1 -v user_a="$A_ID" > "$RUNNER_TEMP/legal-consent-rpc-diagnostic.log" 2>&1 <<'SQL'
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub', :'user_a', true);
+          SELECT set_config('request.jwt.claims',
+            json_build_object('sub', :'user_a', 'role', 'authenticated')::text, true);
+          SELECT session_user, current_user, current_setting('role') AS active_role,
+                 current_setting('request.jwt.claim.sub', true) AS jwt_subject;
+          SELECT auth.uid() AS auth_uid_direct_under_authenticated;
+          SELECT public.get_legal_consent_status();
+          ROLLBACK;
+          SQL
+          rpc_exit=$?
+          set -e
+          cat "$RUNNER_TEMP/legal-consent-rpc-diagnostic.log"
+          if [ "$rpc_exit" -ne 0 ]; then
+            echo "RPC_DIAGNOSTIC_FAILED exit=$rpc_exit"
+            exit "$rpc_exit"
+          fi
+          echo "RPC_DIAGNOSTIC_PASSED — local JWT subject claim resolved and public RPC executed under authenticated role."
+
+      - name: Serve the actual legal-consent Edge Function on the local stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          # The CLI supplies its local project defaults; export the in-network
+          # Kong URL and local anon key directly to the runtime process.
+          export SUPABASE_URL=http://kong:8000
+          export SUPABASE_ANON_KEY="$ANON_KEY"
+          cd "$WORKDIR"
+          supabase functions serve legal-consent --no-verify-jwt --debug > "$RUNNER_TEMP/legal-consent-edge.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/legal-consent-edge.pid"
+          ready=false
+          for i in $(seq 1 60); do
+            code=$(curl -sS -o "$RUNNER_TEMP/edge-probe.txt" -w "%{http_code}" -X POST "$API_URL/functions/v1/legal-consent" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d '{"action":"status"}' || true)
+            if [ "$code" = "401" ] && jq -e '.error == "Authentication required"' "$RUNNER_TEMP/edge-probe.txt" >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/edge-probe.txt" || true
+            cat "$RUNNER_TEMP/legal-consent-edge.log" || true
+            for id in $(docker ps -aq --filter name=edge); do docker logs "$id" 2>&1 | tail -100; done
+            echo "The Edge Function runtime did not return its own unauthenticated response."
+            exit 1
+          fi
+          echo "Edge Function code is executing through the local Supabase Functions endpoint."
+
+      - name: Verify draft rejection through the actual Edge Function before approval
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          export API_URL ANON_KEY
+          set +e
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          const api=process.env.API_URL, anon=process.env.ANON_KEY;
+          const users=[
+            ["legacy client",process.env.TEST_USER_A_TOKEN],
+            ["merchant",process.env.TEST_USER_B_TOKEN],
+            ["new client",process.env.TEST_USER_C_TOKEN],
+            ["new provider",process.env.TEST_USER_D_TOKEN]
+          ];
+          const headersFor=token=>({apikey:anon,Authorization:"Bearer "+token,"Content-Type":"application/json"});
+          for (const [label,token] of users) {
+            const status=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers:headersFor(token),body:JSON.stringify({action:"status"})});
+            const data=await status.json();
+            assert.equal(status.status,200,label+" status failed: "+JSON.stringify(data));
+            assert.equal(data.required.length,0,label+" should not be shown draft documents");
+            assert.equal(data.missing.length,0,label+" should not be blocked by draft documents");
+            assert.equal(data.consent_gate_exempt,["admin","moderator"].includes(data.role));
+          }
+          const before=await fetch(api+"/rest/v1/terms_acceptances?select=id,user_id,doc_type,version,document_title,document_hash&user_id=eq."+process.env.TEST_USER_A_ID,{headers:headersFor(process.env.TEST_USER_A_TOKEN)});
+          assert.equal(before.status,200);
+          const accept=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers:headersFor(process.env.TEST_USER_A_TOKEN),body:JSON.stringify({action:"accept",doc_types:["terms","privacy","returns","aup","complaints"]})});
+          assert.equal(accept.status,409);
+          const rejected=await accept.json();
+          assert.equal(rejected.code,"LEGAL_DOCUMENTS_NOT_APPROVED");
+          const after=await fetch(api+"/rest/v1/terms_acceptances?select=id,user_id,doc_type,version,document_title,document_hash&user_id=eq."+process.env.TEST_USER_A_ID,{headers:headersFor(process.env.TEST_USER_A_TOKEN)});
+          assert.equal(after.status,200);
+          assert.deepEqual(await after.json(),await before.json());
+          console.log("DRAFT_EDGE_TESTS_TOTAL=6");
+          console.log("DRAFT_EDGE_TESTS_FAILED=0");
+          console.log("PASS — legacy client, merchant, new client, and new provider see no draft gate; draft acceptance is rejected; historical rows are unchanged.");
+          NODE
+          draft_exit=$?
+          set -e
+          if [ "$draft_exit" -ne 0 ]; then
+            echo "--- Edge Function debug log ---"
+            cat "$RUNNER_TEMP/legal-consent-edge.log" || true
+            for id in $(docker ps -aq --filter name=edge); do docker logs "$id" 2>&1 | tail -100; done
+            exit "$draft_exit"
+          fi
+
+      - name: Approve canonical documents using the restricted approver role
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f /tmp/legal-documents-approve.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT count(*) FROM public.legal_document_catalog WHERE document_status='approved') <> 7 THEN RAISE EXCEPTION 'local approval count mismatch'; END IF; IF (SELECT count(*) FROM public.terms_acceptances) <> 50 THEN RAISE EXCEPTION 'unexpected acceptance count'; END IF; END \$\$;"
+          echo "Seven test-only documents approved through legal_document_approver.approve_legal_document as legal_document_approver."
+
+      - name: Run Auth JWT and Edge Function end-to-end security tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          export API_URL ANON_KEY DB_URL
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import fs from "node:fs";
+
+          const api = process.env.API_URL;
+          const anon = process.env.ANON_KEY;
+          const A = process.env.TEST_USER_A_ID;
+          const B = process.env.TEST_USER_B_ID;
+          const ta = process.env.TEST_USER_A_TOKEN;
+          const tb = process.env.TEST_USER_B_TOKEN;
+          const docsA = ["terms","privacy","returns","aup","complaints"];
+          const docsB = [...docsA,"merchant"];
+          let passed = 0;
+          const check = async (name, fn) => {
+            await fn();
+            passed += 1;
+            console.log("PASS " + passed + " — " + name);
+          };
+          const authHeaders = token => ({
+            apikey: anon,
+            ...(token ? { Authorization: "Bearer " + token } : {}),
+            "Content-Type": "application/json"
+          });
+          const edge = async (token, body) => {
+            const response = await fetch(api + "/functions/v1/legal-consent", {
+              method: "POST", headers: authHeaders(token), body: JSON.stringify(body)
+            });
+            const raw = await response.text();
+            let data;
+            try { data = JSON.parse(raw); } catch { data = raw; }
+            return { status: response.status, data };
+          };
+          const restRows = async (token, userId) => {
+            const response = await fetch(
+              api + "/rest/v1/terms_acceptances?select=user_id,doc_type,version&user_id=eq." + userId,
+              { headers: authHeaders(token) }
+            );
+            assert.equal(response.status, 200, "REST select should be permitted but RLS-filtered");
+            return await response.json();
+          };
+          const uidRpc = async token => {
+            const response = await fetch(api + "/rest/v1/rpc/test_auth_uid", {
+              method: "POST", headers: authHeaders(token), body: "{}"
+            });
+            assert.equal(response.status, 200);
+            return await response.json();
+          };
+
+          await check("JWT A and B are genuine local Auth password-grant tokens", async () => {
+            for (const [id, token] of [[A,ta],[B,tb]]) {
+              const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+              assert.equal(claims.sub, id);
+              assert.ok(claims.exp > Math.floor(Date.now()/1000));
+              const response = await fetch(api + "/auth/v1/user", { headers: authHeaders(token) });
+              assert.equal(response.status, 200);
+              assert.equal((await response.json()).id, id);
+            }
+            console.log("  Auth issuer claims: " + JSON.stringify({
+              A: JSON.parse(Buffer.from(ta.split(".")[1], "base64url").toString("utf8")).iss,
+              B: JSON.parse(Buffer.from(tb.split(".")[1], "base64url").toString("utf8")).iss
+            }));
+          });
+
+          await check("auth.uid() resolves to Auth user A and B, respectively", async () => {
+            assert.equal(await uidRpc(ta), A);
+            assert.equal(await uidRpc(tb), B);
+          });
+
+          await check("missing bearer token is rejected by the Edge Function", async () => {
+            const result = await edge(null, {action:"status"});
+            assert.equal(result.status, 401);
+          });
+
+          await check("invalid JWT is rejected by auth.getUser() inside the Edge Function", async () => {
+            const result = await edge("not.a.valid.jwt", {action:"status"});
+            assert.equal(result.status, 401);
+          });
+
+          await check("the approved local catalogue is visible through the Edge Function for A", async () => {
+            const result = await edge(ta, {action:"status", user_id:B});
+            assert.equal(result.status, 200);
+            assert.equal(result.data.role, "client");
+            assert.equal(result.data.required.length, 5);
+            assert.ok(result.data.required.every(doc => doc.status === "approved"));
+            assert.equal(result.data.missing.length, 5);
+            assert.equal(process.env.SERVICE_ROLE_KEY, undefined);
+            assert.equal(process.env.SUPABASE_SERVICE_ROLE_KEY, undefined);
+          });
+
+          await check("A accepts through Edge Function; forged user_id=B is ignored", async () => {
+            const result = await edge(ta, {action:"accept", doc_types:docsA, user_id:B});
+            assert.equal(result.status, 200, JSON.stringify(result.data));
+            assert.equal(result.data.saved_count, 5);
+            assert.equal(result.data.missing.length, 0);
+            const own = await restRows(ta, A);
+            assert.equal(own.length, 5);
+            assert.ok(own.every(row => row.user_id === A));
+            assert.deepEqual(new Set(own.map(row => row.doc_type)), new Set(docsA));
+            assert.equal((await restRows(ta, B)).length, 0);
+          });
+
+          await check("duplicate consent is handled safely with HTTP 409", async () => {
+            const result = await edge(ta, {action:"accept", doc_types:docsA});
+            assert.equal(result.status, 409);
+            assert.equal(result.data.code, "CONSENT_ALREADY_RECORDED");
+          });
+
+          await check("B reads only B's merchant profile and cannot see A's acceptances", async () => {
+            const result = await edge(tb, {action:"status", user_id:A});
+            assert.equal(result.status, 200);
+            assert.equal(result.data.role, "merchant");
+            assert.equal(result.data.accepted.length, 0);
+            assert.equal(result.data.required.length, 6);
+            assert.equal((await restRows(tb, A)).length, 0);
+          });
+
+          await check("B accepts its six required documents through Edge Function", async () => {
+            const result = await edge(tb, {action:"accept", doc_types:docsB, user_id:A});
+            assert.equal(result.status, 200, JSON.stringify(result.data));
+            assert.equal(result.data.saved_count, 6);
+            assert.equal(result.data.missing.length, 0);
+            const own = await restRows(tb, B);
+            assert.equal(own.length, 6);
+            assert.ok(own.every(row => row.user_id === B));
+          });
+
+          await check("A cannot read B's acceptances and B cannot read A's acceptances", async () => {
+            assert.equal((await restRows(ta, B)).length, 0);
+            assert.equal((await restRows(tb, A)).length, 0);
+          });
+
+          await check("Edge status ignores cross-user IDs and returns only the caller's rows", async () => {
+            const a = await edge(ta, {action:"status", user_id:B});
+            const b = await edge(tb, {action:"status", user_id:A});
+            assert.equal(a.status, 200);
+            assert.equal(b.status, 200);
+            assert.equal(a.data.role, "client");
+            assert.equal(b.data.role, "merchant");
+            assert.equal(a.data.accepted.length, 5);
+            assert.equal(b.data.accepted.length, 6);
+            assert.ok(a.data.accepted.every(row => row.doc_type !== "merchant"));
+          });
+
+          await check("the Edge Function uses the anon key, never Service Role for user RPCs", async () => {
+            const source = fs.readFileSync("supabase/functions/legal-consent/index.ts", "utf8");
+            assert.ok(source.includes("createClient(supabaseUrl, anonKey"));
+            assert.ok(!source.includes("SERVICE_ROLE_KEY"));
+            assert.ok(!source.includes("service_role"));
+            assert.equal(process.env.SERVICE_ROLE_KEY, undefined);
+            assert.equal(process.env.SUPABASE_SERVICE_ROLE_KEY, undefined);
+          });
+
+          console.log("AUTH_EDGE_TESTS_TOTAL=" + passed);
+          console.log("AUTH_EDGE_TESTS_FAILED=0");
+          NODE
+
+      - name: Verify saved consent fingerprints, version binding, and legacy preservation
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          export API_URL ANON_KEY TEST_USER_C_ID TEST_USER_C_TOKEN
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f tests/legal-consent/legacy-metadata-tests.sql
+          node tests/legal-consent/integrity-test.mjs
+
+      - name: Install Playwright and the pinned Supabase browser client
+        run: |
+          mkdir -p "$RUNNER_TEMP/lamsa-browser-runtime"
+          cd "$RUNNER_TEMP/lamsa-browser-runtime"
+          npm init -y
+          npm install --no-audit --no-fund --no-package-lock playwright@1.56.1 @supabase/supabase-js@2.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Prepare isolated browser fixture using the actual consent gate script
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          BROWSER_DIR="$RUNNER_TEMP/lamsa-browser"
+          mkdir -p "$BROWSER_DIR/assets/js"
+          cp assets/js/terms-consent.js "$BROWSER_DIR/assets/js/terms-consent.js"
+          ln -s "$RUNNER_TEMP/lamsa-browser-runtime/node_modules" "$BROWSER_DIR/node_modules"
+          cat > "$BROWSER_DIR/browser-config.js" <<EOF
+          window.LOCAL_SUPABASE_URL = "$API_URL";
+          window.LOCAL_SUPABASE_ANON_KEY = "$ANON_KEY";
+          EOF
+          cat > "$BROWSER_DIR/browser-fixture.html" <<'HTML'
+          <!doctype html>
+          <html lang="ar" dir="rtl">
+          <head><meta charset="utf-8"><title>LAMSA local consent browser test</title></head>
+          <body>
+            <h1>Consent gate integration fixture</h1>
+            <label>Email <input id="email" type="email"></label>
+            <label>Password <input id="password" type="password"></label>
+            <button id="sign-in" type="button">Sign in</button>
+            <button id="sign-out" type="button">Sign out</button>
+            <p id="session" data-user-id="">signed-out</p>
+            <p id="message"></p>
+            <script src="/node_modules/@supabase/supabase-js/dist/umd/supabase.js"></script>
+            <script src="/browser-config.js"></script>
+            <script>
+              var supabaseClient = window.supabase.createClient(
+                window.LOCAL_SUPABASE_URL,
+                window.LOCAL_SUPABASE_ANON_KEY,
+                { auth: { persistSession: true, autoRefreshToken: false, detectSessionInUrl: false } }
+              );
+              window.LAMSA_LEGAL = {
+                version: {terms:"local-v1",privacy:"local-v1",returns:"local-v1",aup:"local-v1",complaints:"local-v1",merchant:"local-v1",provider:"local-v1"},
+                titles: {terms:"Terms",privacy:"Privacy",returns:"Returns",aup:"Acceptable use",complaints:"Complaints",merchant:"Merchant",provider:"Provider"},
+                open: function () {}
+              };
+              window.esc = value => String(value ?? "");
+              window.showToast = message => { document.getElementById("message").textContent = message; };
+              const sessionLabel = document.getElementById("session");
+              supabaseClient.auth.getSession().then(({data}) => {
+                sessionLabel.dataset.userId = data.session?.user?.id || "";
+                sessionLabel.textContent = data.session?.user?.id || "signed-out";
+              });
+              document.getElementById("sign-in").addEventListener("click", async () => {
+                const {data,error} = await supabaseClient.auth.signInWithPassword({
+                  email: document.getElementById("email").value,
+                  password: document.getElementById("password").value
+                });
+                if (error) { document.getElementById("message").textContent = error.message; return; }
+                sessionLabel.dataset.userId = data.user.id;
+                sessionLabel.textContent = data.user.id;
+              });
+              document.getElementById("sign-out").addEventListener("click", async () => {
+                const {error} = await supabaseClient.auth.signOut();
+                if (error) throw error;
+                sessionLabel.dataset.userId = "";
+                sessionLabel.textContent = "signed-out";
+              });
+            </script>
+            <script src="/assets/js/terms-consent.js"></script>
+          </body>
+          </html>
+          HTML
+
+          cat > "$RUNNER_TEMP/lamsa-browser-runtime/browser-test.mjs" <<'NODE'
+          import assert from "node:assert/strict";
+          import { chromium } from "playwright";
+
+          const browser = await chromium.launch({headless:true,args:["--no-sandbox"]});
+          const page = await browser.newPage();
+          const errors = [];
+          page.on("pageerror", error => errors.push(error.message));
+          const base = "http://127.0.0.1:4173/browser-fixture.html";
+          const api = process.env.API_URL;
+          const emailA = process.env.TEST_USER_A_EMAIL;
+          const passA = process.env.TEST_USER_A_PASSWORD;
+          const emailC = process.env.TEST_USER_C_EMAIL;
+          const passC = process.env.TEST_USER_C_PASSWORD;
+          let passed = 0;
+          const pass = name => { passed++; console.log("BROWSER PASS " + passed + " — " + name); };
+
+          try {
+            await page.goto(base);
+            await page.locator("#email").fill(emailA);
+            await page.locator("#password").fill(passA);
+            await page.locator("#sign-in").click();
+            await page.waitForFunction(() => !!document.querySelector("#session")?.dataset.userId);
+            await page.waitForTimeout(2200);
+            assert.equal(await page.locator("#lamsaConsentGate").count(), 0);
+            pass("user A login: server-confirmed accepted consent leaves gate closed");
+
+            await page.locator("#sign-out").click();
+            await page.waitForFunction(() => document.querySelector("#session")?.textContent === "signed-out");
+            assert.equal(await page.locator("#lamsaConsentGate").count(), 0);
+            pass("sign out clears the previous user's consent-gate state");
+
+            await page.locator("#email").fill(emailC);
+            await page.locator("#password").fill(passC);
+            await page.locator("#sign-in").click();
+            await page.waitForSelector("#lamsaConsentGate");
+            await page.waitForFunction(() => document.querySelectorAll("#lamsaConsentGate .lamsaConsentDoc").length === 5);
+            const checks = page.locator("#lamsaConsentGate .lamsaConsentDoc");
+            assert.equal(await checks.count(), 5);
+            for (let i=0;i<5;i++) assert.equal(await checks.nth(i).isChecked(), false);
+            pass("user C re-login sees only C's five missing consents; A's acceptances do not leak");
+
+            await page.route("**/functions/v1/legal-consent", async route => {
+              if (route.request().method() === "OPTIONS") return route.continue();
+              await route.fulfill({
+                status:503,
+                headers:{
+                  "content-type":"application/json",
+                  "access-control-allow-origin":"*",
+                  "access-control-allow-methods":"POST, OPTIONS",
+                  "access-control-allow-headers":"authorization, x-client-info, apikey, content-type"
+                },
+                body:JSON.stringify({error:"local test outage"})
+              });
+            });
+            await page.reload();
+            await page.waitForSelector("#lamsaConsentGate");
+            assert.match(await page.locator("#lamsaConsentGate").innerText(), /تعذر التحقق/);
+            assert.match(await page.locator("#lamsaConsentAccept").innerText(), /إعادة التحقق/);
+            pass("simulated local server failure keeps the gate closed and presents retry");
+
+            await page.unroute("**/functions/v1/legal-consent");
+            await page.locator("#lamsaConsentAccept").click();
+            await page.waitForFunction(() => document.querySelectorAll("#lamsaConsentGate .lamsaConsentDoc").length === 5);
+            assert.equal(await page.locator("#lamsaConsentGate").count(), 1);
+            pass("retry after service recovery restores the real missing-consent gate; it does not bypass it");
+
+            assert.deepEqual(errors, [], "browser JavaScript errors");
+            console.log("BROWSER_TESTS_TOTAL=" + passed);
+            console.log("BROWSER_TESTS_FAILED=0");
+          } finally {
+            await browser.close();
+          }
+          NODE
+
+          echo "BROWSER_DIR=$BROWSER_DIR" >> "$GITHUB_ENV"
+
+      - name: Run Playwright user-switch and fail-closed browser tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          export API_URL
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$BROWSER_DIR" > "$RUNNER_TEMP/browser-http.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/browser-http.pid"
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:4173/browser-fixture.html >/dev/null && break
+            sleep 1
+          done
+          cd "$RUNNER_TEMP/lamsa-browser-runtime"
+          node browser-test.mjs
+
+      - name: Verify a newly approved version is requested and stored without rewriting history
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/supabase-local.env"
+          # Create and approve a second Terms version only inside this disposable Local Stack.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $version_fixture$
+          DECLARE
+            v_old_version text;
+            v_new_version text;
+            v_title text;
+            v_content text;
+            v_hash text;
+          BEGIN
+            SELECT c.document_version, c.document_title, c.canonical_content
+              INTO v_old_version, v_title, v_content
+              FROM public.legal_document_current cur
+              JOIN public.legal_document_catalog c
+                ON c.document_type=cur.document_type AND c.document_version=cur.document_version
+             WHERE cur.document_type='terms' AND c.document_status='approved';
+            v_new_version := v_old_version || '-next';
+            v_content := replace(v_content,
+              '"document_version":"' || v_old_version || '"',
+              '"document_version":"' || v_new_version || '"');
+            v_hash := encode(extensions.digest(convert_to(v_content,'UTF8'),'sha256'),'hex');
+            INSERT INTO public.legal_document_catalog(
+              document_type,document_version,document_title,document_status,canonical_content,content_hash
+            ) VALUES ('terms',v_new_version,v_title,'draft',v_content,v_hash);
+          END
+          $version_fixture$;
+          DO $approver_setup$
+          DECLARE v_executor name := current_user;
+          BEGIN
+            IF NOT pg_catalog.pg_has_role(v_executor, 'legal_document_approver', 'SET') THEN
+              EXECUTE format('grant legal_document_approver to %I with set true, inherit false', v_executor);
+              PERFORM set_config('legal_consent.test_added_approver', 'true', false);
+            END IF;
+          END
+          $approver_setup$;
+          SET ROLE legal_document_approver;
+          SELECT legal_document_approver.approve_legal_document(
+            'terms',
+            (SELECT document_version FROM public.legal_document_catalog
+             WHERE document_type='terms' AND document_version LIKE '%-next' ORDER BY created_at DESC LIMIT 1)
+          );
+          RESET ROLE;
+          DO $approver_cleanup$
+          DECLARE v_executor name := current_user;
+          BEGIN
+            IF current_setting('legal_consent.test_added_approver', true) = 'true' THEN
+              EXECUTE format('revoke legal_document_approver from %I', v_executor);
+            END IF;
+          END
+          $approver_cleanup$;
+          SQL
+          psql "$DB_URL" -c "notify pgrst, 'reload schema';"
+          export API_URL ANON_KEY TEST_USER_A_ID TEST_USER_A_TOKEN
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import {createHash} from "node:crypto";
+          const api=process.env.API_URL, anon=process.env.ANON_KEY, uid=process.env.TEST_USER_A_ID;
+          // Re-authenticate after the long browser suite so the JWT has a fresh expiry.
+          const login=await fetch(api+"/auth/v1/token?grant_type=password",{
+            method:"POST",
+            headers:{apikey:anon,"Content-Type":"application/json"},
+            body:JSON.stringify({email:process.env.TEST_USER_A_EMAIL,password:process.env.TEST_USER_A_PASSWORD})
+          });
+          const loginData=await login.json();
+          assert.equal(login.status,200,JSON.stringify(loginData));
+          const token=loginData.access_token;
+          assert.ok(token);
+          const headers={apikey:anon,Authorization:"Bearer "+token,"Content-Type":"application/json"};
+          const edge=async body=>{
+            const r=await fetch(api+"/functions/v1/legal-consent",{method:"POST",headers,body:JSON.stringify(body)});
+            const data=await r.json(); assert.equal(r.status,200,JSON.stringify(data)); return data;
+          };
+          const before=await edge({action:"status"});
+          assert.equal(before.role,"client");
+          assert.deepEqual(before.missing.map(d=>d.key),["terms"]);
+          const current=before.required.find(d=>d.key==="terms");
+          assert.ok(current.version.endsWith("-next"));
+          const accepted=await edge({action:"accept",doc_types:["terms"]});
+          assert.equal(accepted.saved_count,1);
+          assert.equal(accepted.missing.length,0);
+          const rowsResponse=await fetch(api+"/rest/v1/terms_acceptances?select=doc_type,version,document_title,document_hash&user_id=eq."+uid+"&doc_type=eq.terms",{headers});
+          assert.equal(rowsResponse.status,200);
+          const rows=await rowsResponse.json();
+          const previous=rows.find(row=>row.document_hash && row.version!==current.version);
+          assert.ok(previous,"the prior accepted version must remain alongside the new version");
+          const latest=rows.find(row=>row.version===current.version);
+          assert.ok(latest);
+          assert.equal(latest.document_title,current.title);
+          assert.equal(latest.document_hash,createHash("sha256").update(current.content,"utf8").digest("hex"));
+          console.log("VERSION_ROLLOVER_TESTS_TOTAL=7");
+          console.log("VERSION_ROLLOVER_TESTS_FAILED=0");
+          console.log("PASS — only the new approved version is requested; exact server version/hash is stored; prior acceptance remains unchanged.");
+          NODE
+
+      - name: Publish test summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Local Supabase Auth / Edge / Browser integration"
+            echo ""
+            echo "- Runner: GitHub-hosted Ubuntu with Docker."
+            echo "- Supabase CLI: 2.84.2 (pinned)."
+            echo "- Stack: local Postgres, Auth, Kong, PostgREST, Edge Runtime."
+            echo "- Legal migrations: three legal migrations, plus a disposable test-only baseline."
+            echo "- Edge RPC credentials: local anon key + each real Auth JWT; no Service Role key is passed to the function."
+            echo "- Browser: actual assets/js/terms-consent.js in Playwright with the local Supabase JS client."
+            echo "- No remote project link, production secret, production database, merge, or deployment is used."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop local processes and destroy the disposable Supabase stack
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          [ -f "$RUNNER_TEMP/legal-consent-edge.pid" ] && kill "$(cat "$RUNNER_TEMP/legal-consent-edge.pid")" 2>/dev/null
+          [ -f "$RUNNER_TEMP/browser-http.pid" ] && kill "$(cat "$RUNNER_TEMP/browser-http.pid")" 2>/dev/null
+          if [ -n "${WORKDIR:-}" ] && [ -d "$WORKDIR" ]; then
+            cd "$WORKDIR"
+            supabase stop --no-backup
+          fi
+          if [ -f "$RUNNER_TEMP/legal-consent-edge.log" ]; then
+            echo "--- Edge Function runtime log ---"
+            cat "$RUNNER_TEMP/legal-consent-edge.log"
+          fi

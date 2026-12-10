@@ -1,0 +1,176 @@
+import { DOCUMENT_KEYS, DOCUMENT_VERSIONS, DOCUMENT_TITLES, canonicalDocumentContent, getLegalDocument, requiredDocumentTypesForRole, canAcceptLegalDocuments } from "../../../assets/js/legal-documents.js";
+import { createClient } from "npm:@supabase/supabase-js@2.49.1";
+
+type DocKey = keyof typeof DOCUMENT_VERSIONS;
+const DOC_CATALOG = Object.fromEntries(DOCUMENT_KEYS.map((key) => [key, { version: DOCUMENT_VERSIONS[key as DocKey], title: DOCUMENT_TITLES[key as DocKey], content: canonicalDocumentContent(key) }])) as Record<DocKey, { version: string; title: string; content: string }>;
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+type Role = "client" | "provider" | "merchant" | "moderator" | "admin";
+
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+};
+
+export function normalizeRole(value: unknown): Role | null {
+  return ["client", "provider", "merchant", "moderator", "admin"].includes(String(value))
+    ? value as Role
+    : null;
+}
+
+export function requiredDocsForRole(role: Role): DocKey[] {
+  return requiredDocumentTypesForRole(role) as DocKey[];
+}
+
+export function getMissingDocs(
+  role: Role,
+  acceptedRows: Array<{ doc_type: string; version: string; document_hash?: string | null }>,
+  approvedTypes: DocKey[] = requiredDocsForRole(role),
+): DocKey[] {
+  const accepted = new Set(
+    acceptedRows
+      .filter((row) => row.version === DOC_CATALOG[row.doc_type as DocKey]?.version)
+      .map((row) => row.doc_type as DocKey),
+  );
+  return approvedTypes.filter((key) => requiredDocsForRole(role).includes(key) && !accepted.has(key));
+}
+
+export function isValidDocSelection(
+  role: Role,
+  selected: unknown,
+  outstandingTypes: DocKey[] = requiredDocsForRole(role),
+): selected is DocKey[] {
+  if (!Array.isArray(selected) || selected.length === 0) return false;
+  const allowed = requiredDocsForRole(role);
+  return selected.every((key) => allowed.includes(key as DocKey)) &&
+    selected.length === outstandingTypes.length &&
+    new Set(selected).size === selected.length &&
+    outstandingTypes.every((key) => selected.includes(key));
+}
+
+async function handleRequest(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const authorization = req.headers.get("Authorization") ?? "";
+  const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!tokenMatch) return json({ error: "Authentication required" }, 401);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!supabaseUrl || !anonKey) {
+    console.error("legal-consent: required Supabase environment is missing");
+    return json({ error: "Consent service is not configured" }, 503);
+  }
+
+  // Verify the bearer token, then keep the same user's JWT on every database call.
+  const userClient = createClient(supabaseUrl, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: { Authorization: `Bearer ${tokenMatch[1]}` } },
+  });
+  const { data: authData, error: authError } = await userClient.auth.getUser();
+  if (authError || !authData.user) return json({ error: "Invalid or expired session" }, 401);
+
+  const { data: statusData, error: statusError } = await userClient.rpc("get_legal_consent_status");
+  if (statusError) {
+    console.error("legal-consent: status RPC failed", statusError.message);
+    return json({ error: "Unable to read consent status" }, 503);
+  }
+  const role = normalizeRole(statusData?.role);
+  if (!role) return json({ error: "A valid account profile is required" }, 403);
+
+  let body: { action?: unknown; doc_types?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "Invalid JSON body" }, 400);
+  }
+
+  if (body.action === "status") {
+    const required = Array.isArray(statusData.required) ? statusData.required : [];
+    const missing = Array.isArray(statusData.missing) ? statusData.missing : [];
+    return json({
+      ...statusData,
+      required,
+      accepted: Array.isArray(statusData.accepted) ? statusData.accepted : [],
+      missing,
+      persistence_ready: true,
+    });
+  }
+
+  if (body.action === "accept") {
+    const roleRequired = requiredDocsForRole(role);
+    const requested = body.doc_types;
+    if (!Array.isArray(requested) || requested.length === 0 ||
+        new Set(requested).size !== requested.length ||
+        requested.some((key) => !roleRequired.includes(key as DocKey))) {
+      return json({ error: "Invalid document selection" }, 400);
+    }
+
+    // The status RPC exposes only approved versions in required and only
+    // unaccepted approved versions in missing. Draft/missing rows are not consent requirements.
+    const approvedRequired = (Array.isArray(statusData.required) ? statusData.required : [])
+      .filter((doc: { key?: string; status?: string }) => doc.status === "approved")
+      .map((doc: { key: DocKey }) => doc.key);
+    const outstanding = Array.isArray(statusData.missing) ? statusData.missing : [];
+    const outstandingApproved = outstanding
+      .filter((doc: { key?: string; status?: string }) => doc.status === "approved")
+      .map((doc: { key: DocKey }) => doc.key);
+    const selected = requested as DocKey[];
+    const unapproved = selected.filter((key) => !approvedRequired.includes(key));
+    if (unapproved.length) {
+      return json({
+        error: "Draft or unapproved legal documents cannot be accepted",
+        code: "LEGAL_DOCUMENTS_NOT_APPROVED",
+        blocked: unapproved,
+      }, 409);
+    }
+    if (outstandingApproved.length === 0) {
+      if (isValidDocSelection(role, selected, approvedRequired)) {
+        return json({
+          error: "Consent for the selected approved document version has already been recorded",
+          code: "CONSENT_ALREADY_RECORDED",
+        }, 409);
+      }
+      return json({ error: "Selection must include exactly the outstanding approved documents" }, 400);
+    }
+    if (!isValidDocSelection(role, selected, outstandingApproved)) {
+      return json({ error: "Selection must include exactly the outstanding approved documents" }, 400);
+    }
+
+    const { data: savedCount, error: saveError } = await userClient.rpc("record_legal_acceptances", {
+      p_document_types: selected,
+      p_source: "login_gate",
+    });
+    if (saveError) {
+      const duplicate = saveError.code === "23505";
+      return json({
+        error: duplicate ? "Consent already recorded for this document version" : "Unable to save legal consent",
+        code: duplicate ? "CONSENT_ALREADY_RECORDED" : "CONSENT_SAVE_FAILED",
+      }, duplicate ? 409 : 400);
+    }
+
+    const { data: refreshed, error: refreshError } = await userClient.rpc("get_legal_consent_status");
+    if (refreshError) return json({ error: "Consent saved but status verification failed" }, 503);
+    const missing = Array.isArray(refreshed?.missing) ? refreshed.missing : [];
+    return json({ ...refreshed, saved_count: savedCount, missing, persistence_ready: true });
+  }
+
+
+  return json({ error: "Unsupported action" }, 400);
+}
+
+function json(value: unknown, status = 200): Response {
+  return new Response(JSON.stringify(value), { status, headers: corsHeaders });
+}
+
+if (import.meta.main) {
+  Deno.serve(handleRequest);
+}

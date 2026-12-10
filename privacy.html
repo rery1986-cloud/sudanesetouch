@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>سياسة الخصوصية | Sudanese Touch</title>
-  <meta name="description" content="سياسة الخصوصية لمنصة Sudanese Touch (لمسة سودانية): البيانات التي نجمعها وكيف نستخدمها ونحميها وطلبات حذف الحساب.">
+  <meta name="description" content="سياسة الخصوصية لمنصة Sudanese Touch (سودانيز تاتش): البيانات التي نجمعها وكيف نستخدمها ونحميها وطلبات حذف الحساب.">
   <link rel="canonical" href="https://www.sudanesetouch.com/privacy">
   <meta property="og:type" content="website">
   <meta property="og:title" content="سياسة الخصوصية | Sudanese Touch">
-  <meta property="og:description" content="تعرفي على طريقة جمع واستخدام وحماية بياناتك في منصة Sudanese Touch (لمسة سودانية).">
+  <meta property="og:description" content="تعرف على طريقة جمع واستخدام وحماية بياناتك في منصة Sudanese Touch (سودانيز تاتش).">
   <meta property="og:url" content="https://www.sudanesetouch.com/privacy">
   <meta property="og:image" content="https://www.sudanesetouch.com/assets/logo.jpg">
   <meta property="og:site_name" content="Sudanese Touch">
@@ -40,37 +40,31 @@
     <article class="card">
       <div class="brand">
         <img src="/assets/logo.jpg" alt="شعار Sudanese Touch">
-        <div><strong>لمسة سودانية</strong><span>Sudanese Touch</span></div>
+        <div><strong>سودانيز تاتش</strong><span>Sudanese Touch</span></div>
       </div>
       <h1>سياسة الخصوصية</h1>
       <p class="updated">آخر تحديث: 6 ديسمبر 2026</p>
-      <section class="english" aria-label="English summary">
-        <p><strong>English summary</strong><br>
-        We collect account details such as name, email, city, contact number, and account type when needed.<br>
-        We use this information to operate accounts, bookings, messages, listings, safety reviews, and service improvements.<br>
-        Phone numbers are hidden from public pages and are shown only when access is appropriate inside the platform.<br>
-        With Google Sign-In, we receive only your name and email address; we do not access other Google data.<br>
-        You may request deletion of your account or data through Support and Contact Us inside the website.<br>
-        We may retain information when required by law or needed to resolve an active dispute.</p>
-      </section>
       <div id="legalBody"></div>
       <noscript>فعّل جافاسكربت لعرض النص.</noscript>
       <a class="back" href="https://www.sudanesetouch.com/">العودة إلى الموقع</a>
     </article>
-    <footer>Sudanese Touch (لمسة سودانية) — إدارة سودانيز تاتش</footer>
+    <footer>Sudanese Touch (سودانيز تاتش) — إدارة سودانيز تاتش</footer>
   </main>
   <script src="/assets/js/legal-text.js"></script>
   <script>
     (() => {
-      const host = document.getElementById("legalBody");
-      const holder = document.createElement("div");
-      holder.innerHTML = window.LAMSA_LEGAL.html("privacy");
-      const content = holder.querySelector("article > div");
-      if (!host || !content) return;
-      content.querySelector("p")?.remove();
-      content.querySelector("h1")?.remove();
-      host.innerHTML = content.innerHTML;
+      const render = () => {
+        const host = document.getElementById("legalBody");
+        const holder = document.createElement("div");
+        holder.innerHTML = window.LAMSA_LEGAL.html("privacy");
+        const content = holder.querySelector("article > div");
+        if (!host || !content) return;
+        content.querySelector("p")?.remove();
+        content.querySelector("h1")?.remove();
+        host.innerHTML = content.innerHTML;
+      };
+      if (window.LAMSA_LEGAL) render();
+      else document.addEventListener("lamsa-legal-ready", render, { once: true });
     })();
-  </script>
-</body>
+  </script></body>
 </html>

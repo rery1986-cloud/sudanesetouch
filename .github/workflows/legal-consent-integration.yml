@@ -1,0 +1,105 @@
+name: Legal consent PostgreSQL and PostgREST integration
+on:
+  push:
+    branches: [fix/legal-consent-data-branding]
+    paths:
+      - "supabase/migrations/20261209000000_legal_document_acceptances.sql"
+      - "supabase/migrations/20261209000001_legal_document_version_security.sql"
+      - "supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql"
+      - "supabase/functions/legal-consent/**"
+      - "assets/js/legal-documents.js"
+      - "assets/js/terms-consent.js"
+      - "tests/legal-consent/**"
+      - ".github/workflows/legal-consent-integration.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres-postgrest:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: lamsa_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d lamsa_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGPASSWORD: test-only-password
+      PGRST_JWT_SECRET: test-only-jwt-secret-with-at-least-32-characters
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/legal-consent-data-branding
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Install PostgreSQL client and curl
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client curl
+      - name: Wait for PostgreSQL
+        run: |
+          for i in $(seq 1 30); do pg_isready -h localhost -p 5432 -U postgres && exit 0; sleep 2; done
+          exit 1
+      - name: Create isolated fixture and snapshot historical rows
+        run: |
+          psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f tests/legal-consent/fixture.sql
+          psql -h localhost -U postgres -d lamsa_test -c "\\copy (select id,user_id,doc_type,version,source,accepted_at from public.terms_acceptances order by id) to '/tmp/legacy-before.csv' csv header"
+      - name: Apply both migrations in timestamp order
+        run: |
+          psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209000000_legal_document_acceptances.sql
+          psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209000001_legal_document_version_security.sql
+          psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql
+      - name: Generate exact canonical document fixtures
+        run: |
+          deno run --allow-read --allow-write tests/legal-consent/generate-seed.ts
+          psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f /tmp/legal-documents-seed.sql
+      - name: Assert PostgreSQL roles, grants, RLS, and seven draft rows
+        run: psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f tests/legal-consent/postgres-tests.sql
+      - name: Start temporary PostgREST service
+        run: |
+          docker run -d --name postgrest --network host \
+            -e PGRST_DB_URI=postgres://postgres:test-only-password@127.0.0.1:5432/lamsa_test \
+            -e PGRST_DB_SCHEMAS=public \
+            -e PGRST_DB_ANON_ROLE=anon \
+            -e PGRST_JWT_SECRET="$PGRST_JWT_SECRET" \
+            -e PGRST_DB_PRE_REQUEST=public.set_test_jwt_subject \
+            -e PGRST_SERVER_PORT=3000 postgrest/postgrest:v12.2.3
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
+          docker logs postgrest
+          exit 1
+      - name: Verify distinct JWT identities and draft rejection
+        run: node tests/legal-consent/http-test.mjs --draft-only
+      - name: Approve fixtures only in the ephemeral test database
+        run: psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f /tmp/legal-documents-approve.sql
+      - name: Verify approved version immutability
+        run: psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f /tmp/legal-documents-post-approval.sql
+      - name: Reload PostgREST schema cache
+        run: psql -h localhost -U postgres -d lamsa_test -c "notify pgrst, 'reload schema';" && sleep 2
+      - name: Verify JWT ownership, RLS, duplicate protection, and merchant flow
+        run: node tests/legal-consent/http-test.mjs
+      - name: Verify authenticated cannot assume private writer role
+        run: |
+          if PGPASSWORD=test-authenticated-password psql -h localhost -U authenticated_login -d lamsa_test -v ON_ERROR_STOP=1 -c "set role authenticated; set role legal_consent_writer"; then
+            echo "authenticated unexpectedly assumed writer role"; exit 1
+          else
+            echo "SET ROLE protection: PASS"
+          fi
+      - name: Compare all 50 historical rows before and after
+        run: |
+          psql -h localhost -U postgres -d lamsa_test -c "\\copy (select id,user_id,doc_type,version,source,accepted_at from public.terms_acceptances where id::text like '00000000-0000-4000-8000-%' order by id) to '/tmp/legacy-after.csv' csv header"
+          diff -u /tmp/legacy-before.csv /tmp/legacy-after.csv
+          echo "50-row exact comparison: PASS"
+      - name: Validate consent UI uses server version status
+        run: |
+          node --check assets/js/terms-consent.js
+          grep -Fq 'doc.status === "approved"' assets/js/terms-consent.js
+          grep -Fq '${approved ? "" : "disabled"}' assets/js/terms-consent.js
+      - name: Run existing Deno legal consent unit tests
+        run: deno test --allow-env supabase/functions/legal-consent/index_test.ts
+      - name: Stop temporary PostgREST
+        if: always()
+        run: docker rm -f postgrest || true

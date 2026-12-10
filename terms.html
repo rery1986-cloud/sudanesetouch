@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>شروط الاستخدام | Sudanese Touch</title>
-  <meta name="description" content="شروط استخدام منصة Sudanese Touch (لمسة سودانية) ودور المنصة بين العميل أو العميلة ومقدم أو مقدمة الخدمة أو البائع.">
+  <meta name="description" content="شروط استخدام منصة Sudanese Touch (سودانيز تاتش) ودور المنصة بين العميل أو العميلة ومقدم أو مقدمة الخدمة أو البائع.">
   <link rel="canonical" href="https://www.sudanesetouch.com/terms">
   <meta property="og:type" content="website">
   <meta property="og:title" content="شروط الاستخدام | Sudanese Touch">
-  <meta property="og:description" content="اطلع على شروط استخدام منصة Sudanese Touch (لمسة سودانية).">
+  <meta property="og:description" content="اطلع على شروط استخدام منصة Sudanese Touch (سودانيز تاتش).">
   <meta property="og:url" content="https://www.sudanesetouch.com/terms">
   <meta property="og:image" content="https://www.sudanesetouch.com/assets/logo.jpg">
   <meta property="og:site_name" content="Sudanese Touch">
@@ -38,37 +38,31 @@
     <article class="card">
       <div class="brand">
         <img src="/assets/logo.jpg" alt="شعار Sudanese Touch">
-        <div><strong>لمسة سودانية</strong><span>Sudanese Touch</span></div>
+        <div><strong>سودانيز تاتش</strong><span>Sudanese Touch</span></div>
       </div>
       <h1>شروط الاستخدام</h1>
       <p class="updated">آخر تحديث: 6 ديسمبر 2026</p>
-      <section class="english" aria-label="English summary">
-        <p><strong>English summary</strong><br>
-        Sudanese Touch (Lamsa Sudaneya) is a technology platform connecting clients with service providers and merchants.<br>
-        Providers and merchants are responsible for the accuracy, quality, price, timing, and delivery of their services or products.<br>
-        Clients should review details and confirm the final arrangement before booking or purchasing.<br>
-        Users must provide accurate information and must not impersonate others, harass users, defraud, or misuse platform data.<br>
-        Phone numbers and private account information are not intended for public display.<br>
-        We may restrict accounts or content that violates these Terms, and the latest published version governs use of the platform.</p>
-      </section>
       <div id="legalBody"></div>
       <noscript>فعّل جافاسكربت لعرض النص.</noscript>
       <a class="back" href="https://www.sudanesetouch.com/">العودة إلى الموقع</a>
     </article>
-    <footer>Sudanese Touch (لمسة سودانية) — إدارة سودانيز تاتش</footer>
+    <footer>Sudanese Touch (سودانيز تاتش) — إدارة سودانيز تاتش</footer>
   </main>
   <script src="/assets/js/legal-text.js"></script>
   <script>
     (() => {
-      const host = document.getElementById("legalBody");
-      const holder = document.createElement("div");
-      holder.innerHTML = window.LAMSA_LEGAL.html("terms");
-      const content = holder.querySelector("article > div");
-      if (!host || !content) return;
-      content.querySelector("p")?.remove();
-      content.querySelector("h1")?.remove();
-      host.innerHTML = content.innerHTML;
+      const render = () => {
+        const host = document.getElementById("legalBody");
+        const holder = document.createElement("div");
+        holder.innerHTML = window.LAMSA_LEGAL.html("terms");
+        const content = holder.querySelector("article > div");
+        if (!host || !content) return;
+        content.querySelector("p")?.remove();
+        content.querySelector("h1")?.remove();
+        host.innerHTML = content.innerHTML;
+      };
+      if (window.LAMSA_LEGAL) render();
+      else document.addEventListener("lamsa-legal-ready", render, { once: true });
     })();
-  </script>
-</body>
+  </script></body>
 </html>
