@@ -359,9 +359,9 @@ begin
   select rolsuper into v_is_super from pg_catalog.pg_roles where rolname = v_executor;
   foreach v_role in array array['legal_document_approver'::name, 'legal_consent_writer'::name]
   loop
-    if not v_is_super and not pg_catalog.pg_has_role(v_executor, v_role, 'SET') then
-      raise exception 'executor % must already have SET membership in %; refusing temporary grants',
-        v_executor, v_role using errcode = '42501';
+    if not v_is_super then
+      raise exception 'legal function ownership migration requires a superuser executor; refusing temporary role grants',
+        using errcode = '42501';
     end if;
   end loop;
 
