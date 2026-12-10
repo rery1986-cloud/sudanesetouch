@@ -6617,7 +6617,7 @@ function merchantDashboardView() {
                 city: String(fd.get("city") || ""), district: String(fd.get("district") || "").trim(),
                 specialty: String(fd.get("specialty") || "").trim(), store_name: String(fd.get("store_name") || "").trim(),
                 referred_by: referredBy, registration_source: registrationSource,
-                terms_version: window.LAMSA_LEGAL?.version || "2026-12-09-v1", terms_accepted: true
+                terms_version: window.LAMSA_LEGAL?.version || "2026-12-09-v1", terms_accepted: false
               }
             }
           });
