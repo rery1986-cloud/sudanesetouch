@@ -53,6 +53,6 @@ assert.ok(html.indexOf(locationScriptTag) < html.indexOf("<script>"), "location 
 const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
   .filter(match => !/\bsrc\s*=/.test(match[1]) && match[2].trim());
 for (const [index, match] of inlineScripts.entries()) {
-  new vm.Script(match[2], { filename: \`index-inline-\${index + 1}.js\` });
+  new vm.Script(match[2], { filename: "index-inline-" + (index + 1) + ".js" });
 }
 console.log(`PASS: ${inlineScripts.length} remaining inline application scripts compile`);
