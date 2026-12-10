@@ -39,7 +39,7 @@ begin
   end if;
 
   if v_role in ('admin','moderator') then
-    raise exception 'staff roles do not use the ordinary consent gate' using errcode = '42501';
+    return 0;
   elsif v_role = 'client' then
     v_role_required := array['terms','privacy','returns','aup','complaints'];
   elsif v_role = 'merchant' then
