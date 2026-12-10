@@ -482,7 +482,7 @@ jobs:
                  r.rolsuper, r.rolcreaterole, r.rolinherit
           FROM pg_roles r WHERE r.rolname = current_user;
 
-          -- All five SECURITY DEFINER entry points must be owned by the restricted role.
+          -- The three SECURITY DEFINER implementation routines must be owned by their restricted roles; public RPC wrappers are invoker-only.
           DO $$
           DECLARE
             v_count integer;
