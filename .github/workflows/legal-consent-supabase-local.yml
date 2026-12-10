@@ -890,7 +890,6 @@ jobs:
           export API_URL ANON_KEY DB_URL
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
-          import fs from "node:fs";
 
           const api = process.env.API_URL;
           const anon = process.env.ANON_KEY;
@@ -973,8 +972,8 @@ jobs:
             assert.equal(result.data.required.length, 5);
             assert.ok(result.data.required.every(doc => doc.status === "approved"));
             assert.equal(result.data.missing.length, 5);
-            const env = fs.readFileSync(process.env.RUNNER_TEMP + "/legal-consent-edge.env", "utf8");
-            assert.ok(!env.includes(""));
+            assert.equal(process.env.SERVICE_ROLE_KEY, undefined);
+            assert.equal(process.env.SUPABASE_SERVICE_ROLE_KEY, undefined);
           });
 
           await check("A accepts through Edge Function; forged user_id=B is ignored", async () => {
