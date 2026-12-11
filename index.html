@@ -3262,11 +3262,11 @@ async function showDisputeDetail(id, box) {
         + '<input name="svc_title" required maxlength="150" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم الخدمة" />'
         + '<div class="grid grid-cols-2 gap-2"><input name="svc_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><input name="svc_dur" type="number" min="5" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="المدة بالدقائق" /></div>'
         + '<textarea name="svc_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea>'
-        + '<select name="svc_audience" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select>'
+        + '<select name="svc_audience" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"><option value="all">عامة</option><option value="women">نساء</option><option value="men">رجال</option><option value="unclassified">غير مصنف — يحتاج مراجعة</option></select>'
         + '<label class="block text-xs font-bold">صورة الخدمة (اختر صورة لتغييرها)<input name="svc_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
         + '<div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="svc-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>';
       document.body.appendChild(ov);
-      const fm = ov.querySelector("form"); fm.elements.svc_title.value = s.title || ""; fm.elements.svc_price.value = s.price_sar || 0; fm.elements.svc_dur.value = s.duration_min || 60; fm.elements.svc_desc.value = s.description || ""; fm.elements.svc_audience.value = s.audience || "all";
+      const fm = ov.querySelector("form"); fm.elements.svc_title.value = s.title || ""; fm.elements.svc_price.value = s.price_sar || 0; fm.elements.svc_dur.value = s.duration_min || 60; fm.elements.svc_desc.value = s.description || ""; fm.elements.svc_audience.value = s.audience || "unclassified";
       ov.querySelector(".svc-edit-cancel").onclick = () => ov.remove();
       fm.onsubmit = async e => {
         e.preventDefault(); const btn = fm.querySelector("button[type=submit]"); if (btn.disabled) return; btn.disabled = true;
@@ -3274,7 +3274,7 @@ async function showDisputeDetail(id, box) {
         if (!t || !(pr >= 0) || !(du >= 5)) { btn.disabled = false; showToast("بيانات غير صحيحة", "error"); return; }
         const bak = { title: s.title, price_sar: s.price_sar, duration_min: s.duration_min, description: s.description, image_url: s.image_url, audience: s.audience };
         const im = fd.get("svc_img"); if (im && im.size) { const u = await uploadServiceImage(im); if (!u) { btn.disabled = false; return; } s.image_url = u; }
-        s.title = t; s.price_sar = pr; s.duration_min = du; s.description = String(fd.get("svc_desc") || ""); s.audience = String(fd.get("svc_audience") || "all");
+        s.title = t; s.price_sar = pr; s.duration_min = du; s.description = String(fd.get("svc_desc") || ""); s.audience = String(fd.get("svc_audience") || "unclassified") === "unclassified" ? null : String(fd.get("svc_audience"));
         const ok = await persistServiceToSupabase(s, p0);
         if (!ok) { Object.assign(s, bak); btn.disabled = false; return; }
         ov.remove(); saveDB(); renderMain(); showToast("✓ تم حفظ التعديل");
