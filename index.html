@@ -1175,7 +1175,7 @@
       filters: { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
       dashboardTab: "overview",
       chatWithUserId: null,
-      serviceTab: "women",
+      serviceTab: "all",
       merchantView: "home"
     };
 
@@ -1189,13 +1189,27 @@
       if (SERVICE_TAB_CATEGORIES.women.has(slug)) return "women";
       if (SERVICE_TAB_CATEGORIES.men.has(slug)) return "men";
       if (SERVICE_TAB_CATEGORIES.general.has(slug)) return "general";
-      return "general";
+      return null;
     }
     function serviceTabForService(service) {
       const cat = db.categories.find(c => Number(c.id) === Number(service && service.category_id));
-      const rawSlug = service && service.category ? String(service.category).trim() : "";
-      const knownSlug = SERVICE_TAB_CATEGORIES.women.has(rawSlug) || SERVICE_TAB_CATEGORIES.men.has(rawSlug) || SERVICE_TAB_CATEGORIES.general.has(rawSlug);
-      return serviceTabForSlug(knownSlug ? rawSlug : ((cat && cat.slug) || rawSlug));
+      const rawSlug = String((cat && cat.slug) || (service && service.category) || "").trim();
+      const categoryTab = serviceTabForSlug(rawSlug);
+      if (categoryTab) return categoryTab;
+      const value = service && service.audience;
+      if (value === "women") return "women";
+      if (value === "men") return "men";
+      if (value === "general") return "general";
+      return null;
+    }
+    function serviceAudienceMatches(service, selected) {
+      selected = selected || appState.serviceTab || "all";
+      const tab = serviceTabForService(service);
+      if (selected === "all") return tab === "men" || tab === "general";
+      if (selected === "women") return tab === "women";
+      if (selected === "men") return tab === "men";
+      if (selected === "general") return tab === "general";
+      return false;
     }
     function normalizeProviderName(value) {
       return String(value || "").trim().toLowerCase().replace(/[أإآٱ]/g, "ا").replace(/[ؤ]/g, "و").replace(/[ئ]/g, "ي").replace(/\s+/g, " ");
@@ -1209,14 +1223,10 @@
       const categoryIds = new Set();
       (services || []).forEach(s => {
         const tab = serviceTabForService(s);
-        tabs.add(tab);
+        if (tab) tabs.add(tab);
         if (s.category_id != null) categoryIds.add(Number(s.category_id));
       });
-      (Array.isArray(p && p.specialties) ? p.specialties : []).forEach(name => {
-        const cat = db.categories.find(c => String(c.name_ar || "") === String(name || ""));
-        if (cat) { tabs.add(serviceTabForSlug(cat.slug)); categoryIds.add(Number(cat.id)); }
-      });
-      if (!tabs.size) tabs.add("women");
+
       return { tabs, categoryIds };
     }
     function bindServiceCategoryGroups() {
@@ -1230,7 +1240,8 @@
         labels.forEach(function (label) {
           const input = label.querySelector('[name="service_category"]');
           const cat = db.categories.find(c => String(c.name_ar) === String(input && input.value));
-          groups[serviceTabForSlug(cat && cat.slug)].push(label);
+          const key = serviceTabForSlug(cat && cat.slug);
+          if (key && groups[key]) groups[key].push(label);
         });
         grid.innerHTML = "";
         ["women", "men", "general"].forEach(function (key) {
@@ -3130,7 +3141,7 @@ async function showDisputeDetail(id, box) {
             let local = db.services.find(x => x.supabase_id === row.id);
             if (!local) { local = { id: db.services.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1 }; db.services.push(local); }
             const cat = (db.categories || []).find(c => c.slug === row.category);
-            Object.assign(local, { supabase_id: row.id, audience: row.audience || "all", provider_id: provider.id, category_id: cat ? cat.id : (local.category_id || null), title: row.title, description: row.description || "", price_sar: Number(row.price || 0), currency: row.currency || "SAR", duration_min: Number(row.duration_minutes || 60), image_url: row.image_url || local.image_url || "", discount_percent: Number(row.discount_percent || 0), offer_ends_at: row.ends_at || null, home_service: true, salon_service: true, is_active: true, is_demo: false });
+            Object.assign(local, { supabase_id: row.id, audience: row.audience == null || row.audience === "" ? null : row.audience, provider_id: provider.id, category_id: cat ? cat.id : (local.category_id || null), title: row.title, description: row.description || "", price_sar: Number(row.price || 0), currency: row.currency || "SAR", duration_min: Number(row.duration_minutes || 60), image_url: row.image_url || local.image_url || "", discount_percent: Number(row.discount_percent || 0), offer_ends_at: row.ends_at || null, home_service: true, salon_service: true, is_active: true, is_demo: false });
           });
           (remoteWorks || []).forEach(row => {
             const provider = db.providerProfiles.find(x => x.supabase_id === row.provider_id);
@@ -3252,11 +3263,11 @@ async function showDisputeDetail(id, box) {
         + '<input name="svc_title" required maxlength="150" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="اسم الخدمة" />'
         + '<div class="grid grid-cols-2 gap-2"><input name="svc_price" type="number" min="0" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="السعر" /><input name="svc_dur" type="number" min="5" required class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="المدة بالدقائق" /></div>'
         + '<textarea name="svc_desc" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="الوصف"></textarea>'
-        + '<select name="svc_audience" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select>'
+        + '<select name="svc_audience" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"><option value="all">عامة</option><option value="women">نساء</option><option value="men">رجال</option><option value="unclassified">غير مصنف — يحتاج مراجعة</option></select>'
         + '<label class="block text-xs font-bold">صورة الخدمة (اختر صورة لتغييرها)<input name="svc_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
         + '<div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="svc-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>';
       document.body.appendChild(ov);
-      const fm = ov.querySelector("form"); fm.elements.svc_title.value = s.title || ""; fm.elements.svc_price.value = s.price_sar || 0; fm.elements.svc_dur.value = s.duration_min || 60; fm.elements.svc_desc.value = s.description || ""; fm.elements.svc_audience.value = s.audience || "all";
+      const fm = ov.querySelector("form"); fm.elements.svc_title.value = s.title || ""; fm.elements.svc_price.value = s.price_sar || 0; fm.elements.svc_dur.value = s.duration_min || 60; fm.elements.svc_desc.value = s.description || ""; fm.elements.svc_audience.value = serviceTabForService(s) === "women" ? "women" : serviceTabForService(s) === "men" ? "men" : serviceTabForService(s) === "general" ? "all" : "unclassified";
       ov.querySelector(".svc-edit-cancel").onclick = () => ov.remove();
       fm.onsubmit = async e => {
         e.preventDefault(); const btn = fm.querySelector("button[type=submit]"); if (btn.disabled) return; btn.disabled = true;
@@ -3264,7 +3275,7 @@ async function showDisputeDetail(id, box) {
         if (!t || !(pr >= 0) || !(du >= 5)) { btn.disabled = false; showToast("بيانات غير صحيحة", "error"); return; }
         const bak = { title: s.title, price_sar: s.price_sar, duration_min: s.duration_min, description: s.description, image_url: s.image_url, audience: s.audience };
         const im = fd.get("svc_img"); if (im && im.size) { const u = await uploadServiceImage(im); if (!u) { btn.disabled = false; return; } s.image_url = u; }
-        s.title = t; s.price_sar = pr; s.duration_min = du; s.description = String(fd.get("svc_desc") || ""); s.audience = String(fd.get("svc_audience") || "all");
+        s.title = t; s.price_sar = pr; s.duration_min = du; s.description = String(fd.get("svc_desc") || ""); s.audience = String(fd.get("svc_audience") || "unclassified") === "unclassified" ? null : String(fd.get("svc_audience"));
         const ok = await persistServiceToSupabase(s, p0);
         if (!ok) { Object.assign(s, bak); btn.disabled = false; return; }
         ov.remove(); saveDB(); renderMain(); showToast("✓ تم حفظ التعديل");
@@ -3275,7 +3286,7 @@ async function showDisputeDetail(id, box) {
       if (!providerProfile.supabase_id) await ensureProviderRow(providerProfile, user.auth_user_id);
       if (!providerProfile.supabase_id) { service.sync_error = "تعذر حفظ ملفك المهني على الخادم."; return false; }
       const cat = (db.categories || []).find(c => c.id === service.category_id);
-      const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), status: "published", audience: service.audience || "all" }; if (service.image_url) payload.image_url = service.image_url;
+      const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), status: "published", audience: service.audience == null || service.audience === "" ? null : service.audience }; if (service.image_url) payload.image_url = service.image_url;
       const result = service.supabase_id ? await supabaseClient.from("service_offers").update((({ provider_id, ...rest }) => rest)(payload)).eq("id", service.supabase_id).select("id").maybeSingle() : await supabaseClient.from("service_offers").insert(payload).select("id").single();
       if (result.error) { console.warn("Supabase service save failed:", result.error.message); service.sync_error = result.error.message; showToast("تعذر حفظ الخدمة على الخادم: " + result.error.message, "error"); return false; }
       if (result.data?.id) service.supabase_id = result.data.id;
@@ -4495,8 +4506,9 @@ async function showDisputeDetail(id, box) {
       return `<div class="${classes} bg-gradient-to-br from-[#6D1A36] via-[#B3746E] to-[#E6C98A] flex items-center justify-center text-white text-5xl font-extrabold" aria-label="${esc(p.display_name)}">${esc(initial)}</div>`;
     }
     function renderProviderCard(p) {
-      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && (!window.audienceMatches || window.audienceMatches(s)));
+      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && serviceAudienceMatches(s, appState.serviceTab));
       const minPrice = svcs.length ? Math.min(...svcs.map(s => s.price_sar)) : null;
+      const visibleSpecialties = Array.from(new Set(svcs.map(s => { const c = db.categories.find(x => Number(x.id) === Number(s.category_id)); return c && c.name_ar; }).filter(Boolean)));
       const isFav = db.favorites.includes(p.id);
       const isOwner = !!(currentUser() && currentUser().auth_user_id && p.auth_user_id === currentUser().auth_user_id);
       const bioEmpty = !String(p.bio || "").trim();
@@ -4516,7 +4528,7 @@ async function showDisputeDetail(id, box) {
               <p class="text-xs text-[#735447]">${getCountryObj(p.country || getCountryByCity(p.city)).flag} ${esc(p.city)} · ${p.reviews_count || 0} تقييمًا · ${p.completed_bookings_count || 0} حجزاً</p>
               ${bioEmpty ? '<p class="text-xs font-bold text-[#6D1A36]">الملف قيد الاستكمال</p><p class="text-[11px] text-[#735447]">ستضيف صاحبة الملف نبذتها وخدماتها قريباً</p>' : ''}
               <div class="flex flex-wrap gap-1">
-                ${(Array.isArray(p.specialties) ? p.specialties : []).slice(0, 2).map(sp => `<span class="px-2 py-0.5 rounded-md bg-[#F3EAE0] text-[11px] text-[#4A332A]">${esc(sp)}</span>`).join("")}
+                ${(visibleSpecialties).slice(0, 2).map(sp => `<span class="px-2 py-0.5 rounded-md bg-[#F3EAE0] text-[11px] text-[#4A332A]">${esc(sp)}</span>`).join("")}
               </div>
             </div>
           </div>
@@ -4540,7 +4552,7 @@ async function showDisputeDetail(id, box) {
         if (!(Number(sv.discount_percent) > 0) || sv.is_demo) return false;
         if (sv.offer_ends_at && new Date(sv.offer_ends_at).getTime() < now) return false;
         const p = db.providerProfiles.find(function (x) { return x.id === sv.provider_id; });
-        return !!p && p.approval_status === "approved" && !p.is_demo && !p.subscription_paused;
+        return !!p && p.approval_status === "approved" && !p.is_demo && !p.subscription_paused && serviceAudienceMatches(sv, appState.serviceTab);
       });
     }
     function renderOffersPage() {
@@ -4608,9 +4620,10 @@ async function showDisputeDetail(id, box) {
         if (f.city && p.city !== f.city) return false;
         if (f.district && normDistrict(p.district) !== f.district) return false;
         if (f.minRating && p.avg_rating < Number(f.minRating)) return false;
-        const liveSvcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && (!window.audienceMatches || window.audienceMatches(s)));
+        const liveSvcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && serviceAudienceMatches(s, appState.serviceTab));
+        if (!liveSvcs.length) return false;
         const { tabs, categoryIds } = providerTabsAndCategories(p, liveSvcs);
-        if (!tabs.has(appState.serviceTab)) return false;
+        if (appState.serviceTab !== "all" && !tabs.has(appState.serviceTab)) return false;
         if (f.categoryId && !categoryIds.has(Number(f.categoryId))) return false;
         if (f.maxPrice && !liveSvcs.some(s => s.price_sar <= Number(f.maxPrice))) return false;
         if (f.q) {
@@ -4621,7 +4634,15 @@ async function showDisputeDetail(id, box) {
         }
         return true;
       }).sort((a, b) => (b.is_promoted ? 1 : 0) - (a.is_promoted ? 1 : 0));
-      const activeServiceCategories = db.categories.filter(c => c.is_active && serviceTabForSlug(c.slug) === appState.serviceTab);
+      const activeServiceCategories = db.categories.filter(c => {
+        if (!c.is_active) return false;
+        const tab = serviceTabForSlug(c.slug);
+        return appState.serviceTab === "all" ? (tab === "men" || tab === "general") : tab === appState.serviceTab;
+      });
+      const unclassifiedServices = db.services.filter(s => s.supabase_id && !["women", "men", "all", "general"].includes(s.audience));
+      const unclassifiedReport = currentUser()?.role === "admin" && unclassifiedServices.length
+        ? `<div class="glass-card rounded-2xl p-4 text-xs text-amber-900 bg-amber-50"><strong>خدمات بانتظار مراجعة التصنيف (${unclassifiedServices.length})</strong><ul class="mt-2 space-y-1">${unclassifiedServices.map(s => { const p = db.providerProfiles.find(x => x.id === s.provider_id); return `<li>• ${esc(s.title || "خدمة بلا اسم")} — ${esc(p?.display_name || "مقدم خدمة")} — ID: ${esc(s.supabase_id || s.id)}</li>`; }).join("")}</ul><p class="mt-2">هذه الخدمات مستبعدة من التصنيفات حتى تتم مراجعتها.</p></div>` : "";
+      const emptyServiceMessage = appState.serviceTab === "women" ? "لا توجد خدمات نسائية متاحة حالياً." : appState.serviceTab === "men" ? "لا توجد خدمات رجالية متاحة حالياً." : appState.serviceTab === "general" ? "لا توجد خدمات عامة متاحة حالياً." : "لا توجد خدمات رجالية أو عامة متاحة حالياً.";
 
       return `
         <style>
@@ -4637,11 +4658,12 @@ async function showDisputeDetail(id, box) {
         </style>
         <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
           <div class="glass-card p-5 rounded-3xl space-y-4">
-            <div class="grid grid-cols-3 gap-2 sm:gap-3" role="tablist" aria-label="تبويبات الخدمات">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3" role="tablist" aria-label="تصنيفات الخدمات">
               ${[
-                { key: "women", icon: "🌸", title: "خدمات نساء", desc: "حناء ونقش وشعر ومكياج وعناية بالبشرة" },
-                { key: "men", icon: "💈", title: "خدمات رجال", desc: "حلاقة ومساج وتجهيز عريس" },
-                { key: "general", icon: "🌍", title: "خدمات عامة", desc: "توصيل وشحن وتصوير وتجهيز مناسبات وطب وتجميل" }
+                { key: "all", icon: "🌐", title: "الكل", desc: "خدمات الرجال والعامة" },
+                { key: "women", icon: "🌸", title: "نساء", desc: "الخدمات النسائية فقط" },
+                { key: "men", icon: "💈", title: "رجال", desc: "الخدمات الرجالية فقط" },
+                { key: "general", icon: "🌍", title: "عامة", desc: "الخدمات العامة فقط" }
               ].map(tab => `<button type="button" role="tab" data-service-tab="${tab.key}" class="glass-card min-w-0 rounded-2xl p-2.5 sm:p-4 text-right transition border-2 ${appState.serviceTab === tab.key ? "border-[#C89D54] bg-[#F8E8E5]" : "border-transparent"}" aria-selected="${appState.serviceTab === tab.key ? "true" : "false"}"><span class="block text-lg sm:text-2xl mb-1">${tab.icon}</span><strong class="block text-[11px] sm:text-sm font-extrabold text-[#4A332A]">${tab.title}</strong><span class="block mt-1 text-[9px] sm:text-xs leading-4 text-[#735447]" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${tab.desc}</span></button>`).join("")}
             </div>
             <div class="service-category-strip" dir="rtl" aria-label="تصنيفات هذا القسم">
@@ -4680,8 +4702,9 @@ async function showDisputeDetail(id, box) {
             </div>
           </div>
 
+          ${unclassifiedReport}
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]"><p class="font-bold">لا يوجد مقدمو خدمة في هذا القسم بعد، وسنضيفهم قريباً.</p><span class="block mt-2 text-xs">جرّب تبويباً آخر أو عد لاحقاً.</span></div>`}
+            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]"><p class="font-bold">${emptyServiceMessage}</p><span class="block mt-2 text-xs">يمكنك اختيار تصنيف آخر أو العودة لاحقاً.</span></div>`}
           </div>
         </section>
       `;
@@ -4953,7 +4976,7 @@ async function showDisputeDetail(id, box) {
     function renderProviderDetail() {
       const p = db.providerProfiles.find(x => x.id === appState.selectedProviderId);
       if (!p) return `<div class="p-8 text-center">لم يتم العثور على مقدم الخدمة.</div>`;
-      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
+      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && serviceAudienceMatches(s, appState.serviceTab));
       const works = db.portfolio.filter(w => w.provider_id === p.id);
       const revs = db.reviews.filter(r => r.provider_id === p.id && !r.is_hidden);
       const isOwner = !!(currentUser() && currentUser().auth_user_id && p.auth_user_id === currentUser().auth_user_id);
@@ -7976,6 +7999,7 @@ function merchantDashboardView() {
           const p = db.providerProfiles.find(x => x.user_id === currentUser().id);
           db.services.push({
             id: Math.max(0, ...db.services.map(s => s.id)) + 1, provider_id: p.id,
+            audience: "all",
             category_id: Number(fd.get("category_id")), title: fd.get("title"),
             description: fd.get("description"), price_sar: Number(fd.get("price_sar")),
             duration_min: Number(fd.get("duration_min")), home_service: true, salon_service: true
