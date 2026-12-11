@@ -8,6 +8,7 @@ on:
       - "index.html"
       - "assets/js/location-data.js"
       - "assets/js/services/**"
+      - "tests/booking-service.test.cjs"
       - "assets/js/product-page.js"
       - "tests/supabase-services.test.cjs"
       - "tests/store-product-services.test.cjs"
@@ -36,7 +37,8 @@ jobs:
           node --check assets/js/services/store-service.js
           node --check assets/js/services/product-service.js
           node --check assets/js/services/storage-service.js
+          node --check assets/js/services/booking-service.js
       - name: Syntax-check product detail module
         run: node --check assets/js/product-page.js
       - name: Run regression tests
-        run: node --test tests/location-data.test.cjs tests/supabase-services.test.cjs tests/store-product-services.test.cjs tests/product-page.test.cjs
+        run: node --test tests/location-data.test.cjs tests/supabase-services.test.cjs tests/store-product-services.test.cjs tests/product-page.test.cjs tests/booking-service.test.cjs
