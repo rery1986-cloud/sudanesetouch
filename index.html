@@ -1175,7 +1175,7 @@
       filters: { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
       dashboardTab: "overview",
       chatWithUserId: null,
-      serviceTab: "women",
+      serviceTab: "all",
       merchantView: "home"
     };
 
@@ -1189,13 +1189,23 @@
       if (SERVICE_TAB_CATEGORIES.women.has(slug)) return "women";
       if (SERVICE_TAB_CATEGORIES.men.has(slug)) return "men";
       if (SERVICE_TAB_CATEGORIES.general.has(slug)) return "general";
-      return "general";
+      return null;
     }
     function serviceTabForService(service) {
-      const cat = db.categories.find(c => Number(c.id) === Number(service && service.category_id));
-      const rawSlug = service && service.category ? String(service.category).trim() : "";
-      const knownSlug = SERVICE_TAB_CATEGORIES.women.has(rawSlug) || SERVICE_TAB_CATEGORIES.men.has(rawSlug) || SERVICE_TAB_CATEGORIES.general.has(rawSlug);
-      return serviceTabForSlug(knownSlug ? rawSlug : ((cat && cat.slug) || rawSlug));
+      const value = service && service.audience;
+      if (value === "women") return "women";
+      if (value === "men") return "men";
+      if (value === "all" || value === "general") return "general";
+      return null;
+    }
+    function serviceAudienceMatches(service, selected) {
+      selected = selected || appState.serviceTab || "all";
+      const value = service && service.audience;
+      if (selected === "all") return value === "men" || value === "all" || value === "general";
+      if (selected === "women") return value === "women";
+      if (selected === "men") return value === "men";
+      if (selected === "general") return value === "all" || value === "general";
+      return false;
     }
     function normalizeProviderName(value) {
       return String(value || "").trim().toLowerCase().replace(/[أإآٱ]/g, "ا").replace(/[ؤ]/g, "و").replace(/[ئ]/g, "ي").replace(/\s+/g, " ");
@@ -1209,14 +1219,13 @@
       const categoryIds = new Set();
       (services || []).forEach(s => {
         const tab = serviceTabForService(s);
-        tabs.add(tab);
+        if (tab) tabs.add(tab);
         if (s.category_id != null) categoryIds.add(Number(s.category_id));
       });
       (Array.isArray(p && p.specialties) ? p.specialties : []).forEach(name => {
         const cat = db.categories.find(c => String(c.name_ar || "") === String(name || ""));
-        if (cat) { tabs.add(serviceTabForSlug(cat.slug)); categoryIds.add(Number(cat.id)); }
+        if (cat) { const tab = serviceTabForSlug(cat.slug); if (tab) tabs.add(tab); categoryIds.add(Number(cat.id)); }
       });
-      if (!tabs.size) tabs.add("women");
       return { tabs, categoryIds };
     }
     function bindServiceCategoryGroups() {
@@ -1230,7 +1239,8 @@
         labels.forEach(function (label) {
           const input = label.querySelector('[name="service_category"]');
           const cat = db.categories.find(c => String(c.name_ar) === String(input && input.value));
-          groups[serviceTabForSlug(cat && cat.slug)].push(label);
+          const key = serviceTabForSlug(cat && cat.slug);
+          if (key && groups[key]) groups[key].push(label);
         });
         grid.innerHTML = "";
         ["women", "men", "general"].forEach(function (key) {
@@ -3130,7 +3140,7 @@ async function showDisputeDetail(id, box) {
             let local = db.services.find(x => x.supabase_id === row.id);
             if (!local) { local = { id: db.services.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1 }; db.services.push(local); }
             const cat = (db.categories || []).find(c => c.slug === row.category);
-            Object.assign(local, { supabase_id: row.id, audience: row.audience || "all", provider_id: provider.id, category_id: cat ? cat.id : (local.category_id || null), title: row.title, description: row.description || "", price_sar: Number(row.price || 0), currency: row.currency || "SAR", duration_min: Number(row.duration_minutes || 60), image_url: row.image_url || local.image_url || "", discount_percent: Number(row.discount_percent || 0), offer_ends_at: row.ends_at || null, home_service: true, salon_service: true, is_active: true, is_demo: false });
+            Object.assign(local, { supabase_id: row.id, audience: row.audience == null || row.audience === "" ? null : row.audience, provider_id: provider.id, category_id: cat ? cat.id : (local.category_id || null), title: row.title, description: row.description || "", price_sar: Number(row.price || 0), currency: row.currency || "SAR", duration_min: Number(row.duration_minutes || 60), image_url: row.image_url || local.image_url || "", discount_percent: Number(row.discount_percent || 0), offer_ends_at: row.ends_at || null, home_service: true, salon_service: true, is_active: true, is_demo: false });
           });
           (remoteWorks || []).forEach(row => {
             const provider = db.providerProfiles.find(x => x.supabase_id === row.provider_id);
@@ -4495,7 +4505,7 @@ async function showDisputeDetail(id, box) {
       return `<div class="${classes} bg-gradient-to-br from-[#6D1A36] via-[#B3746E] to-[#E6C98A] flex items-center justify-center text-white text-5xl font-extrabold" aria-label="${esc(p.display_name)}">${esc(initial)}</div>`;
     }
     function renderProviderCard(p) {
-      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && (!window.audienceMatches || window.audienceMatches(s)));
+      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && serviceAudienceMatches(s, appState.serviceTab));
       const minPrice = svcs.length ? Math.min(...svcs.map(s => s.price_sar)) : null;
       const isFav = db.favorites.includes(p.id);
       const isOwner = !!(currentUser() && currentUser().auth_user_id && p.auth_user_id === currentUser().auth_user_id);
@@ -4540,7 +4550,7 @@ async function showDisputeDetail(id, box) {
         if (!(Number(sv.discount_percent) > 0) || sv.is_demo) return false;
         if (sv.offer_ends_at && new Date(sv.offer_ends_at).getTime() < now) return false;
         const p = db.providerProfiles.find(function (x) { return x.id === sv.provider_id; });
-        return !!p && p.approval_status === "approved" && !p.is_demo && !p.subscription_paused;
+        return !!p && p.approval_status === "approved" && !p.is_demo && !p.subscription_paused && serviceAudienceMatches(sv, appState.serviceTab);
       });
     }
     function renderOffersPage() {
@@ -4608,9 +4618,10 @@ async function showDisputeDetail(id, box) {
         if (f.city && p.city !== f.city) return false;
         if (f.district && normDistrict(p.district) !== f.district) return false;
         if (f.minRating && p.avg_rating < Number(f.minRating)) return false;
-        const liveSvcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && (!window.audienceMatches || window.audienceMatches(s)));
+        const liveSvcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && serviceAudienceMatches(s, appState.serviceTab));
+        if (!liveSvcs.length) return false;
         const { tabs, categoryIds } = providerTabsAndCategories(p, liveSvcs);
-        if (!tabs.has(appState.serviceTab)) return false;
+        if (appState.serviceTab !== "all" && !tabs.has(appState.serviceTab)) return false;
         if (f.categoryId && !categoryIds.has(Number(f.categoryId))) return false;
         if (f.maxPrice && !liveSvcs.some(s => s.price_sar <= Number(f.maxPrice))) return false;
         if (f.q) {
@@ -4621,7 +4632,11 @@ async function showDisputeDetail(id, box) {
         }
         return true;
       }).sort((a, b) => (b.is_promoted ? 1 : 0) - (a.is_promoted ? 1 : 0));
-      const activeServiceCategories = db.categories.filter(c => c.is_active && serviceTabForSlug(c.slug) === appState.serviceTab);
+      const activeServiceCategories = db.categories.filter(c => {
+        if (!c.is_active) return false;
+        const tab = serviceTabForSlug(c.slug);
+        return appState.serviceTab === "all" ? (tab === "men" || tab === "general") : tab === appState.serviceTab;
+      });
 
       return `
         <style>
@@ -4637,11 +4652,12 @@ async function showDisputeDetail(id, box) {
         </style>
         <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
           <div class="glass-card p-5 rounded-3xl space-y-4">
-            <div class="grid grid-cols-3 gap-2 sm:gap-3" role="tablist" aria-label="تبويبات الخدمات">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3" role="tablist" aria-label="تصنيفات الخدمات">
               ${[
-                { key: "women", icon: "🌸", title: "خدمات نساء", desc: "حناء ونقش وشعر ومكياج وعناية بالبشرة" },
-                { key: "men", icon: "💈", title: "خدمات رجال", desc: "حلاقة ومساج وتجهيز عريس" },
-                { key: "general", icon: "🌍", title: "خدمات عامة", desc: "توصيل وشحن وتصوير وتجهيز مناسبات وطب وتجميل" }
+                { key: "all", icon: "🌐", title: "الكل", desc: "خدمات الرجال والعامة" },
+                { key: "women", icon: "🌸", title: "نساء", desc: "الخدمات النسائية فقط" },
+                { key: "men", icon: "💈", title: "رجال", desc: "الخدمات الرجالية فقط" },
+                { key: "general", icon: "🌍", title: "عامة", desc: "الخدمات العامة فقط" }
               ].map(tab => `<button type="button" role="tab" data-service-tab="${tab.key}" class="glass-card min-w-0 rounded-2xl p-2.5 sm:p-4 text-right transition border-2 ${appState.serviceTab === tab.key ? "border-[#C89D54] bg-[#F8E8E5]" : "border-transparent"}" aria-selected="${appState.serviceTab === tab.key ? "true" : "false"}"><span class="block text-lg sm:text-2xl mb-1">${tab.icon}</span><strong class="block text-[11px] sm:text-sm font-extrabold text-[#4A332A]">${tab.title}</strong><span class="block mt-1 text-[9px] sm:text-xs leading-4 text-[#735447]" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${tab.desc}</span></button>`).join("")}
             </div>
             <div class="service-category-strip" dir="rtl" aria-label="تصنيفات هذا القسم">
@@ -4953,7 +4969,7 @@ async function showDisputeDetail(id, box) {
     function renderProviderDetail() {
       const p = db.providerProfiles.find(x => x.id === appState.selectedProviderId);
       if (!p) return `<div class="p-8 text-center">لم يتم العثور على مقدم الخدمة.</div>`;
-      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
+      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && serviceAudienceMatches(s, appState.serviceTab));
       const works = db.portfolio.filter(w => w.provider_id === p.id);
       const revs = db.reviews.filter(r => r.provider_id === p.id && !r.is_hidden);
       const isOwner = !!(currentUser() && currentUser().auth_user_id && p.auth_user_id === currentUser().auth_user_id);
