@@ -287,6 +287,7 @@
   <script src="assets/js/services/store-service.js"></script>
   <script src="assets/js/services/product-service.js"></script>
   <script src="assets/js/services/storage-service.js"></script>
+<script src="assets/js/services/booking-service.js"></script>
     <script>
     // =========================================================================
     // 1. EMBEDDED ASSETS & INITIAL SEED DATA (SEPARATED FROM REAL USERS)
@@ -2572,12 +2573,12 @@ async function showDisputeDetail(id, box) {
           coreSyncSucceeded = true;
           const { data: authData } = await supabaseClient.auth.getUser();
           if (authData?.user?.id) {
-            const meCust = await supabaseClient.from("customers").select("id").eq("user_id", authData.user.id).maybeSingle();
-            const myCustomerId = meCust.data?.id || null;
+            const bookingSync = await window.BookingService.fetchDashboardBookings(supabaseClient, authData.user.id);
+            const myCustomerId = bookingSync.customerId;
             const myLocal = db.users.find(u => u.auth_user_id === authData.user.id);
-            const { data: rows, error: be } = await supabaseClient.from("bookings").select("id, booking_number, customer_id, provider_id, offer_id, scheduled_at, status, customer_notes, total_amount, currency, location_type, address, created_at").order("created_at", { ascending: false });
+            const be = bookingSync.error;
             if (be) console.warn("Supabase bookings read failed:", be.message);
-            if (!be) (rows || []).forEach(row => {
+            if (!be) bookingSync.rows.forEach(row => {
               const provider = db.providerProfiles.find(x => x.supabase_id === row.provider_id); if (!provider) return;
               const svc = db.services.find(x => x.supabase_id === row.offer_id); if (!svc) return;
               let clientLocalId = (row.customer_id === myCustomerId && myLocal) ? myLocal.id : null;
@@ -2713,21 +2714,16 @@ async function showDisputeDetail(id, box) {
       return !!service.supabase_id;
     }
     async function createBookingOnServer(service, fd) {
-      const user = currentUser();
-      if (!supabaseClient || !user?.auth_user_id) { showToast("سجّل الدخول أولاً", "error"); return null; }
-      let cust = await supabaseClient.from("customers").select("id").eq("user_id", user.auth_user_id).maybeSingle();
-      if (!cust.data?.id) cust = await supabaseClient.from("customers").insert({ user_id: user.auth_user_id }).select("id").maybeSingle();
-      if (cust.error || !cust.data?.id) { showToast("تعذر تجهيز حساب العميل: " + (cust.error?.message || ""), "error"); return null; }
-      const when = new Date(String(fd.get("booking_date")) + "T" + String(fd.get("booking_time")));
-      if (isNaN(when.getTime())) { showToast("التاريخ أو الوقت غير صالح", "error"); return null; }
-      const res = await supabaseClient.from("bookings").insert({ customer_id: cust.data.id, offer_id: service.supabase_id, scheduled_at: when.toISOString(), customer_notes: String(fd.get("notes") || ""), location_type: fd.get("location_type"), address: String(fd.get("address") || ""), discount_code: String(fd.get("discount_code") || "").trim().toUpperCase() || null }).select("id, booking_number, total_amount, currency, status").single();
-      if (res.error) { console.warn("Supabase booking failed:", res.error.message); showToast("تعذر إرسال الحجز: " + res.error.message, "error"); return null; }
-      return res.data;
+      const result = await window.BookingService.createBookingOnServer(supabaseClient, currentUser(), service, fd);
+      if (result.reason === "not_authenticated") { showToast("سجّل الدخول أولاً", "error"); return null; }
+      if (result.reason === "customer_unavailable") { showToast("تعذر تجهيز حساب العميل: " + (result.error?.message || ""), "error"); return null; }
+      if (result.reason === "invalid_datetime") { showToast("التاريخ أو الوقت غير صالح", "error"); return null; }
+      if (result.reason === "booking_insert_failed") { console.warn("Supabase booking failed:", result.error.message); showToast("تعذر إرسال الحجز: " + result.error.message, "error"); return null; }
+      return result.data;
     }
     async function persistBookingUpdateToSupabase(booking) {
-      if (!supabaseClient || !booking?.supabase_id) return true;
-      const { error } = await supabaseClient.from("bookings").update({ status: booking.status }).eq("id", booking.supabase_id);
-      if (error) { console.warn("Supabase booking status update failed:", error.message); showToast("تعذر تحديث الحجز على الخادم: " + error.message, "error"); return false; }
+      const result = await window.BookingService.persistBookingStatus(supabaseClient, booking);
+      if (!result.ok) { console.warn("Supabase booking status update failed:", result.error.message); showToast("تعذر تحديث الحجز على الخادم: " + result.error.message, "error"); return false; }
       return true;
     }
     async function loadSupabaseDB() {
@@ -8161,7 +8157,7 @@ function merchantDashboardView() {
     function setStatus(st, okMsg) {
       return async function () {
         if (st === "rejected" && !confirm("رفض هذا الحجز؟")) return;
-        var r = await supabaseClient.from("bookings").update({ status: st }).eq("id", bk.id);
+        var r = await window.BookingService.updateBookingStatus(supabaseClient, bk.id, st);
         if (r.error) { showToast("تعذر تحديث الحجز: " + r.error.message, "error"); return; }
         mark(bk.id); closeModal(); showToast(okMsg); void refreshAfter();
       };
