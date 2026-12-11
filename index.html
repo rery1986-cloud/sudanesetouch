@@ -4637,6 +4637,10 @@ async function showDisputeDetail(id, box) {
         const tab = serviceTabForSlug(c.slug);
         return appState.serviceTab === "all" ? (tab === "men" || tab === "general") : tab === appState.serviceTab;
       });
+      const unclassifiedServices = db.services.filter(s => s.supabase_id && !["women", "men", "all", "general"].includes(s.audience));
+      const unclassifiedReport = currentUser()?.role === "admin" && unclassifiedServices.length
+        ? `<div class="glass-card rounded-2xl p-4 text-xs text-amber-900 bg-amber-50"><strong>خدمات بانتظار مراجعة التصنيف (${unclassifiedServices.length})</strong><ul class="mt-2 space-y-1">${unclassifiedServices.map(s => { const p = db.providerProfiles.find(x => x.id === s.provider_id); return `<li>• ${esc(s.title || "خدمة بلا اسم")} — ${esc(p?.display_name || "مقدم خدمة")} — ID: ${esc(s.supabase_id || s.id)}</li>`; }).join("")}</ul><p class="mt-2">هذه الخدمات مستبعدة من التصنيفات حتى تتم مراجعتها.</p></div>` : "";
+      const emptyServiceMessage = appState.serviceTab === "women" ? "لا توجد خدمات نسائية متاحة حالياً." : appState.serviceTab === "men" ? "لا توجد خدمات رجالية متاحة حالياً." : appState.serviceTab === "general" ? "لا توجد خدمات عامة متاحة حالياً." : "لا توجد خدمات رجالية أو عامة متاحة حالياً.";
 
       return `
         <style>
@@ -4696,8 +4700,9 @@ async function showDisputeDetail(id, box) {
             </div>
           </div>
 
+          ${unclassifiedReport}
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]"><p class="font-bold">لا يوجد مقدمو خدمة في هذا القسم بعد، وسنضيفهم قريباً.</p><span class="block mt-2 text-xs">جرّب تبويباً آخر أو عد لاحقاً.</span></div>`}
+            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]"><p class="font-bold">${emptyServiceMessage}</p><span class="block mt-2 text-xs">يمكنك اختيار تصنيف آخر أو العودة لاحقاً.</span></div>`}
           </div>
         </section>
       `;
