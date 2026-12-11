@@ -288,6 +288,7 @@
   <script src="assets/js/services/product-service.js"></script>
   <script src="assets/js/services/storage-service.js"></script>
 <script src="assets/js/services/booking-service.js"></script>
+<script src="assets/js/services/notification-service.js"></script>
     <script>
     // =========================================================================
     // 1. EMBEDDED ASSETS & INITIAL SEED DATA (SEPARATED FROM REAL USERS)
@@ -1077,7 +1078,7 @@ function adminNoticeCard(x) {
 async function adminNoticeInject() {
   const u = currentUser();
   if (!u || !supabaseClient || !u.auth_user_id) return;
-  const r = await supabaseClient.from("merchant_notifications").select("id,kind,title,body,read_at,created_at").eq("merchant_user_id", u.auth_user_id).eq("kind", "admin_notice").order("created_at", { ascending: false }).limit(20);
+  const r = await window.NotificationService.fetchAdminNoticeNotifications(supabaseClient, u.auth_user_id, 20);
   const rows = r.error ? [] : (r.data || []);
   const box = document.getElementById("merchantNotifList");
   if (!rows.length || !box) return;
@@ -1087,7 +1088,7 @@ async function adminNoticeInject() {
   box.insertAdjacentHTML("afterbegin", rows.map(adminNoticeCard).join(""));
   const un = rows.filter(x => !x.read_at).map(x => x.id);
   if (un.length) {
-    await supabaseClient.from("merchant_notifications").update({ read_at: new Date().toISOString() }).in("id", un);
+    await window.NotificationService.markMerchantNotificationsReadByIds(supabaseClient, u.auth_user_id, un);
     merchantNotifUnread = Math.max(0, merchantNotifUnread - un.length); updateMerchantNotifBadge();
   }
 }
@@ -1205,7 +1206,7 @@ function admOfficialWire(uid, mid, anchor) {
 async function welcomeFetch() {
   const u = currentUser();
   if (!supabaseClient || !u || !u.auth_user_id || u.role === "merchant" || admNotifUser(u)) return [];
-  const r = await supabaseClient.from("merchant_notifications").select("id,kind,title,body,read_at,created_at").eq("merchant_user_id", u.auth_user_id).in("kind", ["welcome", "admin_notice", "new_booking", "booking_update", "product_approved", "product_rejected"]).order("created_at", { ascending: false });
+  const r = await window.NotificationService.fetchWelcomeNotifications(supabaseClient, u.auth_user_id, ["welcome", "admin_notice", "new_booking", "booking_update", "product_approved", "product_rejected"]);
   return r.error ? [] : (r.data || []);
 }
 async function welcomeRefreshBadge() {
@@ -1231,7 +1232,7 @@ showNotificationsModal = async function () {
   const list = holder && holder.nextElementSibling;
   if (list) { list.querySelectorAll("p").forEach(x => x.remove()); list.insertAdjacentHTML("afterbegin", html); }
   const ids = rows.filter(x => !x.read_at).map(x => x.id);
-  if (ids.length) { await supabaseClient.from("merchant_notifications").update({ read_at: new Date().toISOString() }).in("id", ids); void welcomeRefreshBadge(); }
+  if (ids.length) { await window.NotificationService.markMerchantNotificationsReadByIds(supabaseClient, currentUser().auth_user_id, ids); void welcomeRefreshBadge(); }
 };
 function purgeDemoProv() {
   try {
@@ -2116,7 +2117,7 @@ const ADM_BADGE_ON = "absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-
 function admNotifBadgeHtml() { return '<span id="admNotifBadge" class="' + (admNotifUnread ? ADM_BADGE_ON : "hidden") + '">' + (admNotifUnread || "") + "</span>"; }
 async function refreshAdminNotifUnread() {
   const u = currentUser(); if (!supabaseClient || !admNotifUser(u)) return;
-  const r = await supabaseClient.from("admin_notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+  const r = await window.NotificationService.fetchAdminUnreadCount(supabaseClient);
   if (r.error) return;
   const prevN = admNotifUnread; admNotifUnread = r.count || 0; lamsaBellCheck(prevN, admNotifUnread);
   const el = document.getElementById("admNotifBadge");
@@ -2125,19 +2126,19 @@ async function refreshAdminNotifUnread() {
 async function showAdminNotifModal() {
   openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-3">🔔 إشعارات التسجيل الجديد</h2><div id="pushEnableBox" class="mb-3"></div><div id="admNotifList" class="space-y-2 text-sm">جاري التحميل...</div>');
   void pushRenderState(document.getElementById("pushEnableBox"));
-  const r = await supabaseClient.from("admin_notifications").select("id, kind, title, body, created_at, read_at, ref_user_id").order("created_at", { ascending: false }).limit(50);
+  const r = await window.NotificationService.fetchAdminNotifications(supabaseClient, 50);
   const box = document.getElementById("admNotifList"); if (!box) return;
   if (r.error) { box.textContent = "تعذر التحميل: " + r.error.message; return; }
   const rows = r.data || [];
   box.innerHTML = '<button type="button" id="admNotifAll" class="px-3 py-1 rounded-xl bg-[#4A332A] text-white text-[11px] font-bold">تعليم الكل كمقروء</button>'
     + (rows.map(n => '<button type="button" class="adm-notif-item w-full text-right p-3 rounded-xl bg-white border ' + (n.read_at ? "opacity-60" : "border-[#C89D54] font-bold") + '" data-nid="' + esc(n.id) + '" data-uid="' + esc(n.ref_user_id || "") + '" data-kind="' + esc(n.kind || "") + '">' + esc(n.title) + '<div class="font-normal text-[11px] text-[#735447]">' + esc(n.body || "") + " • " + esc(new Date(n.created_at).toLocaleString("ar")) + "</div></button>").join("") || "<p>لا توجد إشعارات بعد.</p>");
   document.getElementById("admNotifAll").onclick = async () => {
-    const ue = await supabaseClient.from("admin_notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);
+    const ue = await window.NotificationService.markAllAdminNotificationsRead(supabaseClient);
     if (ue.error) return showToast("تعذر التحديث: " + ue.error.message, "error");
     void refreshAdminNotifUnread(); void showAdminNotifModal();
   };
   box.querySelectorAll(".adm-notif-item").forEach(b => { b.onclick = async () => {
-    if (!b.classList.contains("opacity-60")) { await supabaseClient.from("admin_notifications").update({ read_at: new Date().toISOString() }).eq("id", b.dataset.nid); void refreshAdminNotifUnread(); }
+    if (!b.classList.contains("opacity-60")) { await window.NotificationService.markAdminNotificationRead(supabaseClient, b.dataset.nid); void refreshAdminNotifUnread(); }
     if (b.dataset.kind === "product_review") { closeModal(); aovTab = "product-review"; const ov = document.getElementById("adminOverviewBox"); if (ov) void renderAdmOv(); else { navigate("admin"); setTimeout(() => { const box = document.getElementById("adminOverviewBox"); if (box) void renderAdmOv(); }, 350); } return; } if (b.dataset.kind === "ad" && b.dataset.uid) { void admAdFromNotif(b.dataset.uid); return; } if (b.dataset.uid) void showAdminUserDetail(b.dataset.uid); else showToast("لا يوجد حساب مرتبط بهذا الإشعار", "error");
   }; });
 }
@@ -2150,7 +2151,7 @@ function updateMerchantNotifBadge() {
 async function refreshMerchantNotifUnread() {
   const u = currentUser();
   if (!supabaseClient || !u || u.role !== "merchant" || !u.auth_user_id) return;
-  const r = await supabaseClient.from("merchant_notifications").select("id", { count: "exact", head: true }).eq("merchant_user_id", u.auth_user_id).is("read_at", null);
+  const r = await window.NotificationService.fetchMerchantUnreadCount(supabaseClient, u.auth_user_id);
   if (!r.error) { merchantNotifUnread = r.count || 0; updateMerchantNotifBadge(); }
   if (merchantNotifUserId !== u.auth_user_id) {
     if (merchantNotifChannel) { void supabaseClient.removeChannel(merchantNotifChannel); merchantNotifChannel = null; }
@@ -2172,19 +2173,19 @@ async function showMerchantNotifModal0() {
   if (!u || !supabaseClient || !u.auth_user_id) return;
   openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-3">🔔 إشعارات التاجر</h2><div id="pushEnableBox"></div><div id="merchantNotifList" class="space-y-2 text-sm">جاري التحميل...</div>');
   void pushRenderState(document.getElementById("pushEnableBox"));
-  const r = await supabaseClient.from("merchant_notifications").select("id, kind, title, body, created_at, read_at, ref_conversation_id, ref_product_id").eq("merchant_user_id", u.auth_user_id).order("created_at", { ascending: false }).limit(50);
+  const r = await window.NotificationService.fetchMerchantNotifications(supabaseClient, u.auth_user_id, 50);
   const box = document.getElementById("merchantNotifList"); if (!box) return;
   if (r.error) { box.textContent = "تعذر تحميل الإشعارات: " + r.error.message; return; }
   const rows = r.data || [];
   box.innerHTML = '<button type="button" id="merchantNotifAll" class="px-3 py-1 rounded-xl bg-[#4A332A] text-white text-[11px] font-bold">تعليم الكل كمقروء</button>' + (rows.map(n => '<button type="button" class="merchant-notif-item w-full text-right p-3 rounded-xl bg-white border ' + (n.read_at ? "opacity-60" : "border-[#C89D54] font-bold") + '" data-nid="' + esc(n.id) + '" data-cid="' + esc(n.ref_conversation_id || "") + '">' + esc(n.title) + '<div class="font-normal text-[11px] text-[#735447]">' + esc(n.body || "") + " • " + esc(new Date(n.created_at).toLocaleString("ar")) + "</div></button>").join("") || "<p>لا توجد إشعارات بعد.</p>");
   const markAll = document.getElementById("merchantNotifAll");
   if (markAll) markAll.onclick = async () => {
-    const ue = await supabaseClient.from("merchant_notifications").update({ read_at: new Date().toISOString() }).eq("merchant_user_id", u.auth_user_id).is("read_at", null);
+    const ue = await window.NotificationService.markAllMerchantNotificationsRead(supabaseClient, u.auth_user_id);
     if (ue.error) return showToast("تعذر التحديث: " + ue.error.message, "error");
     merchantNotifUnread = 0; updateMerchantNotifBadge(); void showMerchantNotifModal();
   };
   box.querySelectorAll(".merchant-notif-item").forEach(b => { b.onclick = async () => {
-    if (!b.classList.contains("opacity-60")) { await supabaseClient.from("merchant_notifications").update({ read_at: new Date().toISOString() }).eq("id", b.dataset.nid); merchantNotifUnread = Math.max(0, merchantNotifUnread - 1); updateMerchantNotifBadge(); }
+    if (!b.classList.contains("opacity-60")) { await window.NotificationService.markMerchantNotificationRead(supabaseClient, u.auth_user_id, b.dataset.nid); merchantNotifUnread = Math.max(0, merchantNotifUnread - 1); updateMerchantNotifBadge(); }
     if (b.dataset.cid) { closeModal(); navigate("messages", { msgCid: b.dataset.cid, msgTitle: "محادثة" }); }
   }; });
 }
@@ -2233,14 +2234,14 @@ async function showAdminUserDetail(uid) {
     async function loadAdminNotifBox() {
       const box = document.getElementById("adminNotifBox");
       if (!box || !supabaseClient) return;
-      const { data, error } = await supabaseClient.from("admin_notifications").select("id, title, body, created_at, read_at").order("created_at", { ascending: false }).limit(30);
+      const { data, error } = await window.NotificationService.fetchAdminNotificationBox(supabaseClient, 30);
       if (error) { box.textContent = "الإشعارات غير متاحة بعد (" + error.message + ")"; return; }
       const unread = (data || []).filter(n => !n.read_at).length;
       box.innerHTML = '<div class="flex items-center justify-between mb-2"><strong class="text-sm text-[#4A332A]">🔔 إشعارات التسجيل الجديد (' + unread + ' غير مقروء)</strong><button id="admNotifReadAll" class="px-3 py-1 rounded-xl bg-[#4A332A] text-white text-[11px] font-bold">تعليم الكل كمقروء</button></div>'
         + ((data || []).length ? (data || []).map(n => '<div class="py-1.5 border-t border-[#E8DACA] ' + (n.read_at ? 'opacity-60' : 'font-bold') + '">' + esc(n.title) + '<div class="font-normal text-[11px]">' + esc(n.body || "") + ' • ' + esc(new Date(n.created_at).toLocaleString("ar")) + '</div></div>').join("") : "لا توجد إشعارات بعد.");
       const btn = document.getElementById("admNotifReadAll");
       if (btn) btn.onclick = async () => {
-        const { error: ue } = await supabaseClient.from("admin_notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);
+        const { error: ue } = await window.NotificationService.markAllAdminNotificationsRead(supabaseClient);
         if (ue) return showToast("تعذر التحديث: " + ue.message, "error");
         void loadAdminNotifBox();
       };
@@ -2364,8 +2365,8 @@ async function showAdminUserDetail(uid) {
         const bucket = days <= 1 ? 1 : (days <= 3 ? 3 : 7);
         const key = "sub-" + bucket + "-" + endIso;
         const msg = mySub.status === "active" ? "فاضلك " + days + " أيام وينتهي اشتراكك، جدّد" : "فاضلك " + days + " أيام وبيتوقف حسابك، اشترك";
-        if (!db.notifications.some(n => n.user_id === me.id && n.sub_key === key)) {
-          db.notifications.push({ id: Date.now(), user_id: me.id, title: "تنبيه الاشتراك", body: msg, is_read: false, sub_key: key });
+        const notice = window.NotificationService.createLocalNotificationIfMissing(db, { id: Date.now(), user_id: me.id, title: "تنبيه الاشتراك", body: msg, is_read: false, sub_key: key });
+        if (notice.created) {
           saveDB(); renderHeader();
         }
         bar.innerHTML = '<div class="bg-[#FFF3D6] border-b border-[#C89D54]/50 text-[#4A332A] text-xs sm:text-sm font-bold px-4 py-2 flex flex-wrap items-center justify-center gap-3"><span>⏳ ' + esc(msg) + '</span><button type="button" id="subBannerBtn" class="px-3 py-1 rounded-lg bg-[#6D1A36] text-[#EFE0C3] font-extrabold">عرض الباقات</button></div>';
@@ -3441,7 +3442,7 @@ async function showDisputeDetail(id, box) {
       if (user) {
         dashBtn.classList.remove("hidden");
         mobDashBtn.classList.remove("hidden");
-        const unreadNotifs = db.notifications.filter(n => n.user_id === user.id && !n.is_read).length;
+        const unreadNotifs = window.NotificationService.countLocalUnreadNotifications(db, user.id);
         const roleLabel = ({ admin: "الإدارة", moderator: "مشرف", provider: "مقدم خدمة", merchant: "تاجر" })[user.role] || "عميل";
         const headerFullName = String(user.full_name || "").trim();
         const headerName = headerFullName.length > 24 ? headerFullName.slice(0, 23).trimEnd() + "..." : headerFullName;
@@ -3674,7 +3675,7 @@ async function showDisputeDetail(id, box) {
         const reg = await navigator.serviceWorker.ready;
         const sub = await reg.pushManager.getSubscription();
         if (sub) {
-          const r = await supabaseClient.from("push_subscriptions").delete().eq("user_id", u.auth_user_id).eq("endpoint", sub.endpoint);
+          const r = await window.NotificationService.deletePushSubscription(supabaseClient, u.auth_user_id, sub.endpoint);
           if (r.error) throw r.error;
           await sub.unsubscribe();
         }
@@ -3695,7 +3696,7 @@ async function showDisputeDetail(id, box) {
         const reg = await navigator.serviceWorker.ready;
         const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushUrlB64ToU8(pushVapidPublicKey) });
         const j = sub.toJSON();
-        const r = await supabaseClient.from("push_subscriptions").upsert({ user_id: u.auth_user_id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: (navigator.userAgent || "").slice(0, 200), last_seen_at: new Date().toISOString() }, { onConflict: "endpoint" });
+        const r = await window.NotificationService.upsertPushSubscription(supabaseClient, u.auth_user_id, j, navigator.userAgent || "");
         if (r.error) { msg("تعذر حفظ الاشتراك: " + r.error.message); return; }
         void pushRenderState(box);
       } catch (e) { msg("تعذر تفعيل الإشعارات على هذا الجهاز."); }
@@ -6143,10 +6144,7 @@ function merchantDashboardView() {
           commission_sar: Number((svc.price_sar * db.monetization.commission_rate / 100).toFixed(2)),
           status: "pending", is_demo: false
         });
-        db.notifications.push({
-          id: Date.now(), user_id: prov.user_id,
-          title: "طلب حجز جديد", body: `لديك طلب حجز جديد على ${svc.title} من ${user.full_name}`, is_read: false
-        });
+        window.NotificationService.createLocalNotification(db, { id: Date.now(), user_id: prov.user_id, title: "طلب حجز جديد", body: `لديك طلب حجز جديد على ${svc.title} من ${user.full_name}`, is_read: false });
         saveDB();
         const bkNum = serverRes.booking_number ? "#" + serverRes.booking_number : "";
         openModal(`
@@ -6246,8 +6244,8 @@ function merchantDashboardView() {
 
     function showNotificationsModal() {
       const user = currentUser();
-      const items = db.notifications.filter(n => n.user_id === user.id).slice().reverse();
-      db.notifications.forEach(n => { if (n.user_id === user.id) n.is_read = true; });
+      const items = window.NotificationService.getLocalNotificationsForUser(db, user.id);
+      window.NotificationService.markLocalNotificationsRead(db, user.id);
       saveDB();
       renderHeader();
       openModal(`
@@ -7344,7 +7342,7 @@ function merchantDashboardView() {
               const pr = db.providerProfiles.find(x => x.id === bk.provider_id);
               if (pr) pr.completed_bookings_count = (pr.completed_bookings_count || 0) + 1;
             }
-            db.notifications.push({ id: Date.now(), user_id: bk.client_id, title: "تحديث الحجز", body: `تم تحديث حالة حجزك إلى: ${BOOKING_STATUS_MAP[bk.status].label}`, is_read: false });
+            window.NotificationService.createLocalNotification(db, { id: Date.now(), user_id: bk.client_id, title: "تحديث الحجز", body: `تم تحديث حالة حجزك إلى: ${BOOKING_STATUS_MAP[bk.status].label}`, is_read: false });
           }
           saveDB(); renderMain(); showToast("تم تحديث حالة الحجز");
         };
