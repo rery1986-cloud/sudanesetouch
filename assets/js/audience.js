@@ -75,8 +75,6 @@
     if (shop) chips(ensureHost("shopAudienceChips", shop));
     var home = document.getElementById("homeShopSec") || document.getElementById("homeMarket");
     if (home) chips(ensureHost("homeAudienceChips", home));
-    var explore = document.querySelector('input#fltQ')?.closest("section");
-    if (explore) chips(ensureHost("exploreAudienceChips", explore));
     filterHomeCards();
   }
 
