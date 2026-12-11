@@ -3285,7 +3285,7 @@ async function showDisputeDetail(id, box) {
       if (!providerProfile.supabase_id) await ensureProviderRow(providerProfile, user.auth_user_id);
       if (!providerProfile.supabase_id) { service.sync_error = "تعذر حفظ ملفك المهني على الخادم."; return false; }
       const cat = (db.categories || []).find(c => c.id === service.category_id);
-      const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), status: "published", audience: service.audience || "all" }; if (service.image_url) payload.image_url = service.image_url;
+      const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), status: "published", audience: service.audience == null || service.audience === "" ? null : service.audience }; if (service.image_url) payload.image_url = service.image_url;
       const result = service.supabase_id ? await supabaseClient.from("service_offers").update((({ provider_id, ...rest }) => rest)(payload)).eq("id", service.supabase_id).select("id").maybeSingle() : await supabaseClient.from("service_offers").insert(payload).select("id").single();
       if (result.error) { console.warn("Supabase service save failed:", result.error.message); service.sync_error = result.error.message; showToast("تعذر حفظ الخدمة على الخادم: " + result.error.message, "error"); return false; }
       if (result.data?.id) service.supabase_id = result.data.id;
@@ -7997,6 +7997,7 @@ function merchantDashboardView() {
           const p = db.providerProfiles.find(x => x.user_id === currentUser().id);
           db.services.push({
             id: Math.max(0, ...db.services.map(s => s.id)) + 1, provider_id: p.id,
+            audience: "all",
             category_id: Number(fd.get("category_id")), title: fd.get("title"),
             description: fd.get("description"), price_sar: Number(fd.get("price_sar")),
             duration_min: Number(fd.get("duration_min")), home_service: true, salon_service: true
