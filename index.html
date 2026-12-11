@@ -1192,19 +1192,23 @@
       return null;
     }
     function serviceTabForService(service) {
+      const cat = db.categories.find(c => Number(c.id) === Number(service && service.category_id));
+      const rawSlug = String((cat && cat.slug) || (service && service.category) || "").trim();
+      const categoryTab = serviceTabForSlug(rawSlug);
+      if (categoryTab) return categoryTab;
       const value = service && service.audience;
       if (value === "women") return "women";
       if (value === "men") return "men";
-      if (value === "all" || value === "general") return "general";
+      if (value === "general") return "general";
       return null;
     }
     function serviceAudienceMatches(service, selected) {
       selected = selected || appState.serviceTab || "all";
-      const value = service && service.audience;
-      if (selected === "all") return value === "men" || value === "all" || value === "general";
-      if (selected === "women") return value === "women";
-      if (selected === "men") return value === "men";
-      if (selected === "general") return value === "all" || value === "general";
+      const tab = serviceTabForService(service);
+      if (selected === "all") return tab === "men" || tab === "general";
+      if (selected === "women") return tab === "women";
+      if (selected === "men") return tab === "men";
+      if (selected === "general") return tab === "general";
       return false;
     }
     function normalizeProviderName(value) {
@@ -3263,7 +3267,7 @@ async function showDisputeDetail(id, box) {
         + '<label class="block text-xs font-bold">صورة الخدمة (اختر صورة لتغييرها)<input name="svc_img" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-xs" /></label>'
         + '<div class="flex gap-2"><button type="submit" class="btn-primary flex-1 py-2 rounded-xl font-bold">حفظ</button><button type="button" class="svc-edit-cancel flex-1 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>';
       document.body.appendChild(ov);
-      const fm = ov.querySelector("form"); fm.elements.svc_title.value = s.title || ""; fm.elements.svc_price.value = s.price_sar || 0; fm.elements.svc_dur.value = s.duration_min || 60; fm.elements.svc_desc.value = s.description || ""; fm.elements.svc_audience.value = s.audience || "unclassified";
+      const fm = ov.querySelector("form"); fm.elements.svc_title.value = s.title || ""; fm.elements.svc_price.value = s.price_sar || 0; fm.elements.svc_dur.value = s.duration_min || 60; fm.elements.svc_desc.value = s.description || ""; fm.elements.svc_audience.value = serviceTabForService(s) === "women" ? "women" : serviceTabForService(s) === "men" ? "men" : serviceTabForService(s) === "general" ? "all" : "unclassified";
       ov.querySelector(".svc-edit-cancel").onclick = () => ov.remove();
       fm.onsubmit = async e => {
         e.preventDefault(); const btn = fm.querySelector("button[type=submit]"); if (btn.disabled) return; btn.disabled = true;
