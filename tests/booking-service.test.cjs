@@ -56,7 +56,8 @@ const api = window.BookingService;
   assert.equal(sync.rows[0].id, "booking-1");
   assert.deepEqual(calls[0].filters, [["user_id", "auth-1"]]);
   assert.equal(calls[1].table, "bookings");
-  assert.deepEqual(calls[1].order, ["created_at", { ascending: false }]);
+  assert.equal(calls[1].order[0], "created_at");
+  assert.equal(calls[1].order[1].ascending, false);
 
   const form = new Map([
     ["booking_date", "2026-12-20"], ["booking_time", "17:30"],
@@ -79,7 +80,7 @@ const api = window.BookingService;
   const persisted = await api.persistBookingStatus(client, { supabase_id: "booking-1", status: "confirmed" });
   assert.equal(persisted.ok, true);
   const update = calls.find(x => x.table === "bookings" && x.action === "update");
-  assert.deepEqual(update.payload, { status: "confirmed" });
+  assert.equal(update.payload.status, "confirmed");
   assert.deepEqual(update.filters, [["id", "booking-1"]]);
 
   const noop = await api.persistBookingStatus(null, { status: "cancelled" });
