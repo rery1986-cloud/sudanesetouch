@@ -1222,10 +1222,7 @@
         if (tab) tabs.add(tab);
         if (s.category_id != null) categoryIds.add(Number(s.category_id));
       });
-      (Array.isArray(p && p.specialties) ? p.specialties : []).forEach(name => {
-        const cat = db.categories.find(c => String(c.name_ar || "") === String(name || ""));
-        if (cat) { const tab = serviceTabForSlug(cat.slug); if (tab) tabs.add(tab); categoryIds.add(Number(cat.id)); }
-      });
+
       return { tabs, categoryIds };
     }
     function bindServiceCategoryGroups() {
@@ -4507,6 +4504,7 @@ async function showDisputeDetail(id, box) {
     function renderProviderCard(p) {
       const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && serviceAudienceMatches(s, appState.serviceTab));
       const minPrice = svcs.length ? Math.min(...svcs.map(s => s.price_sar)) : null;
+      const visibleSpecialties = Array.from(new Set(svcs.map(s => { const c = db.categories.find(x => Number(x.id) === Number(s.category_id)); return c && c.name_ar; }).filter(Boolean)));
       const isFav = db.favorites.includes(p.id);
       const isOwner = !!(currentUser() && currentUser().auth_user_id && p.auth_user_id === currentUser().auth_user_id);
       const bioEmpty = !String(p.bio || "").trim();
@@ -4526,7 +4524,7 @@ async function showDisputeDetail(id, box) {
               <p class="text-xs text-[#735447]">${getCountryObj(p.country || getCountryByCity(p.city)).flag} ${esc(p.city)} · ${p.reviews_count || 0} تقييمًا · ${p.completed_bookings_count || 0} حجزاً</p>
               ${bioEmpty ? '<p class="text-xs font-bold text-[#6D1A36]">الملف قيد الاستكمال</p><p class="text-[11px] text-[#735447]">ستضيف صاحبة الملف نبذتها وخدماتها قريباً</p>' : ''}
               <div class="flex flex-wrap gap-1">
-                ${(Array.isArray(p.specialties) ? p.specialties : []).slice(0, 2).map(sp => `<span class="px-2 py-0.5 rounded-md bg-[#F3EAE0] text-[11px] text-[#4A332A]">${esc(sp)}</span>`).join("")}
+                ${(visibleSpecialties).slice(0, 2).map(sp => `<span class="px-2 py-0.5 rounded-md bg-[#F3EAE0] text-[11px] text-[#4A332A]">${esc(sp)}</span>`).join("")}
               </div>
             </div>
           </div>
