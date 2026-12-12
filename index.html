@@ -8073,7 +8073,29 @@ function merchantDashboardView() {
       }
       document.querySelectorAll(".chg-work-btn").forEach(b => { b.onclick = () => { const w = db.portfolio.find(x => x.id === Number(b.dataset.chgWork)); if (!w) return; const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/jpeg,image/png,image/webp"; inp.onchange = async () => { const fl = inp.files[0]; if (!fl) return; const p = db.providerProfiles.find(x => x.id === w.provider_id); const res = await uploadPortfolioImage(fl, p); if (!res) return; if (w.supabase_id && supabaseClient) { const d = await supabaseClient.from("portfolio_items").delete().eq("id", w.supabase_id); if (d.error) showToast("تعذر حذف الصورة القديمة: " + d.error.message, "error"); } w.supabase_id = res.id; w.media_url = res.url; saveDB(); renderMain(); showToast("✓ تم تغيير الصورة"); }; inp.click(); }; });
       document.querySelectorAll(".del-work-btn").forEach(b => {
-        b.onclick = () => { const w0 = db.portfolio.find(w => w.id === Number(b.dataset.delWork)); if (w0?.supabase_id && supabaseClient) void supabaseClient.from("portfolio_items").delete().eq("id", w0.supabase_id).then(r => { if (r.error) showToast("تعذر الحذف من الخادم: " + r.error.message, "error"); }); db.portfolio = db.portfolio.filter(w => w.id !== Number(b.dataset.delWork)); saveDB(); renderMain(); };
+        b.onclick = async () => {
+          const w0 = db.portfolio.find(w => w.id === Number(b.dataset.delWork));
+          const signedIn = currentUser();
+          const ownerProfile = signedIn && db.providerProfiles.find(p => p.user_id === signedIn.id);
+          if (!w0 || !ownerProfile || w0.provider_id !== ownerProfile.id) {
+            showToast("لا يمكن حذف هذا العمل لأنه لا يخص حسابك.", "error");
+            return;
+          }
+          if (!confirm("هل تريد حذف هذا العمل من معرضك؟ لن يتم حذف أي حجز أو سجل تاريخي.")) return;
+          b.disabled = true;
+          if (w0.supabase_id && supabaseClient) {
+            const result = await supabaseClient.from("portfolio_items").delete().eq("id", w0.supabase_id).select("id").maybeSingle();
+            if (result.error || !result.data) {
+              b.disabled = false;
+              showToast("تعذر حذف الصورة من الخادم: " + (result.error ? result.error.message : "لم يتم تأكيد الحذف"), "error");
+              return;
+            }
+          }
+          db.portfolio = db.portfolio.filter(w => w.id !== w0.id);
+          saveDB();
+          renderMain();
+          showToast("تم حذف العمل المحدد من معرضك.");
+        };
       });
 
       if (document.getElementById("adminNotifBox")) void loadAdminNotifBox();
