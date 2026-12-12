@@ -3275,8 +3275,11 @@ async function showDisputeDetail(id, box) {
       if (!providerProfile.supabase_id) await ensureProviderRow(providerProfile, user.auth_user_id);
       if (!providerProfile.supabase_id) { service.sync_error = "تعذر حفظ ملفك المهني على الخادم."; return false; }
       const cat = (db.categories || []).find(c => c.id === service.category_id);
-      const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), status: "published", audience: service.audience || "all" }; if (service.image_url) payload.image_url = service.image_url;
-      const result = service.supabase_id ? await supabaseClient.from("service_offers").update((({ provider_id, ...rest }) => rest)(payload)).eq("id", service.supabase_id).select("id").maybeSingle() : await supabaseClient.from("service_offers").insert(payload).select("id").single();
+      const payload = { provider_id: providerProfile.supabase_id, title: service.title, description: service.description || "", category: cat ? cat.slug : "other", price: Number(service.price_sar || 0), currency: CURRENCY_BY_COUNTRY[providerProfile.country || getCountryByCity(providerProfile.city || "")] || "SAR", duration_minutes: Number(service.duration_min || 60), audience: service.audience || "all" }; if (service.image_url) payload.image_url = service.image_url;
+      // Preserve the server lifecycle state when editing; never republish an archived offer.
+      const result = service.supabase_id
+        ? await supabaseClient.from("service_offers").update((({ provider_id, ...rest }) => rest)(payload)).eq("id", service.supabase_id).eq("provider_id", providerProfile.supabase_id).select("id").maybeSingle()
+        : await supabaseClient.from("service_offers").insert({ ...payload, status: "published" }).select("id").single();
       if (result.error) { console.warn("Supabase service save failed:", result.error.message); service.sync_error = result.error.message; showToast("تعذر حفظ الخدمة على الخادم: " + result.error.message, "error"); return false; }
       if (result.data?.id) service.supabase_id = result.data.id;
       service.sync_error = "";
@@ -5579,11 +5582,13 @@ async function showDisputeDetail(id, box) {
           return new Date(b.created_at || b.booking_date || 0).getTime() - new Date(a.created_at || a.booking_date || 0).getTime();
         });
         const account = db.users.find(function (u) { return String(u.id) === clientId; });
-        const lastRaw = history[0] && (history[0].created_at || history[0].booking_date);
+        const meaningfulHistory = history.filter(function (b) { return !["cancelled", "canceled", "rejected", "declined"].includes(String(b.status || "").toLowerCase()); });
+        if (!meaningfulHistory.length) return null;
+        const lastRaw = meaningfulHistory[0] && (meaningfulHistory[0].created_at || meaningfulHistory[0].booking_date);
         const lastDate = lastRaw ? new Date(lastRaw) : null;
         const lastValid = lastDate && !Number.isNaN(lastDate.getTime());
         const daysSince = lastValid ? Math.max(0, Math.floor((Date.now() - lastDate.getTime()) / 86400000)) : null;
-        const repeated = history.length > 1;
+        const repeated = meaningfulHistory.length > 1;
         const active = daysSince !== null && daysSince <= 90;
         const services = Array.from(new Set(history.map(function (b) {
           const svc = db.services.find(function (item) { return String(item.id) === String(b.service_id); });
@@ -5591,8 +5596,8 @@ async function showDisputeDetail(id, box) {
         })));
         const name = account && account.full_name ? account.full_name : "عميل المنصة";
         const searchText = [name].concat(services).join(" ").toLowerCase();
-        return { id: clientId, name: name, history: history, services: services, lastDate: lastDate, lastValid: lastValid, daysSince: daysSince, repeated: repeated, active: active, searchText: searchText };
-      }).sort(function (a, b) {
+        return { id: clientId, name: name, history: history, meaningfulHistory: meaningfulHistory, services: services, lastDate: lastDate, lastValid: lastValid, daysSince: daysSince, repeated: repeated, active: active, searchText: searchText };
+      }).filter(Boolean).sort(function (a, b) {
         return (b.lastDate ? b.lastDate.getTime() : 0) - (a.lastDate ? a.lastDate.getTime() : 0);
       });
       const repeatCount = clients.filter(function (c) { return c.repeated; }).length;
@@ -8014,7 +8019,17 @@ function merchantDashboardView() {
         };
       }
       document.querySelectorAll(".svc-edit-btn").forEach(b => { b.onclick = () => { const s = db.services.find(x => x.id === Number(b.dataset.svcEdit)); const p0 = s && db.providerProfiles.find(x => x.id === s.provider_id); if (!s || !p0) return; openSvcEditor(s, p0); }; });
-      document.querySelectorAll(".svc-del-btn").forEach(b => { b.onclick = async () => { const s = db.services.find(x => x.id === Number(b.dataset.svcDel)); if (!s || !s.supabase_id) return; if (!confirm("حذف هذه الخدمة؟ ستختفي من الموقع.")) return; b.disabled = true; const r = await supabaseClient.from("service_offers").update({ status: "archived" }).eq("id", s.supabase_id).select("id").maybeSingle(); if (r.error || !r.data) { b.disabled = false; showToast("تعذر الحذف: " + (r.error ? r.error.message : "غير مسموح"), "error"); return; } db.services = db.services.filter(x => x.id !== s.id); saveDB(); renderMain(); showToast("✓ تم حذف الخدمة"); }; });
+      document.querySelectorAll(".svc-del-btn").forEach(b => { b.onclick = async () => {
+        const signedIn = currentUser();
+        const owner = signedIn && db.providerProfiles.find(x => x.user_id === signedIn.id);
+        const s = db.services.find(x => x.id === Number(b.dataset.svcDel));
+        if (!s || !owner || s.provider_id !== owner.id || !owner.supabase_id || !s.supabase_id || !supabaseClient) { showToast("لا يمكن أرشفة خدمة لا تخص حسابك أو لم تُحفظ على الخادم.", "error"); return; }
+        if (!confirm("أرشفة هذه الخدمة؟ ستختفي من العرض العام مع الاحتفاظ بسجلها وحجوزاتها.")) return;
+        if (b.disabled) return; b.disabled = true;
+        const r = await supabaseClient.from("service_offers").update({ status: "archived" }).eq("id", s.supabase_id).eq("provider_id", owner.supabase_id).select("id").maybeSingle();
+        if (r.error || !r.data) { b.disabled = false; showToast("تعذر أرشفة الخدمة: " + (r.error ? r.error.message : "لم يتم تأكيد التحديث"), "error"); return; }
+        s.status = "archived"; db.services = db.services.filter(x => x.id !== s.id); saveDB(); renderMain(); showToast("✓ تمت أرشفة الخدمة مع الاحتفاظ بسجلها");
+      }; });
       document.querySelectorAll(".svc-retry-btn").forEach(b => { b.onclick = async () => { const s = db.services.find(x => x.id === Number(b.dataset.svcRetry)); const p0 = s && db.providerProfiles.find(x => x.id === s.provider_id); if (!s || !p0) return; b.disabled = true; const ok = await persistServiceToSupabase(s, p0); if (ok) { saveDB(); renderMain(); showToast("✓ تم حفظ الخدمة على الخادم"); } else { b.disabled = false; showSvcSaveBanner(s, p0); } }; });
       const addSvcForm = document.getElementById("addServiceForm");
       if (addSvcForm) {
