@@ -13,6 +13,9 @@ import {
   isValidDocSelection,
   normalizeRole,
   requiredDocsForRole,
+  sha256Hex,
+  verifyDocumentFingerprint,
+  verifyApprovedCatalogDocuments,
 } from "./index.ts";
 
 Deno.test("shared source contains exactly seven legal documents", () => {
@@ -55,7 +58,8 @@ Deno.test("SHA-256 binds type, title, version, status and legal content independ
   assertEquals(original.document_type, "terms");
   assertEquals(original.document_title, DOCUMENT_TITLES.terms);
   assertEquals(original.document_version, DOCUMENT_VERSIONS.terms);
-  assertEquals(original.document_status, DOCUMENT_STATUS);
+  assertEquals("document_status" in original, false);
+  assertEquals(DOCUMENT_STATUS, "draft");
   assert(typeof original.introduction === "string");
   const baseline = await hash(JSON.stringify(original));
   for (const [field, replacement] of [
@@ -94,12 +98,36 @@ Deno.test("unknown roles are rejected", () => {
   assertEquals(normalizeRole("owner"), null);
 });
 
-Deno.test("stale versions do not satisfy current consent", () => {
-  const missing = getMissingDocs("client", [
-    { doc_type: "terms", version: "old-version" },
-    { doc_type: "privacy", version: DOCUMENT_VERSIONS.privacy },
+Deno.test("stale versions and legacy rows without hashes do not satisfy current consent", async () => {
+  const privacyHash = await sha256Hex(canonicalDocumentContent("privacy"));
+  const missing = await getMissingDocs("client", [
+    { doc_type: "terms", version: "old-version", document_hash: null },
+    { doc_type: "privacy", version: DOCUMENT_VERSIONS.privacy, document_hash: privacyHash },
   ]);
   assertEquals(missing, ["terms", "returns", "aup", "complaints"]);
+});
+
+Deno.test("server fingerprint verifier accepts only exact shared UTF-8 content and SHA-256", async () => {
+  const content = canonicalDocumentContent("terms");
+  const hash = await sha256Hex(content);
+  assertEquals(await verifyDocumentFingerprint("terms", content, hash), true);
+  assertEquals(await verifyDocumentFingerprint("terms", content + " ", hash), false);
+  assertEquals(await verifyDocumentFingerprint("terms", content, await sha256Hex(content + " ")), false);
+  assertEquals(await verifyDocumentFingerprint("privacy", content, hash), false);
+});
+
+Deno.test("database cannot elevate a draft document to approved", async () => {
+  const content = canonicalDocumentContent("terms");
+  const hash = await sha256Hex(content);
+  assertEquals(await verifyApprovedCatalogDocuments([{
+    key: "terms",
+    version: DOCUMENT_VERSIONS.terms,
+    title: DOCUMENT_TITLES.terms,
+    status: "approved",
+    content,
+    document_hash: hash,
+  }]), false);
+  assertEquals(await verifyApprovedCatalogDocuments([]), true);
 });
 
 Deno.test("selection is limited to the exact outstanding approved set", () => {
