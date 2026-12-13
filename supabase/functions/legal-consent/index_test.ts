@@ -142,13 +142,13 @@ Deno.test("selection is limited to the exact outstanding approved set", () => {
 
 Deno.test("draft-only catalogues create no consent requirement for ordinary roles", () => {
   for (const role of ["client", "merchant", "provider"] as const) {
-    assertEquals(getMissingDocs(role, [], []), []);
+    assertEquals(await getMissingDocs(role, [], []), []);
     assertEquals(isValidDocSelection(role, [], []), false);
   }
 });
 
 Deno.test("a newly approved version is required even when historical rows exist", () => {
-  assertEquals(getMissingDocs("client", [
+  assertEquals(await getMissingDocs("client", [
     { doc_type: "terms", version: "old-version", document_hash: null },
     { doc_type: "privacy", version: DOCUMENT_VERSIONS.privacy },
   ], ["terms", "privacy"]), ["terms"]);
