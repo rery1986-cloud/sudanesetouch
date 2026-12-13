@@ -917,6 +917,66 @@ jobs:
           psql "$DB_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT count(*) FROM public.legal_document_catalog WHERE document_status='approved') <> 7 THEN RAISE EXCEPTION 'local approval count mismatch'; END IF; IF (SELECT count(*) FROM public.terms_acceptances) <> 50 THEN RAISE EXCEPTION 'unexpected acceptance count'; END IF; END \$\$;"
           echo "Seven test-only documents approved through legal_document_approver.approve_legal_document as legal_document_approver."
 
+      - name: Prepare approved-source fixture and restart the local Edge Function
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The committed shared source remains draft. Only the disposable CI
+          # workspace is switched to approved after the database-only approval
+          # step, allowing the real Edge Function to exercise successful consent.
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const path = "$WORKDIR/assets/js/legal-documents.js";
+          let source = fs.readFileSync(path, "utf8");
+          const draft = [
+            '  terms: "draft",',
+            '  privacy: "draft",',
+            '  returns: "draft",',
+            '  aup: "draft",',
+            '  complaints: "draft",',
+            '  merchant: "draft",',
+            '  provider: "draft",'
+          ];
+          for (const line of draft) {
+            if (!source.includes(line)) throw new Error("Expected draft status not found: " + line);
+            source = source.replace(line, line.replace('"draft"', '"approved"'));
+          }
+          if ((source.match(/"approved"/g) || []).length !== 7) {
+            throw new Error("Local approved fixture must contain exactly seven approved statuses");
+          }
+          fs.writeFileSync(path, source);
+          console.log("Disposable local source fixture: seven statuses approved; canonical content unchanged.");
+          NODE
+          source "$RUNNER_TEMP/supabase-local.env"
+          export SUPABASE_URL=http://kong:8000
+          export SUPABASE_ANON_KEY="$ANON_KEY"
+          if [ -f "$RUNNER_TEMP/legal-consent-edge.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/legal-consent-edge.pid")" 2>/dev/null || true
+            for i in $(seq 1 20); do
+              if ! kill -0 "$(cat "$RUNNER_TEMP/legal-consent-edge.pid")" 2>/dev/null; then break; fi
+              sleep 1
+            done
+          fi
+          cd "$WORKDIR"
+          supabase functions serve legal-consent --no-verify-jwt --debug > "$RUNNER_TEMP/legal-consent-edge.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/legal-consent-edge.pid"
+          ready=false
+          for i in $(seq 1 60); do
+            code=$(curl -sS -o "$RUNNER_TEMP/edge-probe.txt" -w "%{http_code}" -X POST "$API_URL/functions/v1/legal-consent" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" -d '{"action":"status"}' || true)
+            if [ "$code" = "401" ] && jq -e '.error == "Authentication required"' "$RUNNER_TEMP/edge-probe.txt" >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/edge-probe.txt" || true
+            cat "$RUNNER_TEMP/legal-consent-edge.log" || true
+            echo "The restarted local Edge Function did not become ready."
+            exit 1
+          fi
+          echo "Local Edge Function restarted against the disposable approved-source fixture."
+
       - name: Run Auth JWT and Edge Function end-to-end security tests
         shell: bash
         run: |
