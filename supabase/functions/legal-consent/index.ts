@@ -4,9 +4,42 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 type DocKey = keyof typeof DOCUMENT_VERSIONS;
 const DOC_CATALOG = Object.fromEntries(DOCUMENT_KEYS.map((key) => [key, { version: DOCUMENT_VERSIONS[key as DocKey], title: DOCUMENT_TITLES[key as DocKey], content: canonicalDocumentContent(key) }])) as Record<DocKey, { version: string; title: string; content: string }>;
 
-async function sha256Hex(value: string): Promise<string> {
+export async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+type CatalogDocument = {
+  key?: string;
+  version?: string;
+  title?: string;
+  status?: string;
+  document_hash?: string;
+  content?: string;
+};
+
+// Verify every database-approved document against the exact shared source.
+// The source status is independently checked so a database flag alone cannot
+// turn a local draft into an acceptable legal document.
+export async function verifyApprovedCatalogDocuments(
+  documents: CatalogDocument[],
+): Promise<boolean> {
+  for (const document of documents) {
+    const key = document.key as DocKey;
+    if (!DOCUMENT_KEYS.includes(key)) return false;
+    const source = getLegalDocument(key);
+    if (!source || source.document_status !== "approved") return false;
+    const canonical = canonicalDocumentContent(key);
+    const hash = await sha256Hex(canonical);
+    if (
+      document.version !== source.document_version ||
+      document.title !== source.document_title ||
+      document.status !== "approved" ||
+      document.content !== canonical ||
+      document.document_hash !== hash
+    ) return false;
+  }
+  return true;
 }
 
 type Role = "client" | "provider" | "merchant" | "moderator" | "admin";
@@ -116,15 +149,24 @@ async function handleRequest(req: Request): Promise<Response> {
 
     // The status RPC exposes only approved versions in required and only
     // unaccepted approved versions in missing. Draft/missing rows are not consent requirements.
-    const approvedRequired = (Array.isArray(statusData.required) ? statusData.required : [])
-      .filter((doc: { key?: string; status?: string }) => doc.status === "approved")
-      .map((doc: { key: DocKey }) => doc.key);
+    const approvedCatalog = (Array.isArray(statusData.required) ? statusData.required : []) as CatalogDocument[];
+    if (!(await verifyApprovedCatalogDocuments(approvedCatalog))) {
+      return json({
+        error: "The approved legal catalogue does not match the current shared document source",
+        code: "LEGAL_CATALOG_INTEGRITY_MISMATCH",
+      }, 503);
+    }
+    const approvedRequired = approvedCatalog
+      .filter((doc) => doc.status === "approved")
+      .map((doc) => doc.key as DocKey);
     const outstanding = Array.isArray(statusData.missing) ? statusData.missing : [];
     const outstandingApproved = outstanding
       .filter((doc: { key?: string; status?: string }) => doc.status === "approved")
       .map((doc: { key: DocKey }) => doc.key);
     const selected = requested as DocKey[];
-    const unapproved = selected.filter((key) => !approvedRequired.includes(key));
+    const unapproved = selected.filter((key) =>
+      !approvedRequired.includes(key) || getLegalDocument(key)?.document_status !== "approved"
+    );
     if (unapproved.length) {
       return json({
         error: "Draft or unapproved legal documents cannot be accepted",
