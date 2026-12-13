@@ -9,6 +9,8 @@ on:
       - "supabase/migrations/20261209000000_legal_document_acceptances.sql"
       - "supabase/migrations/20261209000001_legal_document_version_security.sql"
       - "supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql"
+      - "supabase/migrations/20261213000000_legal_consent_legacy_hash_transition.sql"
+      - "supabase/migrations/20261213000001_seed_shared_legal_document_catalog.sql"
       - "supabase/functions/legal-consent/**"
       - "assets/js/legal-documents.js"
       - "assets/js/terms-consent.js"
@@ -98,6 +100,8 @@ jobs:
           cp supabase/migrations/20261209000000_legal_document_acceptances.sql "$WORKDIR/supabase/migrations/"
           cp supabase/migrations/20261209000001_legal_document_version_security.sql "$WORKDIR/supabase/migrations/"
           cp supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql "$WORKDIR/supabase/migrations/"
+          cp supabase/migrations/20261213000000_legal_consent_legacy_hash_transition.sql "$WORKDIR/supabase/migrations/"
+          cp supabase/migrations/20261213000001_seed_shared_legal_document_catalog.sql "$WORKDIR/supabase/migrations/"
           cp supabase/functions/legal-consent/index.ts "$WORKDIR/supabase/functions/legal-consent/index.ts"
           cp assets/js/legal-documents.js "$WORKDIR/assets/js/legal-documents.js"
 
@@ -195,7 +199,7 @@ jobs:
           TOML
 
           echo "WORKDIR=$WORKDIR" >> "$GITHUB_ENV"
-          echo "Temporary project contains exactly three migrations:"
+          echo "Temporary project contains five legal migrations plus one disposable test baseline:"
           find "$WORKDIR/supabase/migrations" -maxdepth 1 -type f -printf '%f\n' | sort
 
       - name: Start the real Supabase Local Stack
@@ -1359,7 +1363,7 @@ jobs:
             echo "- Runner: GitHub-hosted Ubuntu with Docker."
             echo "- Supabase CLI: 2.84.2 (pinned)."
             echo "- Stack: local Postgres, Auth, Kong, PostgREST, Edge Runtime."
-            echo "- Legal migrations: three legal migrations, plus a disposable test-only baseline."
+            echo "- Legal migrations: five legal migrations, plus a disposable test-only baseline."
             echo "- Edge RPC credentials: local anon key + each real Auth JWT; no Service Role key is passed to the function."
             echo "- Browser: actual assets/js/terms-consent.js in Playwright with the local Supabase JS client."
             echo "- No remote project link, production secret, production database, merge, or deployment is used."
