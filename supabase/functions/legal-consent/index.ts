@@ -21,6 +21,16 @@ type CatalogDocument = {
 // Verify every database-approved document against the exact shared source.
 // The source status is independently checked so a database flag alone cannot
 // turn a local draft into an acceptable legal document.
+export async function verifyDocumentFingerprint(
+  key: string,
+  content: string,
+  suppliedHash: string,
+): Promise<boolean> {
+  if (!DOCUMENT_KEYS.includes(key as DocKey)) return false;
+  const canonical = canonicalDocumentContent(key as DocKey);
+  return content === canonical && suppliedHash === await sha256Hex(canonical);
+}
+
 export async function verifyApprovedCatalogDocuments(
   documents: CatalogDocument[],
 ): Promise<boolean> {
@@ -29,14 +39,11 @@ export async function verifyApprovedCatalogDocuments(
     if (!DOCUMENT_KEYS.includes(key)) return false;
     const source = getLegalDocument(key);
     if (!source || source.document_status !== "approved") return false;
-    const canonical = canonicalDocumentContent(key);
-    const hash = await sha256Hex(canonical);
     if (
       document.version !== source.document_version ||
       document.title !== source.document_title ||
       document.status !== "approved" ||
-      document.content !== canonical ||
-      document.document_hash !== hash
+      !(await verifyDocumentFingerprint(key, document.content ?? "", document.document_hash ?? ""))
     ) return false;
   }
   return true;
