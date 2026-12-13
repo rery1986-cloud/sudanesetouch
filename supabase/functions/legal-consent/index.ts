@@ -214,10 +214,25 @@ async function handleRequest(req: Request): Promise<Response> {
     });
     if (saveError) {
       const duplicate = saveError.code === "23505";
+      if (duplicate) {
+        // A retry after a lost response is successful only when the database
+        // confirms every currently approved requirement is already recorded.
+        const { data: duplicateStatus, error: duplicateStatusError } =
+          await userClient.rpc("get_legal_consent_status");
+        if (!duplicateStatusError && Array.isArray(duplicateStatus?.missing) &&
+            duplicateStatus.missing.length === 0) {
+          return json({
+            ...duplicateStatus,
+            saved_count: 0,
+            duplicate_confirmed: true,
+            persistence_ready: true,
+          });
+        }
+      }
       return json({
-        error: duplicate ? "Consent already recorded for this document version" : "Unable to save legal consent",
-        code: duplicate ? "CONSENT_ALREADY_RECORDED" : "CONSENT_SAVE_FAILED",
-      }, duplicate ? 409 : 400);
+        error: duplicate ? "Consent already recorded but could not be fully verified" : "Unable to save legal consent",
+        code: duplicate ? "CONSENT_ALREADY_RECORDED_UNVERIFIED" : "CONSENT_SAVE_FAILED",
+      }, duplicate ? 409 : 503);
     }
 
     const { data: refreshed, error: refreshError } = await userClient.rpc("get_legal_consent_status");
