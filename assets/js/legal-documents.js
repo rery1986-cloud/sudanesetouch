@@ -81,14 +81,14 @@ export const DRAFT_NOTE = "مسودة تنتظر المراجعة القانون
 export const DOCUMENT_KEYS = Object.freeze(["terms", "privacy", "returns", "aup", "complaints", "merchant", "provider"]);
 
 // Canonical representation: fixed-order JSON over document identity and the exact
-// legal text. Hash UTF-8 bytes of this string on the server. Page chrome is excluded.
+// legal text. Approval status is workflow metadata and is deliberately excluded
+// from the content fingerprint. Hash UTF-8 bytes of this string on the server.
 export function canonicalDocumentContent(key) {
   if (!DOCUMENT_KEYS.includes(key)) throw new Error("Unknown legal document");
   return JSON.stringify({
     document_type: key,
     document_title: titles[key],
     document_version: VERSIONS[key],
-    document_status: DOCUMENT_STATUS,
     introduction: introductions[key],
     english_summary: ENGLISH_SUMMARIES[key] || null,
     sections: sections[key],
