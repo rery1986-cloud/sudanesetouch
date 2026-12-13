@@ -103,7 +103,7 @@ Deno.test("stale versions and legacy rows without hashes do not satisfy current 
   const missing = await getMissingDocs("client", [
     { doc_type: "terms", version: "old-version", document_hash: null },
     { doc_type: "privacy", version: DOCUMENT_VERSIONS.privacy, document_hash: privacyHash },
-  ]);
+  ], ["terms", "privacy"]);
   assertEquals(missing, ["terms", "returns", "aup", "complaints"]);
 });
 
