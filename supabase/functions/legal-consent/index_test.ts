@@ -49,7 +49,7 @@ Deno.test("document identity and content changes produce different SHA-256 finge
   assertNotEquals(await hash(content), await hash(canonicalDocumentContent("privacy")));
 });
 
-Deno.test("SHA-256 binds type, title, version, status and legal content independently", async () => {
+Deno.test("SHA-256 binds type, title, version and legal content independently of approval status", async () => {
   const hash = async (value: string) => {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
     return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -66,7 +66,6 @@ Deno.test("SHA-256 binds type, title, version, status and legal content independ
     ["document_type", "privacy"],
     ["document_title", original.document_title + " "],
     ["document_version", original.document_version + "-changed"],
-    ["document_status", "approved"],
     ["introduction", original.introduction + " "],
   ] as const) {
     const changed = { ...original, [field]: replacement };
