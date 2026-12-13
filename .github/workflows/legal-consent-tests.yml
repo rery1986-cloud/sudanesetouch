@@ -16,6 +16,7 @@ on:
     paths:
       - "assets/js/legal-documents.js"
       - "supabase/functions/legal-consent/**"
+      - "supabase/migrations/*legal*consent*.sql"
       - ".github/workflows/legal-consent-tests.yml"
 
 permissions:
