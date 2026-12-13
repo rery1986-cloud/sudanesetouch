@@ -98,12 +98,11 @@ Deno.test("unknown roles are rejected", () => {
 });
 
 Deno.test("stale versions and legacy rows without hashes do not satisfy current consent", async () => {
-  const privacyHash = await sha256Hex(canonicalDocumentContent("privacy"));
   const missing = await getMissingDocs("client", [
     { doc_type: "terms", version: "old-version", document_hash: null },
-    { doc_type: "privacy", version: DOCUMENT_VERSIONS.privacy, document_hash: privacyHash },
+    { doc_type: "privacy", version: DOCUMENT_VERSIONS.privacy, document_hash: null },
   ], ["terms", "privacy"]);
-  assertEquals(missing, ["terms", "returns", "aup", "complaints"]);
+  assertEquals(missing, ["terms", "privacy"]);
 });
 
 Deno.test("server fingerprint verifier accepts only exact shared UTF-8 content and SHA-256", async () => {
@@ -113,6 +112,14 @@ Deno.test("server fingerprint verifier accepts only exact shared UTF-8 content a
   assertEquals(await verifyDocumentFingerprint("terms", content + " ", hash), false);
   assertEquals(await verifyDocumentFingerprint("terms", content, await sha256Hex(content + " ")), false);
   assertEquals(await verifyDocumentFingerprint("privacy", content, hash), false);
+});
+
+Deno.test("matching version and exact server hash satisfy a prior acceptance", async () => {
+  const content = canonicalDocumentContent("privacy");
+  const hash = await sha256Hex(content);
+  assertEquals(await getMissingDocs("client", [
+    { doc_type: "privacy", version: DOCUMENT_VERSIONS.privacy, document_hash: hash },
+  ], ["privacy"]), []);
 });
 
 Deno.test("database cannot elevate a draft document to approved", async () => {
@@ -150,7 +157,7 @@ Deno.test("draft-only catalogues create no consent requirement for ordinary role
 Deno.test("a newly approved version is required even when historical rows exist", async () => {
   assertEquals(await getMissingDocs("client", [
     { doc_type: "terms", version: "old-version", document_hash: null },
-    { doc_type: "privacy", version: DOCUMENT_VERSIONS.privacy },
+    { doc_type: "privacy", version: DOCUMENT_VERSIONS.privacy, document_hash: await sha256Hex(canonicalDocumentContent("privacy")) },
   ], ["terms", "privacy"]), ["terms"]);
 });
 
