@@ -72,7 +72,9 @@ export function requiredDocsForRole(role: Role): DocKey[] {
 export async function getMissingDocs(
   role: Role,
   acceptedRows: Array<{ doc_type: string; version: string; document_hash?: string | null }>,
-  approvedTypes: DocKey[] = requiredDocsForRole(role),
+  approvedTypes: DocKey[] = requiredDocsForRole(role).filter(
+    (key) => getLegalDocument(key)?.document_status === "approved",
+  ),
 ): Promise<DocKey[]> {
   const accepted = new Set<DocKey>();
   for (const row of acceptedRows) {
