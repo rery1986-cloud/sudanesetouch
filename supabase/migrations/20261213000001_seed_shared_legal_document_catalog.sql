@@ -17,7 +17,9 @@ values
 on conflict (document_type, document_version) do nothing;
 
 -- Fail closed if an existing row for one of these versions differs from the
--- shared source, has been approved unexpectedly, or carries a different hash.\ndo $seed_integrity$\nbegin
+-- shared source, has been approved unexpectedly, or carries a different hash.
+do $seed_integrity$
+begin
   if (select count(*) from public.legal_document_catalog
        where (document_type, document_version) in (
          ('terms','2026-12-09-terms-v1'),('privacy','2026-12-09-privacy-v1'),
