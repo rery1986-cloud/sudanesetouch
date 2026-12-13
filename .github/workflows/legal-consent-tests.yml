@@ -1,12 +1,14 @@
 name: Legal consent unit tests
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - fix/legal-consent-data-branding
     paths:
       - "assets/js/legal-documents.js"
       - "supabase/functions/legal-consent/**"
+      - "supabase/migrations/*legal*consent*.sql"
       - ".github/workflows/legal-consent-tests.yml"
   pull_request:
     branches:
