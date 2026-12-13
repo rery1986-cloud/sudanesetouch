@@ -937,12 +937,16 @@ jobs:
             '  merchant: "draft",',
             '  provider: "draft",'
           ];
+          let changedStatuses = 0;
           for (const line of draft) {
             if (!source.includes(line)) throw new Error("Expected draft status not found: " + line);
             source = source.replace(line, line.replace('"draft"', '"approved"'));
+            changedStatuses++;
           }
-          if ((source.match(/"approved"/g) || []).length !== 7) {
-            throw new Error("Local approved fixture must contain exactly seven approved statuses");
+          const statusBlock = source.match(/export const DOCUMENT_STATUSES = Object\.freeze\(\{([\s\S]*?)\}\);/)?.[1] || "";
+          const approvedEntries = (statusBlock.match(/:\s*"approved"/g) || []).length;
+          if (changedStatuses !== 7 || approvedEntries !== 7 || /:\s*"draft"/.test(statusBlock)) {
+            throw new Error(`Local approved fixture integrity failed: changed=${changedStatuses}, approved=${approvedEntries}`);
           }
           fs.writeFileSync(path, source);
           console.log("Disposable local source fixture: seven statuses approved; canonical content unchanged.");
