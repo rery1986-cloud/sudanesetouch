@@ -3,7 +3,7 @@ import {
   DOCUMENT_KEYS,
   DOCUMENT_VERSIONS,
   DOCUMENT_TITLES,
-  DOCUMENT_STATUS,
+  DOCUMENT_STATUSES,
   canonicalDocumentContent,
   requiredDocumentTypesForRole,
   canAcceptLegalDocuments,
@@ -59,7 +59,7 @@ Deno.test("SHA-256 binds type, title, version and legal content independently of
   assertEquals(original.document_title, DOCUMENT_TITLES.terms);
   assertEquals(original.document_version, DOCUMENT_VERSIONS.terms);
   assertEquals("document_status" in original, false);
-  assertEquals(DOCUMENT_STATUS, "draft");
+  assertEquals(Object.values(DOCUMENT_STATUSES), ["draft", "draft", "draft", "draft", "draft", "draft", "draft"]);
   assert(typeof original.introduction === "string");
   const baseline = await hash(JSON.stringify(original));
   for (const [field, replacement] of [
