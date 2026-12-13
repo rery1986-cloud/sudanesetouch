@@ -13,7 +13,7 @@ for (const key of DOCUMENT_KEYS) {
 }
 
 await Deno.writeTextFile("/tmp/legal-documents-seed.sql",
-  "insert into public.legal_document_catalog(document_type,document_version,document_title,canonical_content,content_hash) values\n" + rows.join(",\n") + ";\n");
+  "insert into public.legal_document_catalog(document_type,document_version,document_title,canonical_content,content_hash) values\n" + rows.join(",\n") + "\non conflict (document_type,document_version) do nothing;\n");
 await Deno.writeTextFile("/tmp/legal-documents-approve.sql", approvals.join("\n") + "\n");
 const termsVersion = DOCUMENT_VERSIONS.terms;
 const nextTermsVersion = termsVersion + "-test2";
