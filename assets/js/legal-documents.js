@@ -71,7 +71,8 @@ export const ENGLISH_SUMMARIES = Object.freeze({
   privacy: "We collect account details such as name, email, city, contact number, and account type when needed.\nWe use this information to operate accounts, bookings, messages, listings, safety reviews, and service improvements.\nPhone numbers are hidden from public pages and are shown only when access is appropriate inside the platform.\nWith Google Sign-In, we receive only your name and email address; we do not access other Google data.\nYou may request deletion of your account or data through Support and Contact Us inside the website.\nWe may retain information when required by law or needed to resolve an active dispute."
 });
 
-export const DOCUMENT_STATUS: "draft" | "approved" = "draft";
+/** @type {"draft" | "approved"} */
+export const DOCUMENT_STATUS = "draft";
 export function canAcceptLegalDocuments(keys) {
   return Array.isArray(keys) && keys.length > 0 && keys.every(key =>
     DOCUMENT_KEYS.includes(key) && LEGAL_DOCUMENTS[key]?.document_status === "approved"
