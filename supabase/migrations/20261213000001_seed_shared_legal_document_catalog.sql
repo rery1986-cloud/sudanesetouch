@@ -18,8 +18,19 @@ on conflict (document_type, document_version) do nothing;
 
 -- Fail closed if an existing row for one of these versions differs from the
 -- shared source, has been approved unexpectedly, or carries a different hash.
-do $$
+do $
 begin
+  if (select count(*) from public.legal_document_catalog
+       where (document_type, document_version) in (
+         ('terms','2026-12-09-terms-v1'),('privacy','2026-12-09-privacy-v1'),
+         ('returns','2026-12-09-returns-v1'),('aup','2026-12-09-aup-v1'),
+         ('complaints','2026-12-09-complaints-v1'),('merchant','2026-12-09-merchant-v1'),
+         ('provider','2026-12-09-provider-v1')
+       )) <> 7 then
+    raise exception 'expected exactly seven seeded legal document versions'
+      using errcode = '23514';
+  end if;
+
   if exists (
     select 1 from public.legal_document_catalog c
      where (c.document_type, c.document_version) in (
@@ -32,6 +43,9 @@ begin
          c.document_status <> 'draft'
          or c.approved_at is not null
          or encode(extensions.digest(convert_to(c.canonical_content, 'UTF8'), 'sha256'), 'hex') <> c.content_hash
+         or c.document_type is distinct from c.canonical_content::jsonb ->> 'document_type'
+         or c.document_title is distinct from c.canonical_content::jsonb ->> 'document_title'
+         or c.document_version is distinct from c.canonical_content::jsonb ->> 'document_version'
          or c.content_hash <> case c.document_type
            when 'terms' then 'c3083ffc4d530cd423e163ef0270c7a10bc76cef145da10ffa21f5413cbff099'
            when 'privacy' then '5532e7610da26e1def928ded8b2e93d835ee766bee0640cc3338e8ef9ad9b02b'
