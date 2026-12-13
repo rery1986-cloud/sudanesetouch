@@ -28,8 +28,21 @@ begin
        ('complaints','2026-12-09-complaints-v1'),('merchant','2026-12-09-merchant-v1'),
        ('provider','2026-12-09-provider-v1')
      )
-       and (c.document_status <> 'draft' or c.approved_at is not null
-         or encode(extensions.digest(convert_to(c.canonical_content, 'UTF8'), 'sha256'), 'hex') <> c.content_hash)
+       and (
+         c.document_status <> 'draft'
+         or c.approved_at is not null
+         or encode(extensions.digest(convert_to(c.canonical_content, 'UTF8'), 'sha256'), 'hex') <> c.content_hash
+         or c.content_hash <> case c.document_type
+           when 'terms' then 'c3083ffc4d530cd423e163ef0270c7a10bc76cef145da10ffa21f5413cbff099'
+           when 'privacy' then '5532e7610da26e1def928ded8b2e93d835ee766bee0640cc3338e8ef9ad9b02b'
+           when 'returns' then '2a3f19fa84e174739872b3f17da720369a50767c3c89db6b0f506e865c519c87'
+           when 'aup' then '01a7672c43e6a0ce069f9a3bf121339eef791d4fdd1bf64a32efd65948d786da'
+           when 'complaints' then '0dba83c1a0ef098179ad7501a6262382484b95f37773b98bcdfec18b2198a352'
+           when 'merchant' then 'af4024b95b9f6cc0563b6c6f7ef4fa80d5011ddc1580e3fe35ae7d1eb777cf7c'
+           when 'provider' then '6fd73f92518824faaf5bc9e9e7d1ed9dd7415af259aa7077128bbc3f4d7f4909'
+           else null
+         end
+       )
   ) then
     raise exception 'legal document seed integrity check failed; review catalogue rows before retrying'
       using errcode = '23514';
