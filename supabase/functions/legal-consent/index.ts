@@ -69,16 +69,19 @@ export function requiredDocsForRole(role: Role): DocKey[] {
   return requiredDocumentTypesForRole(role) as DocKey[];
 }
 
-export function getMissingDocs(
+export async function getMissingDocs(
   role: Role,
   acceptedRows: Array<{ doc_type: string; version: string; document_hash?: string | null }>,
   approvedTypes: DocKey[] = requiredDocsForRole(role),
-): DocKey[] {
-  const accepted = new Set(
-    acceptedRows
-      .filter((row) => row.version === DOC_CATALOG[row.doc_type as DocKey]?.version)
-      .map((row) => row.doc_type as DocKey),
-  );
+): Promise<DocKey[]> {
+  const accepted = new Set<DocKey>();
+  for (const row of acceptedRows) {
+    const key = row.doc_type as DocKey;
+    if (!DOCUMENT_KEYS.includes(key) || !requiredDocsForRole(role).includes(key)) continue;
+    const expected = DOC_CATALOG[key];
+    const expectedHash = await sha256Hex(expected.content);
+    if (row.version === expected.version && row.document_hash === expectedHash) accepted.add(key);
+  }
   return approvedTypes.filter((key) => requiredDocsForRole(role).includes(key) && !accepted.has(key));
 }
 
