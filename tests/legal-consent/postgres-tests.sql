@@ -87,3 +87,29 @@ BEGIN
    WHERE document_type = v_type AND document_version = v_version;
 END
 $identity_guard$;
+
+
+-- A legacy hashless row must not block one new verified acceptance for the
+-- same user/document/version; verified duplicates must still be rejected.
+begin;
+insert into public.terms_acceptances(user_id,doc_type,version,source,accepted_at,document_title,document_hash)
+values ('33333333-3333-4333-8333-333333333333','terms','legacy-reaccept-v1','login_gate',now(),null,null);
+insert into public.terms_acceptances(user_id,doc_type,version,source,accepted_at,document_title,document_hash)
+values ('33333333-3333-4333-8333-333333333333','terms','legacy-reaccept-v1','login_gate',now(),'شروط الاستخدام العامة',repeat('a',64));
+do $legacy_reaccept$
+begin
+  if (select count(*) from public.terms_acceptances
+       where user_id='33333333-3333-4333-8333-333333333333'
+         and doc_type='terms' and version='legacy-reaccept-v1') <> 2 then
+    raise exception 'legacy plus verified acceptance transition failed';
+  end if;
+  begin
+    insert into public.terms_acceptances(user_id,doc_type,version,source,accepted_at,document_title,document_hash)
+    values ('33333333-3333-4333-8333-333333333333','terms','legacy-reaccept-v1','login_gate',now(),'شروط الاستخدام العامة',repeat('b',64));
+    raise exception 'duplicate verified acceptance unexpectedly succeeded';
+  exception when unique_violation then
+    null;
+  end;
+end
+$legacy_reaccept$;
+rollback;
