@@ -129,12 +129,21 @@ async function handleRequest(req: Request): Promise<Response> {
   if (body.action === "status") {
     const required = Array.isArray(statusData.required) ? statusData.required : [];
     const missing = Array.isArray(statusData.missing) ? statusData.missing : [];
+    const integrityDocuments = [...required, ...missing] as CatalogDocument[];
+    if (!(await verifyApprovedCatalogDocuments(integrityDocuments))) {
+      console.error("legal-consent: approved catalogue does not match the shared legal source");
+      return json({
+        error: "The approved legal catalogue does not match the current shared document source",
+        code: "LEGAL_CATALOG_INTEGRITY_MISMATCH",
+      }, 503);
+    }
     return json({
       ...statusData,
       required,
       accepted: Array.isArray(statusData.accepted) ? statusData.accepted : [],
       missing,
       persistence_ready: true,
+      source_integrity_verified: true,
     });
   }
 
