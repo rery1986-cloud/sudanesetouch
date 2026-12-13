@@ -6,6 +6,8 @@ on:
       - "supabase/migrations/20261209000000_legal_document_acceptances.sql"
       - "supabase/migrations/20261209000001_legal_document_version_security.sql"
       - "supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql"
+      - "supabase/migrations/20261213000000_legal_consent_legacy_hash_transition.sql"
+      - "supabase/migrations/20261213000001_seed_shared_legal_document_catalog.sql"
       - "supabase/functions/legal-consent/**"
       - "assets/js/legal-documents.js"
       - "assets/js/terms-consent.js"
@@ -48,11 +50,13 @@ jobs:
         run: |
           psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f tests/legal-consent/fixture.sql
           psql -h localhost -U postgres -d lamsa_test -c "\\copy (select id,user_id,doc_type,version,source,accepted_at from public.terms_acceptances order by id) to '/tmp/legacy-before.csv' csv header"
-      - name: Apply both migrations in timestamp order
+      - name: Apply all legal migrations in timestamp order
         run: |
           psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209000000_legal_document_acceptances.sql
           psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261209000001_legal_document_version_security.sql
           psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261210000001_approved_documents_only_consent_gate.sql
+          psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000000_legal_consent_legacy_hash_transition.sql
+          psql -h localhost -U postgres -d lamsa_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000001_seed_shared_legal_document_catalog.sql
       - name: Generate exact canonical document fixtures
         run: |
           deno run --allow-read --allow-write tests/legal-consent/generate-seed.ts
