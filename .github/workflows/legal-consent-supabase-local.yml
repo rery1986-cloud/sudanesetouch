@@ -926,7 +926,7 @@ jobs:
           # step, allowing the real Edge Function to exercise successful consent.
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          const path = "$WORKDIR/assets/js/legal-documents.js";
+          const path = process.env.WORKDIR + "/assets/js/legal-documents.js";
           let source = fs.readFileSync(path, "utf8");
           const draft = [
             '  terms: "draft",',
