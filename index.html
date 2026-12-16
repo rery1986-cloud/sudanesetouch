@@ -2554,7 +2554,7 @@ function purgeDemoProv() {
       const [mr, ar, pr, br, rv] = await Promise.all([
         supabaseClient.rpc("admin_list_merchants", { p_status: null }),
         supabaseClient.rpc("admin_store_activity"),
-        supabaseClient.from("products").select("id, merchant_id, name, category, price, currency, status, created_at").order("created_at", { ascending: false }).limit(5000),
+        supabaseClient.from("products").select("id, merchant_id, name, category, price, currency, status, created_at, updated_at").order("created_at", { ascending: false }).limit(5000),
         supabaseClient.rpc("admin_list_bookings"),
         supabaseClient.rpc("admin_list_revenues")
       ]);
