@@ -2328,7 +2328,7 @@ function purgeDemoProv() {
       wa.addEventListener("click", () => setTimeout(() => pop.remove(), 300));
       document.body.appendChild(pop);
     });
-    const AOV_TABS = [["summary", "📊 ملخص"], ["product-review", "🛍️ مراجعة المنتجات"], ["clients", "العملاء"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
+    const AOV_TABS = [["summary", "📊 ملخص"], ["product-review", "🛍️ مراجعة المنتجات"], ["clients", "العملاء"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["sales", "🛍️ المبيعات والمتاجر"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
     const AOV_COLS = {
       clients: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الجوال", x => aovLtr(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحجوزات", x => aovN(x.bookings_as_client)], ["التسجيل", x => aovD(x.created_at)], ["آخر دخول", x => aovD(x.last_sign_in_at || x.last_login_at)], ["الحالة", x => aovSt(x.account_status)]],
       providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovMail(x.email)], ["الجوال", x => aovTel(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التقييم", x => aovN(x.rating)], ["الحجوزات", x => aovN(x.bookings_as_provider)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("provider", x.provider_id, x.provider_status)]],
@@ -2548,6 +2548,143 @@ function purgeDemoProv() {
         const ov = document.createElement('div'); ov.className = 'fixed inset-0 z-[320] bg-black/50 flex items-center justify-center p-4'; ov.innerHTML = '<form class="bg-white rounded-3xl p-5 w-full max-w-md space-y-3 text-sm"><h3 class="font-extrabold text-base text-[#4A332A]">سبب رفض المنتج</h3><select name="reason" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border"><option value="">اختر سبباً</option><option>جودة الصورة</option><option>الخلفية ليست بيضاء</option><option>الوصف غير واضح</option><option>السعر غير مناسب</option><option>منتج غير مسموح</option><option>أخرى</option></select><textarea name="note" maxlength="600" rows="4" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border" placeholder="ملاحظة تعديل اختيارية، حتى 600 حرف"></textarea><div class="flex gap-2"><button type="submit" class="flex-1 px-3 py-2 rounded-xl bg-rose-700 text-white font-bold">تأكيد الرفض</button><button type="button" class="flex-1 px-3 py-2 rounded-xl bg-gray-100 font-bold">إلغاء</button></div></form>'; document.body.appendChild(ov); ov.querySelector('button[type=button]').onclick = () => ov.remove(); ov.querySelector('form').onsubmit = async e => { e.preventDefault(); const fd = new FormData(e.target), reason = String(fd.get('reason') || '').trim(), note = String(fd.get('note') || '').trim(); if (!reason && !note) return showToast('الرفض يتطلب سبباً أو ملاحظة', 'error'); const rr = await supabaseClient.rpc('admin_review_product', { p_product_id: b.dataset.prodReview, p_decision: 'rejected', p_reason: reason || null, p_note: note || null }); if (rr.error) return showToast('تعذر الرفض: ' + rr.error.message, 'error'); ov.remove(); showToast('تم رفض المنتج وإرسال السبب للتاجر'); void renderAdmOv(); };
       });
     }
+    async function renderAdmSales(body) {
+      if (!body || !supabaseClient) return;
+      body.textContent = "جاري تحميل بيانات المبيعات والمتاجر...";
+      const [mr, ar, pr, br, rv] = await Promise.all([
+        supabaseClient.rpc("admin_list_merchants", { p_status: null }),
+        supabaseClient.rpc("admin_store_activity"),
+        supabaseClient.from("products").select("id, merchant_id, name, category, price, currency, status, created_at").order("created_at", { ascending: false }).limit(5000),
+        supabaseClient.rpc("admin_list_bookings"),
+        supabaseClient.rpc("admin_list_revenues")
+      ]);
+      const errors = [];
+      if (mr.error) errors.push("المتاجر: " + mr.error.message);
+      if (ar.error) errors.push("نشاط المتاجر: " + ar.error.message);
+      if (pr.error) errors.push("المنتجات: " + pr.error.message);
+      if (br.error) errors.push("الحجوزات: " + br.error.message);
+      if (rv.error) errors.push("الإيرادات: " + rv.error.message);
+      if (errors.length) {
+        body.innerHTML = '<div class="p-3 rounded-xl bg-rose-50 text-rose-800 text-xs"><strong>بعض بيانات لوحة المبيعات لم تُحمّل.</strong><ul class="list-disc pr-5 mt-2">' + errors.map(x => '<li>' + esc(x) + '</li>').join("") + '</ul><button type="button" id="admSalesRetry" class="mt-3 px-3 py-2 rounded-lg bg-[#4A332A] text-white font-bold">إعادة المحاولة</button></div>';
+        const retry = document.getElementById("admSalesRetry"); if (retry) retry.onclick = () => { void renderAdmSales(body); };
+        return;
+      }
+      const merchants = Array.isArray(mr.data) ? mr.data : [];
+      const activity = Array.isArray(ar.data) ? ar.data : [];
+      const products = Array.isArray(pr.data) ? pr.data : [];
+      const bookings = Array.isArray(br.data) ? br.data : [];
+      const revenues = Array.isArray(rv.data) ? rv.data : [];
+      const activityByStore = Object.fromEntries(activity.map(x => [x.merchant_id, x]));
+      const merchantById = Object.fromEntries(merchants.map(x => [x.id, x]));
+      const productsByStore = {};
+      const productStatus = {};
+      products.forEach(p => {
+        productsByStore[p.merchant_id] = (productsByStore[p.merchant_id] || 0) + 1;
+        productStatus[p.status] = (productStatus[p.status] || 0) + 1;
+      });
+      const sold = products.filter(p => p.status === "sold");
+      const published = products.filter(p => p.status === "published");
+      const approvedStores = merchants.filter(m => m.verification_status === "approved" && m.is_available);
+      const storesWithActivity = merchants.filter(m => {
+        const a = activityByStore[m.id] || {};
+        return Number(a.views || 0) + Number(a.contacts || 0) + Number(a.whatsapp || 0) > 0;
+      });
+      const total = key => activity.reduce((n, x) => n + Number(x[key] || 0), 0);
+      const paidRows = revenues.filter(x => x.payment_status === "paid");
+      const paymentCount = status => revenues.filter(x => x.payment_status === status).length;
+      const sumMoney = (rows, key) => {
+        const totals = {};
+        rows.forEach(x => {
+          const currency = String(x.currency || "غير محدد");
+          totals[currency] = (totals[currency] || 0) + Number(x[key] || 0);
+        });
+        return Object.entries(totals).map(([c, n]) => aovN(n) + " " + esc(c)).join(" · ") || "0";
+      };
+      const completedBookings = bookings.filter(x => x.status === "completed");
+      const statusLabel = { published: "منشور", sold: "معلّم كمباع", pending_review: "بانتظار المراجعة", rejected: "مرفوض", archived: "مؤرشف", draft: "مسودة" };
+      const merchantLabel = m => m ? (m.business_name || m.display_name || "متجر") : "متجر غير معروف";
+      const storeRows = merchants.slice().sort((a, b) => {
+        const aa = activityByStore[a.id] || {}, bb = activityByStore[b.id] || {};
+        return (Number(bb.contacts || 0) + Number(bb.whatsapp || 0)) - (Number(aa.contacts || 0) + Number(aa.whatsapp || 0));
+      });
+      const card = (label, value, hint) => '<div class="p-3 rounded-2xl bg-white border border-[#E8DACA]"><div class="text-xl font-extrabold text-[#4A332A]">' + value + '</div><div class="text-[11px] font-bold text-[#735447]">' + label + '</div>' + (hint ? '<div class="text-[10px] text-[#8A756A] mt-1">' + hint + '</div>' : '') + '</div>';
+      const productRows = products.map(p => {
+        const m = merchantById[p.merchant_id];
+        return '<tr class="border-t border-[#E8DACA]" data-sales-product-row data-search="' + esc((p.name + " " + merchantLabel(m) + " " + (p.category || "")).toLowerCase()) + '">' +
+          '<td class="p-2 font-bold">' + esc(p.name || "-") + '</td><td class="p-2">' + esc(merchantLabel(m)) + '</td>' +
+          '<td class="p-2">' + aovN(p.price) + ' ' + esc(p.currency || "") + '</td><td class="p-2">' + esc(p.category || "-") + '</td>' +
+          '<td class="p-2">' + esc(statusLabel[p.status] || p.status || "-") + '</td><td class="p-2">' + aovD(p.created_at) + '</td></tr>';
+      }).join("");
+      const soldRows = sold.map(p => '<tr class="border-t border-[#E8DACA]"><td class="p-2 font-bold">' + esc(p.name || "-") + '</td><td class="p-2">' + esc(merchantLabel(merchantById[p.merchant_id])) + '</td><td class="p-2">' + aovN(p.price) + ' ' + esc(p.currency || "") + '</td><td class="p-2">' + aovD(p.updated_at || p.created_at) + '</td></tr>').join("");
+      body.innerHTML =
+        '<div class="space-y-4">' +
+          '<div class="p-3 rounded-2xl bg-[#FFF8E7] border border-[#C89D54]/40 text-xs text-[#735447]"><strong class="text-[#4A332A]">مهم: فرّقي بين مؤشرات النشاط والمبيعات الفعلية.</strong><p class="mt-1">حالة «معلّم كمباع» يحددها التاجر ولا تثبت الدفع أو التسليم. التفاعلات تعني مشاهدة متجر أو تواصلاً أو انتقالاً إلى واتساب، وليست طلبات مؤكدة.</p></div>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">' +
+            card("إجمالي المتاجر", aovN(merchants.length), "المعتمدة والمتوقفة والمعلقة") +
+            card("متاجر معتمدة ومتاحة", aovN(approvedStores.length)) +
+            card("متاجر لها تفاعل مسجل", aovN(storesWithActivity.length)) +
+            card("متاجر بلا تفاعل", aovN(merchants.length - storesWithActivity.length)) +
+            card("إجمالي المنتجات", aovN(products.length)) +
+            card("منتجات منشورة", aovN(published.length)) +
+            card("منتجات معلّمة كمباعة", aovN(sold.length), "ليست مبيعات مؤكدة") +
+            card("منتجات بانتظار المراجعة", aovN(productStatus.pending_review || 0)) +
+            card("مشاهدات المتاجر", aovN(total("views")), "لا تحدد منتجاً بعينه") +
+            card("تواصل مع المتاجر", aovN(total("contacts")), "إجمالي كل الفترات") +
+            card("انتقالات إلى واتساب", aovN(total("whatsapp")), "إجمالي كل الفترات") +
+            card("حجوزات خدمات مكتملة", aovN(completedBookings.length), "ليست طلبات شراء منتجات") +
+            card("سجلات إيرادات مدفوعة", aovN(paidRows.length), "من جدول revenues") +
+            card("قيمة مدفوعات مسجلة", sumMoney(paidRows, "gross_amount"), "حسب payment_status = paid") +
+            card("مدفوعات معلقة / مستردة / فاشلة", aovN(paymentCount("pending")) + " / " + aovN(paymentCount("refunded")) + " / " + aovN(paymentCount("failed")), "عدد السجلات حسب الحالة") +
+          '</div>' +
+          '<div class="grid sm:grid-cols-2 gap-3">' +
+            '<section class="p-3 rounded-2xl bg-white border border-[#E8DACA]"><h3 class="font-extrabold text-sm text-[#4A332A]">💳 حجوزات الخدمات المكتملة</h3><p class="text-lg font-extrabold mt-1">' + sumMoney(completedBookings, "total_amount") + '</p><p class="text-[10px] text-[#735447] mt-1">قيمة الحجوزات التي حالتها completed فقط؛ لا نعرضها كمدفوعات ما لم يوجد سجل دفع مؤكد.</p></section>' +
+            '<section class="p-3 rounded-2xl bg-white border border-[#E8DACA]"><h3 class="font-extrabold text-sm text-[#4A332A]">🧾 سجل الإيرادات والمدفوعات</h3><p class="text-lg font-extrabold mt-1">' + aovN(revenues.length) + ' سجل</p><p class="text-[10px] text-[#735447] mt-1">' + (revenues.length ? 'المدفوع: ' + aovN(paidRows.length) + ' · المعلق: ' + aovN(paymentCount("pending")) + ' · المسترد: ' + aovN(paymentCount("refunded")) + ' · الفاشل: ' + aovN(paymentCount("failed")) : 'لا توجد سجلات في revenues حالياً. هذا لا ينفي معاملات تمت خارج المنصة أو عبر تواصل مباشر.') + '</p><button type="button" id="admSalesOpenRevenue" class="mt-2 px-3 py-1.5 rounded-lg bg-[#EFE0C3] text-[#4A332A] text-[11px] font-bold">فتح سجل الإيرادات</button></section>' +
+          '</div>' +
+          '<section class="p-3 rounded-2xl bg-white border border-[#E8DACA]"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><h3 class="font-extrabold text-sm text-[#4A332A]">🏪 أداء المتاجر</h3><span class="text-[10px] text-[#735447]">مرتبة حسب التواصل وواتساب، وليس حسب المبيعات</span></div><input id="admSalesStoreSearch" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-xs mb-2" placeholder="ابحثي باسم المتجر أو المدينة..." /><div class="overflow-x-auto"><table class="w-full text-[11px] text-right"><thead><tr class="bg-[#EFE0C3]"><th class="p-2">المتجر</th><th class="p-2">المدينة</th><th class="p-2">الحالة</th><th class="p-2">المنتجات</th><th class="p-2">المشاهدات</th><th class="p-2">التواصل</th><th class="p-2">واتساب</th><th class="p-2">تواصل 7 أيام</th><th class="p-2">إجراء</th></tr></thead><tbody>' +
+            (storeRows.map(m => {
+              const a = activityByStore[m.id] || {};
+              return '<tr class="border-t border-[#E8DACA]" data-sales-store-row data-search="' + esc((merchantLabel(m) + " " + (m.city || "")).toLowerCase()) + '">' +
+                '<td class="p-2 font-bold">' + esc(merchantLabel(m)) + '</td><td class="p-2">' + esc(m.city || "-") + '</td>' +
+                '<td class="p-2">' + esc(MERCHANT_STATUS[m.verification_status] || m.verification_status || "-") + (m.is_available ? "" : " · غير متاح") + '</td>' +
+                '<td class="p-2">' + aovN(productsByStore[m.id] || 0) + '</td><td class="p-2">' + aovN(a.views) + '</td>' +
+                '<td class="p-2">' + aovN(a.contacts) + '</td><td class="p-2">' + aovN(a.whatsapp) + '</td>' +
+                '<td class="p-2">' + aovN(a.contacts_7d) + '</td><td class="p-2"><button type="button" data-sales-products="' + esc(m.id) + '" class="px-2 py-1 rounded-lg bg-[#4A332A] text-white font-bold">منتجات المتجر</button></td></tr>';
+            }).join("") || '<tr><td colspan="9" class="p-3">لا توجد متاجر.</td></tr>') +
+          '</tbody></table></div><p class="text-[10px] text-[#8A756A] mt-2">«تواصل 7 أيام» يشمل أحداث contact فقط. آخر تسجيل دخول ليس دليلاً على نشاط بيع.</p></section>' +
+          '<section class="p-3 rounded-2xl bg-white border border-[#E8DACA]"><h3 class="font-extrabold text-sm text-[#4A332A] mb-2">🛍️ المنتجات المعلّمة كمباعة</h3><div class="overflow-x-auto"><table class="w-full text-[11px] text-right"><thead><tr class="bg-[#EFE0C3]"><th class="p-2">المنتج</th><th class="p-2">المتجر</th><th class="p-2">السعر</th><th class="p-2">آخر تحديث</th></tr></thead><tbody>' + (soldRows || '<tr><td colspan="4" class="p-3">لا توجد منتجات معلّمة كمباعة.</td></tr>') + '</tbody></table></div></section>' +
+          '<section class="p-3 rounded-2xl bg-white border border-[#E8DACA]"><div class="flex flex-wrap justify-between items-center gap-2 mb-2"><h3 class="font-extrabold text-sm text-[#4A332A]">📦 سجل المنتجات الكامل</h3><span class="text-[10px] text-[#735447]">عدد المنتجات: ' + aovN(products.length) + '</span></div><input id="admSalesProductSearch" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-xs mb-2" placeholder="ابحثي باسم المنتج أو المتجر أو الفئة..." /><div class="overflow-x-auto max-h-[520px] overflow-y-auto"><table class="w-full text-[11px] text-right"><thead class="sticky top-0"><tr class="bg-[#EFE0C3]"><th class="p-2">المنتج</th><th class="p-2">المتجر</th><th class="p-2">السعر</th><th class="p-2">الفئة</th><th class="p-2">الحالة</th><th class="p-2">تاريخ الإضافة</th></tr></thead><tbody>' + (productRows || '<tr><td colspan="6" class="p-3">لا توجد منتجات.</td></tr>') + '</tbody></table></div></section>' +
+          '<section id="admSalesProductDetails" class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA]"><h3 class="font-extrabold text-sm text-[#4A332A]">🔎 تفاصيل تفاعل منتجات متجر محدد</h3><p class="text-[11px] text-[#735447] mt-1">اختاري «منتجات المتجر» لعرض مرات التواصل المسجلة لكل منتج. مشاهدات المنتج غير متاحة حالياً لأن أحداث view لا ترتبط بمعرّف المنتج.</p></section>' +
+        '</div>';
+      const storeSearch = document.getElementById("admSalesStoreSearch");
+      if (storeSearch) storeSearch.oninput = () => {
+        const q = storeSearch.value.trim().toLowerCase();
+        body.querySelectorAll("[data-sales-store-row]").forEach(row => { row.hidden = !row.dataset.search.includes(q); });
+      };
+      const productSearch = document.getElementById("admSalesProductSearch");
+      if (productSearch) productSearch.oninput = () => {
+        const q = productSearch.value.trim().toLowerCase();
+        body.querySelectorAll("[data-sales-product-row]").forEach(row => { row.hidden = !row.dataset.search.includes(q); });
+      };
+      body.querySelectorAll("[data-sales-products]").forEach(button => {
+        button.onclick = async () => {
+          const panel = document.getElementById("admSalesProductDetails");
+          if (!panel) return;
+          panel.innerHTML = '<h3 class="font-extrabold text-sm text-[#4A332A]">جاري تحميل تفاعل منتجات المتجر...</h3>';
+          const merchantId = button.dataset.salesProducts;
+          const result = await supabaseClient.rpc("admin_product_activity", { p_merchant_id: merchantId });
+          if (result.error) { panel.textContent = "تعذر تحميل تفاعل المنتجات: " + result.error.message; return; }
+          const contacts = Object.fromEntries((Array.isArray(result.data) ? result.data : []).map(x => [x.product_id, Number(x.contacts || 0)]));
+          const rows = products.filter(p => p.merchant_id === merchantId).sort((a, b) => (contacts[b.id] || 0) - (contacts[a.id] || 0));
+          const store = merchantById[merchantId];
+          panel.innerHTML = '<div class="flex flex-wrap justify-between gap-2"><h3 class="font-extrabold text-sm text-[#4A332A]">تفاعل منتجات: ' + esc(merchantLabel(store)) + '</h3><span class="text-[10px] text-[#735447]">' + aovN(rows.length) + ' منتج</span></div><div class="overflow-x-auto mt-2"><table class="w-full text-[11px] text-right"><thead><tr class="bg-[#EFE0C3]"><th class="p-2">المنتج</th><th class="p-2">الحالة</th><th class="p-2">السعر</th><th class="p-2">تواصل مرتبط بالمنتج</th></tr></thead><tbody>' + (rows.map(p => '<tr class="border-t border-[#E8DACA]"><td class="p-2 font-bold">' + esc(p.name || "-") + '</td><td class="p-2">' + esc(statusLabel[p.status] || p.status || "-") + '</td><td class="p-2">' + aovN(p.price) + ' ' + esc(p.currency || "") + '</td><td class="p-2">' + aovN(contacts[p.id] || 0) + '</td></tr>').join("") || '<tr><td colspan="4" class="p-3">لا توجد منتجات لهذا المتجر.</td></tr>') + '</tbody></table></div><p class="text-[10px] text-[#8A756A] mt-2">العدد هنا أحداث contact المرتبطة بالمنتج فقط، ولا يعني عدد الطلبات أو المبيعات.</p>';
+        };
+      });
+      const openRevenue = document.getElementById("admSalesOpenRevenue");
+      if (openRevenue) openRevenue.onclick = () => {
+        aovTab = "revenue";
+        void renderAdmOv();
+      };
+    }
     async function renderAdmOvInner() {
       const body = document.getElementById("admOvBody"); if (!body) return;
       document.querySelectorAll(".adm-ov-tab").forEach(b => { b.className = "adm-ov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold " + (b.dataset.t === aovTab ? "bg-[#4A332A] text-white" : "bg-[#EFE0C3] text-[#4A332A]"); });
@@ -2565,6 +2702,7 @@ function purgeDemoProv() {
       if (aovTab === "complaints") { await renderAdmComplaints(body); return; }
       if (aovTab === "incomplete") { await renderAdmIncomplete(body); return; }
       if (aovTab === "staff") { await renderAdmStaff(body); return; }
+      if (aovTab === "sales") { await renderAdmSales(body); return; }
       if (aovTab === "stores") { await renderAdmStores(body); return; }
       if (aovTab === "activity") { await renderAdmActivity(body); return; }
       const spec = (isModUser() ? MOD_RPC : AOV_RPC)[aovTab];
