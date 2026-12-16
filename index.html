@@ -2585,6 +2585,7 @@ function purgeDemoProv() {
       const sold = products.filter(p => p.status === "sold");
       const published = products.filter(p => p.status === "published");
       const approvedStores = merchants.filter(m => m.verification_status === "approved" && m.is_available);
+      const rejectedButAvailableStores = merchants.filter(m => m.verification_status === "rejected" && m.is_available);
       const storesWithActivity = merchants.filter(m => {
         const a = activityByStore[m.id] || {};
         return Number(a.views || 0) + Number(a.contacts || 0) + Number(a.whatsapp || 0) > 0;
@@ -2618,10 +2619,13 @@ function purgeDemoProv() {
       const soldRows = sold.map(p => '<tr class="border-t border-[#E8DACA]"><td class="p-2 font-bold">' + esc(p.name || "-") + '</td><td class="p-2">' + esc(merchantLabel(merchantById[p.merchant_id])) + '</td><td class="p-2">' + aovN(p.price) + ' ' + esc(p.currency || "") + '</td><td class="p-2">' + aovD(p.updated_at || p.created_at) + '</td></tr>').join("");
       body.innerHTML =
         '<div class="space-y-4">' +
-          '<div class="p-3 rounded-2xl bg-[#FFF8E7] border border-[#C89D54]/40 text-xs text-[#735447]"><strong class="text-[#4A332A]">مهم: فرّقي بين مؤشرات النشاط والمبيعات الفعلية.</strong><p class="mt-1">حالة «معلّم كمباع» يحددها التاجر ولا تثبت الدفع أو التسليم. التفاعلات تعني مشاهدة متجر أو تواصلاً أو انتقالاً إلى واتساب، وليست طلبات مؤكدة.</p></div>' +
+          '<div class="p-3 rounded-2xl bg-[#FFF8E7] border border-[#C89D54]/40 text-xs text-[#735447]"><strong class="text-[#4A332A]">مهم: فرّقي بين مؤشرات النشاط والمبيعات الفعلية.</strong><p class="mt-1">حالة «معلّم كمباع» يحددها التاجر ولا تثبت الدفع أو التسليم. التفاعلات تعني مشاهدة متجر أو تواصلاً أو انتقالاً إلى واتساب، وليست طلبات مؤكدة.</p>
+            + (rejectedButAvailableStores.length ? '<p class="mt-2 font-bold text-rose-800">تنبيه بيانات: ' + aovN(rejectedButAvailableStores.length) + ' متاجر حالتها مرفوضة رغم أن is_available = true. هذا تعارض بين حقلَي الحالة والتوفر؛ لم أغيّر بياناتها. راجعيها قبل أي حملة أو اعتماد.</p>' : '')
+          + '</div>';' +
           '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">' +
             card("إجمالي المتاجر", aovN(merchants.length), "المعتمدة والمتوقفة والمعلقة") +
             card("متاجر معتمدة ومتاحة", aovN(approvedStores.length)) +
+            card("متاجر مرفوضة لكن متاحة بالحقل", aovN(rejectedButAvailableStores.length), "تعارض بيانات يحتاج مراجعة") +
             card("متاجر لها تفاعل مسجل", aovN(storesWithActivity.length)) +
             card("متاجر بلا تفاعل", aovN(merchants.length - storesWithActivity.length)) +
             card("إجمالي المنتجات", aovN(products.length)) +
