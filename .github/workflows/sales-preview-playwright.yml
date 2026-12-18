@@ -18,7 +18,7 @@ on:
         description: Preview URL (defaults to the sales-management branch alias)
         required: false
         type: string
-        default: "https://sudanesetouch-git-sales-management-rery1986-2759.vercel.app"
+        default: "https://sudanesetouch-4qmx4v8fl-rery1986-2759.vercel.app"
 
 permissions:
   contents: read
@@ -57,7 +57,7 @@ jobs:
       - name: Run Preview preflight and authenticated UI tests
         shell: bash
         env:
-          SALES_PREVIEW_URL: ${{ inputs.preview_url || vars.SALES_PREVIEW_URL || 'https://sudanesetouch-git-sales-management-rery1986-2759.vercel.app' }}
+          SALES_PREVIEW_URL: ${{ inputs.preview_url || vars.SALES_PREVIEW_URL || 'https://sudanesetouch-4qmx4v8fl-rery1986-2759.vercel.app' }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           SALES_ADMIN_EMAIL: ${{ secrets.SALES_ADMIN_EMAIL }}
           SALES_ADMIN_PASSWORD: ${{ secrets.SALES_ADMIN_PASSWORD }}
