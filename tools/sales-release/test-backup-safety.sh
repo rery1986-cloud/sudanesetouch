@@ -57,7 +57,7 @@ printf 'BACKUP PRODUCTION\n%s\n' "$URI" |
 if ! compgen -G "$OUT/*/database.dump" >/dev/null; then
   echo "FAIL: backup dump file was not created; sanitized script output follows:" >&2
   sed "s/$DUMMY_SECRET/[REDACTED]/g" "$TMP/backup.stdout" >&2
-  find "$OUT" -maxdepth 3 -type f -printf '%p (%s bytes)\\n" >&2
+  find "$OUT" -maxdepth 3 -type f -print >&2
   exit 1
 fi
 [[ -s "$OUT"/*/SHA256SUMS ]]
