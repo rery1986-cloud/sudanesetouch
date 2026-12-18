@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout sales-management
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: sales-management
           persist-credentials: false
@@ -80,7 +80,7 @@ jobs:
 
       - name: Upload test log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: sales-release-postgres-log-${{ github.run_id }}
           path: sales-release-postgres.log
