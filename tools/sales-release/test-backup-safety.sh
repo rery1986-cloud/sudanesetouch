@@ -60,7 +60,8 @@ if ! compgen -G "$OUT/*/database.dump" >/dev/null; then
   find "$OUT" -maxdepth 3 -type f -print >&2
   exit 1
 fi
-[[ -s "$OUT"/*/SHA256SUMS ]]
+CHECKSUM_FILE="$(find "$OUT" -mindepth 2 -maxdepth 2 -type f -name SHA256SUMS -size +0c -print -quit)"
+[[ -n "$CHECKSUM_FILE" ]]
 ! grep -R -F "$DUMMY_SECRET" "$TMP/backup.stdout" "$OUT"
 PASSFILE_PATH="$(cat "$TEST_PASSFILE_CAPTURE")"
 [[ ! -e "$PASSFILE_PATH" ]]
