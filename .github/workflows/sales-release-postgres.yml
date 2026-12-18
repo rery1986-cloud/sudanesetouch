@@ -60,6 +60,12 @@ jobs:
           print("PASS: shell scripts and embedded Python parse")
           PY
 
+      - name: Run backup and Storage credential-handling smoke tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash tools/sales-release/test-backup-safety.sh
+
       - name: Run isolated PostgreSQL 17 migrations and SQL integration tests
         shell: bash
         run: |
