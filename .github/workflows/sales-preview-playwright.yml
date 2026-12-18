@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sales-preview-playwright-\${{ github.ref }}
+  group: sales-preview-playwright-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -56,14 +56,14 @@ jobs:
       - name: Run Preview preflight and authenticated UI tests
         shell: bash
         env:
-          SALES_PREVIEW_URL: \${{ inputs.preview_url || vars.SALES_PREVIEW_URL || 'https://sudanesetouch-git-sales-management-rery1986-2759.vercel.app' }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: \${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-          SALES_ADMIN_EMAIL: \${{ secrets.SALES_ADMIN_EMAIL }}
-          SALES_ADMIN_PASSWORD: \${{ secrets.SALES_ADMIN_PASSWORD }}
-          SALES_MERCHANT1_EMAIL: \${{ secrets.SALES_MERCHANT1_EMAIL }}
-          SALES_MERCHANT1_PASSWORD: \${{ secrets.SALES_MERCHANT1_PASSWORD }}
-          SALES_MERCHANT2_EMAIL: \${{ secrets.SALES_MERCHANT2_EMAIL }}
-          SALES_MERCHANT2_PASSWORD: \${{ secrets.SALES_MERCHANT2_PASSWORD }}
+          SALES_PREVIEW_URL: ${{ inputs.preview_url || vars.SALES_PREVIEW_URL || 'https://sudanesetouch-git-sales-management-rery1986-2759.vercel.app' }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          SALES_ADMIN_EMAIL: ${{ secrets.SALES_ADMIN_EMAIL }}
+          SALES_ADMIN_PASSWORD: ${{ secrets.SALES_ADMIN_PASSWORD }}
+          SALES_MERCHANT1_EMAIL: ${{ secrets.SALES_MERCHANT1_EMAIL }}
+          SALES_MERCHANT1_PASSWORD: ${{ secrets.SALES_MERCHANT1_PASSWORD }}
+          SALES_MERCHANT2_EMAIL: ${{ secrets.SALES_MERCHANT2_EMAIL }}
+          SALES_MERCHANT2_PASSWORD: ${{ secrets.SALES_MERCHANT2_PASSWORD }}
         run: |
           set -Eeuo pipefail
           NODE_PATH="$RUNNER_TEMP/sales-playwright/node_modules" \
