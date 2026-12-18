@@ -93,9 +93,9 @@ jobs:
       - name: Execute encrypted backup or restore
         shell: bash
         env:
-          OPERATION: ${{ inputs.operation }}
-          CONFIRMATION: ${{ inputs.confirmation }}
-          BACKUP_OBJECT_KEY: ${{ inputs.backup_object_key }}
+          OPERATION: ${{ steps.request.outputs.operation }}
+          CONFIRMATION: ${{ steps.request.outputs.confirmation }}
+          BACKUP_OBJECT_KEY: ${{ steps.request.outputs.backup_object_key }}
           SALES_PRODUCTION_DATABASE_URL: ${{ secrets.SALES_PRODUCTION_DATABASE_URL }}
           SALES_PRODUCTION_S3_ENDPOINT: ${{ secrets.SALES_PRODUCTION_S3_ENDPOINT }}
           SALES_PRODUCTION_S3_ACCESS_KEY_ID: ${{ secrets.SALES_PRODUCTION_S3_ACCESS_KEY_ID }}
