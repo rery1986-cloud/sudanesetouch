@@ -53,7 +53,6 @@ BEGIN
   IF (history->>'total_count')::integer <> 1 THEN RAISE EXCEPTION 'Merchant history should contain exactly its own sale'; END IF;
 END $$;
 
--- Verify row-level isolation under the authenticated role, not as the database owner.
 DO $$ DECLARE n integer; BEGIN
   SELECT count(*) INTO n FROM public.sales_orders;
   IF n <> 1 THEN RAISE EXCEPTION 'Merchant 1 should see exactly one order, saw %', n; END IF;
@@ -67,11 +66,10 @@ DO $$ DECLARE n integer; h jsonb; BEGIN
   IF (h->>'total_count')::integer <> 0 THEN RAISE EXCEPTION 'Merchant 2 history leaked merchant 1 sale'; END IF;
 END $$;
 
--- Only the synthetic platform admin can confirm and report.
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',true);
 DO $$
 DECLARE
-  oid uuid := '00000000-0000-0000-0000-000000000000';
+  oid uuid;
   confirmation jsonb;
   report jsonb;
   catalog jsonb;
@@ -83,7 +81,9 @@ BEGIN
   IF (report->>'total_count')::integer <> 1 THEN RAISE EXCEPTION 'Admin report did not include confirmed sale'; END IF;
   IF (report->'by_currency'->0->>'gross_sales')::numeric <> 35 THEN RAISE EXCEPTION 'Admin report gross sales mismatch'; END IF;
   catalog := public.admin_sales_catalog('stores',NULL,NULL,'SAR',NULL,'units',20,0);
-  IF (catalog->>'total_count')::integer <> 1 THEN RAISE EXCEPTION 'Catalog should contain only the store with confirmed sales'; END IF;
+  IF (catalog->>'total_count')::integer <> 2 OR (catalog->'rows'->0->>'units')::integer <> 5 THEN
+    RAISE EXCEPTION 'Admin catalog did not rank the selling store first';
+  END IF;
 END $$;
 
 RESET ROLE;

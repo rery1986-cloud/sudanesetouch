@@ -28,6 +28,7 @@ trap cleanup EXIT INT TERM
 
 echo "إنشاء PostgreSQL محلي معزول (network=none)، بلا منافذ منشورة وبلا أي اتصال خارجي..."
 docker run -d --name "$NAME" --network none --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=512m \
+  -v "$ROOT:/workspace:ro" -w /workspace \
   -e POSTGRES_PASSWORD='local-only-test-password' -e POSTGRES_DB=sales_test "$IMAGE" >/dev/null
 for _ in $(seq 1 60); do
   if docker exec "$NAME" pg_isready -U postgres -d sales_test >/dev/null 2>&1; then break; fi
@@ -36,16 +37,13 @@ done
 docker exec "$NAME" pg_isready -U postgres -d sales_test >/dev/null
 
 echo "تهيئة قاعدة الاختبار الوهمية..."
-docker exec -i "$NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d sales_test < tools/sales-release/fixture.sql
+docker exec -i "$NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d sales_test -f /workspace/tools/sales-release/fixture.sql
 
 for f in "${MIGRATIONS[@]}"; do
   echo "تطبيق $f"
-  docker exec -i "$NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d sales_test -f "/workspace/$f" 2>/dev/null && continue
-  # Files are mounted read-only at /workspace; rerun with the host path mount if this script's root path differs.
-  echo "فشل تطبيق $f. راجعي مخرجات PostgreSQL أعلاه." >&2
-  exit 1
+  docker exec "$NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d sales_test -f "/workspace/$f"
 done
 
 echo "تشغيل اختبارات التكامل..."
-docker exec -i "$NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d sales_test < tools/sales-release/sales-integration.sql
+docker exec -i "$NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d sales_test -f /workspace/tools/sales-release/sales-integration.sql
 echo "اكتملت اختبارات SQL على PostgreSQL محلي مؤقت. سيُحذف الحاوي تلقائياً."

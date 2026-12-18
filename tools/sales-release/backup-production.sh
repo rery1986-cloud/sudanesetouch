@@ -20,14 +20,17 @@ mkdir -p "$OUT"
 chmod 700 "$OUT"
 PASSFILE="$(mktemp)"
 META="$(mktemp)"
-cleanup() { unset DB_URI; rm -f "$PASSFILE" "$META"; }
+URI_FILE="$(mktemp)"
+cleanup() { unset DB_URI; rm -f "$PASSFILE" "$META" "$URI_FILE"; }
 trap cleanup EXIT INT TERM
-chmod 600 "$PASSFILE" "$META"
+chmod 600 "$PASSFILE" "$META" "$URI_FILE"
+printf '%s' "$DB_URI" > "$URI_FILE"
+unset DB_URI
 
-# Parse the secret URI in memory; write only a mode-600 .pgpass file.
-printf '%s' "$DB_URI" | python3 - "$PASSFILE" >"$META" <<'PY'
+python3 - "$URI_FILE" "$PASSFILE" "$SUPABASE_PROJECT_REF" >"$META" <<'PY'
 import sys, urllib.parse
-uri=sys.stdin.read()
+uri=open(sys.argv[1],encoding="utf-8").read()
+expected=sys.argv[3]
 u=urllib.parse.urlsplit(uri)
 if u.scheme not in ("postgres","postgresql") or not u.hostname or not u.username or not u.password:
     raise SystemExit("Invalid PostgreSQL URI; no credentials were written.")
@@ -37,12 +40,14 @@ host=u.hostname
 port=u.port or 5432
 db=dec(u.path.lstrip("/")) or "postgres"
 user=dec(u.username)
-with open(sys.argv[1],"w",encoding="utf-8") as f:
+if expected not in host and expected not in user:
+    raise SystemExit("Connection target does not identify the configured production project; refusing to continue.")
+with open(sys.argv[2],"w",encoding="utf-8") as f:
     f.write(":".join(esc(x) for x in (host,port,db,user,dec(u.password)))+"\n")
 print(host); print(port); print(db); print(user)
 PY
+rm -f "$URI_FILE"
 mapfile -t CONN < "$META"
-unset DB_URI
 [[ "${#CONN[@]}" -eq 4 ]] || { echo "تعذر تحليل الاتصال." >&2; exit 2; }
 export PGPASSFILE="$PASSFILE"
 export PGCONNECT_TIMEOUT=15
@@ -62,7 +67,7 @@ pg_restore --list "$DEST" > "$OUT/restore-list.txt"
   printf 'project_ref=%s\n' "$SUPABASE_PROJECT_REF"
   printf 'backup_utc=%s\n' "$(date -u +%FT%TZ)"
   printf 'pg_dump_version='; pg_dump --version
-  printf 'dump_scope=database schemas excluding Supabase-managed auth/storage/realtime/extensions and listed managed schemas\n'
+  printf 'dump_scope=database excluding Supabase-managed auth/storage/realtime/extensions and listed managed schemas\n'
   printf 'auth_password_hashes=NOT EXPORTED\n'
   printf 'storage_objects=NOT EXPORTED; use export-storage.sh separately\n'
   printf 'project_settings=NOT EXPORTED; follow STORAGE-AUTH-SETTINGS.md\n'

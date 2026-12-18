@@ -32,7 +32,7 @@ CREATE TABLE public.products (
   currency text NOT NULL DEFAULT 'SAR',
   status text NOT NULL DEFAULT 'published'
 );
-CREATE TABLE public.service_providers (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES auth.users(id));
+CREATE TABLE public.service_providers (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES auth.users(id), display_name text NOT NULL DEFAULT 'Provider fixture');
 CREATE TABLE public.service_offers (id uuid PRIMARY KEY, provider_id uuid NOT NULL REFERENCES public.service_providers(id));
 CREATE TABLE public.bookings (id uuid PRIMARY KEY);
 CREATE TABLE public.customers (id uuid PRIMARY KEY);
