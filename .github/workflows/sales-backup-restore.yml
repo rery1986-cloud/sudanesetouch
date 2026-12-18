@@ -1,6 +1,12 @@
 name: Sales production backup and isolated restore
 
 on:
+  push:
+    branches:
+      - sales-management
+    paths:
+      - "tools/sales-release/requests/backup.txt"
+      - "tools/sales-release/requests/restore.txt"
   workflow_dispatch:
     inputs:
       operation:
@@ -38,6 +44,40 @@ jobs:
         with:
           ref: sales-management
           persist-credentials: false
+
+      - name: Read explicit manual request
+        id: request
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_OPERATION: ${{ inputs.operation }}
+          INPUT_CONFIRMATION: ${{ inputs.confirmation }}
+          INPUT_BACKUP_OBJECT_KEY: ${{ inputs.backup_object_key }}
+        run: |
+          set -Eeuo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            operation="$INPUT_OPERATION"
+            confirmation="$INPUT_CONFIRMATION"
+            object_key="$INPUT_BACKUP_OBJECT_KEY"
+          elif [[ -f tools/sales-release/requests/backup.txt && ! -f tools/sales-release/requests/restore.txt ]]; then
+            operation=backup
+            confirmation="$(cat tools/sales-release/requests/backup.txt)"
+            object_key=""
+          elif [[ -f tools/sales-release/requests/restore.txt && ! -f tools/sales-release/requests/backup.txt ]]; then
+            operation=restore
+            mapfile -t request_lines < tools/sales-release/requests/restore.txt
+            confirmation="${request_lines[0]:-}"
+            object_key="${request_lines[1]:-}"
+          else
+            echo "Create exactly one request file: backup.txt or restore.txt." >&2
+            exit 2
+          fi
+          [[ "$operation" == backup || "$operation" == restore ]] || { echo "Invalid operation." >&2; exit 2; }
+          if [[ "$operation" == backup ]]; then [[ "$confirmation" == "BACKUP PRODUCTION" ]] || { echo "Backup confirmation mismatch." >&2; exit 2; }; fi
+          if [[ "$operation" == restore ]]; then
+            [[ "$confirmation" == "RESTORE TO ISOLATED TEST" && "$object_key" == sales-management/* && "$object_key" != *".."* ]] || { echo "Restore request must contain the exact confirmation and a valid backup object key." >&2; exit 2; }
+          fi
+          printf 'operation=%s\\nconfirmation=%s\\nbackup_object_key=%s\\n' "$operation" "$confirmation" "$object_key" >> "$GITHUB_OUTPUT"
 
       - name: Install backup tools
         shell: bash
