@@ -2552,7 +2552,7 @@ function purgeDemoProv() {
       const body = document.getElementById("admOvBody"); if (!body) return;
       document.querySelectorAll(".adm-ov-tab").forEach(b => { b.className = "adm-ov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold " + (b.dataset.t === aovTab ? "bg-[#4A332A] text-white" : "bg-[#EFE0C3] text-[#4A332A]"); });
       body.textContent = "جاري التحميل...";
-      if (aovTab === "sales") { if (window.LamsaSalesManagement) { await window.LamsaSalesManagement.renderAdminSales(body); } else { body.textContent = "Sales module unavailable."; } return; }
+      if (aovTab === "sales") { if (window.LamsaSalesManagement) { await window.LamsaSalesManagement.renderAdminSales(body, supabaseClient); } else { body.textContent = "Sales module unavailable."; } return; }
       if (aovTab === "product-review") { await renderAdmProductReview(body); return; }
       if (aovTab === "summary") {
         const r = await supabaseClient.rpc("admin_overview");

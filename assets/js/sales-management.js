@@ -43,9 +43,9 @@
       return '<tr class="border-b border-[#E8DACA]"><td class="p-2">' + safe(TYPE[r.sale_type] || r.sale_type) + '</td><td class="p-2">' + safe(STATUS[r.status] || r.status) + '</td><td class="p-2">' + n(r.quantity) + '</td><td class="p-2">' + n(r.unit_price) + '</td><td class="p-2 font-bold">' + n(r.total_amount) + '</td><td class="p-2">' + safe(r.currency || "") + '</td><td class="p-2 whitespace-nowrap">' + safe(date(r.sale_at)) + '</td></tr>';
     }).join("") + '</tbody></table></div>';
   }
-  async function load(from, to) {
-    if (!window.supabaseClient) throw new Error("اتصال Supabase غير متاح");
-    var result = await window.supabaseClient.rpc("admin_sales_dashboard", { p_from: from || null, p_to: to || null });
+  async function load(client, from, to, offset) {
+    if (!client) throw new Error("اتصال Supabase غير متاح");
+    var result = await client.rpc("admin_sales_dashboard_v2", { p_from: from || null, p_to: to || null, p_limit: 1000, p_offset: offset || 0 });
     if (result.error) throw result.error;
     loaded = result.data || { summary: {}, latest: [] };
     return loaded;
@@ -53,7 +53,7 @@
   function dateRange(body) {
     return '<div class="flex flex-wrap items-end gap-2 mb-4"><label class="text-xs font-bold text-[#4A332A]">من<input id="salesFrom" type="date" class="block mt-1 px-3 py-2 rounded-xl bg-white border" /></label><label class="text-xs font-bold text-[#4A332A]">إلى<input id="salesTo" type="date" class="block mt-1 px-3 py-2 rounded-xl bg-white border" /></label><button id="salesRefresh" type="button" class="px-4 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">تحديث</button><button id="salesExport" type="button" class="px-4 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">تصدير CSV</button></div>';
   }
-  async function renderAdminSales(body) {
+  async function renderAdminSales(body, client) {
     body.innerHTML = '<div class="space-y-4"><h2 class="text-lg font-extrabold text-[#4A332A]">💰 المبيعات – سجل العمليات</h2><p class="text-xs text-[#735447]">يعرض هذا القسم عمليات البيع المسجلة يدوياً، ولا يعتبر مشاهدة المنتج أو ضغط واتساب أو حالة «تم البيع» عملية مالية.</p>' + dateRange(body) + '<div id="salesSummary" class="grid grid-cols-2 md:grid-cols-4 gap-2">جاري التحميل...</div><div class="p-4 rounded-2xl bg-white border border-[#E8DACA]"><h3 class="font-bold text-[#4A332A] mb-3">آخر العمليات</h3><div id="salesRows">جاري التحميل...</div></div></div>';
     var from = function () { var v = document.getElementById("salesFrom").value; return v ? new Date(v + "T00:00:00").toISOString() : null; };
     var to = function () { var v = document.getElementById("salesTo").value; return v ? new Date(v + "T00:00:00").getTime() + 86400000 : null; };
@@ -61,8 +61,8 @@
       var summary = document.getElementById("salesSummary"), rows = document.getElementById("salesRows");
       summary.textContent = "جاري التحميل..."; rows.textContent = "جاري التحميل...";
       try {
-        var data = await load(from(), to() ? new Date(to()).toISOString() : null), s = data.summary || {}, latest = Array.isArray(data.latest) ? data.latest : [];
-        summary.innerHTML = card("العمليات المؤكدة", s.confirmed_operations) + card("قيمة المبيعات", s.gross_sales) + card("القطع المباعة", s.units_sold) + card("المتاجر التي حققت مبيعات", s.selling_stores) + card("المنتجات المباعة", s.sold_products) + card("مبيعات المنتجات", s.product_sales) + card("مبيعات الخدمات", s.service_sales) + card("بانتظار التأكيد", s.pending_operations);
+        var data = await load(client, from(), to() ? new Date(to()).toISOString() : null, 0), groups = Array.isArray(data.by_currency) ? data.by_currency : [], latest = Array.isArray(data.rows) ? data.rows : [];
+        summary.innerHTML = groups.length ? groups.map(function (g) { return card("عمليات مؤكدة — " + (g.currency || ""), g.operations) + card("قيمة المبيعات — " + (g.currency || ""), g.gross_sales); }).join("") + card("إجمالي السجلات", data.total_count) : card("إجمالي السجلات", data.total_count);
         rows.innerHTML = rowsTable(latest);
       } catch (e) { showError(rows, "تعذر تحميل سجل المبيعات: " + (e.message || e)); summary.textContent = "تعذر التحميل"; }
     }
