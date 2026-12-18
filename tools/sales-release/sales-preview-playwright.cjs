@@ -16,7 +16,7 @@ function report(s) { summary.push(s); console.log(s); }
 function fail(s) { failures.push(s); console.error('FAIL: ' + s); }
 function writeSummary() {
   const fs = require('node:fs'), p = process.env.GITHUB_STEP_SUMMARY;
-  if (p) fs.appendFileSync(p, '# Sales Preview Playwright\\n\\n' + '| Check | Status |\\n|---|---|\\n' + '| Preview preflight | ' + statuses.preflight + ' |\\n' + '| Admin login | ' + statuses.admin + ' |\\n' + '| Merchant 1 login | ' + statuses.merchant1 + ' |\\n' + '| Merchant 2 login | ' + statuses.merchant2 + ' |\\n' + '| Sales workflow | ' + statuses.sales + ' |\\n\\n' + summary.map(s => '- ' + s).join('\\n') + '\\n\\n' + (failures.length ? '## Failures\\n' + failures.map(s => '- ' + s).join('\\n') : 'No recorded failures.') + '\\n');
+  if (p) fs.appendFileSync(p, '# Sales Preview Playwright\n\n' + '| Check | Status |\n|---|---|\n' + '| Preview preflight | ' + statuses.preflight + ' |\n' + '| Admin login | ' + statuses.admin + ' |\n' + '| Merchant 1 login | ' + statuses.merchant1 + ' |\n' + '| Merchant 2 login | ' + statuses.merchant2 + ' |\n' + '| Sales workflow | ' + statuses.sales + ' |\n\n' + summary.map(s => '- ' + s).join('\n') + '\n\n' + (failures.length ? '## Failures\n' + failures.map(s => '- ' + s).join('\n') : 'No recorded failures.') + '\n');
 }
 async function main() {
   const parsedBase = new URL(BASE_URL);
