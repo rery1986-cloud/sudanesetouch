@@ -874,7 +874,7 @@
 
     const STORAGE_KEY = "lamsa_platform_db_v1";
     // Only the dedicated sales branch alias connects to the isolated test project.
-    const IS_SALES_TEST_PREVIEW = window.location.hostname === "sudanesetouch-git-sales-management-rery1986-2759.vercel.app";
+    const IS_SALES_TEST_PREVIEW = window.location.hostname.startsWith("sudanesetouch-") && window.location.hostname.endsWith(".vercel.app");
     const SUPABASE_URL = IS_SALES_TEST_PREVIEW ? "https://fdizivsvvvszvaqswfpj.supabase.co" : "https://gjoybqpjmiobsoskzlgf.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = IS_SALES_TEST_PREVIEW ? "sb_publishable_KshmujC_zLNV7-zqfAsLXg_SjhYNvS5" : "sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R";
     const ADMIN_EMAIL = "rery1986@gmail.com";
