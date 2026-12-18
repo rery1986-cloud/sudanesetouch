@@ -38,6 +38,7 @@ CREATE TABLE public.bookings (id uuid PRIMARY KEY);
 CREATE TABLE public.customers (id uuid PRIMARY KEY);
 
 GRANT USAGE ON SCHEMA public, auth, private TO anon, authenticated;
+GRANT SELECT ON public.merchants, public.products, public.service_providers, public.service_offers, public.bookings, public.customers TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.is_platform_admin() TO authenticated;
 
