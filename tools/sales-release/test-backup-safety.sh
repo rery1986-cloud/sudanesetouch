@@ -54,7 +54,12 @@ printf 'BACKUP PRODUCTION\n%s\n' "$URI" |
   env PATH="$TMP/bin:$PATH" SUPABASE_PROJECT_REF=gjoybqpjmiobsoskzlgf BACKUP_DIR="$OUT" \
   bash "$ROOT/tools/sales-release/backup-production.sh" > "$TMP/backup.stdout" 2>&1
 
-[[ -s "$OUT"/*/database.dump ]]
+if ! compgen -G "$OUT/*/database.dump" >/dev/null; then
+  echo "FAIL: backup dump file was not created; sanitized script output follows:" >&2
+  sed "s/$DUMMY_SECRET/[REDACTED]/g" "$TMP/backup.stdout" >&2
+  find "$OUT" -maxdepth 3 -type f -printf '%p (%s bytes)\\n" >&2
+  exit 1
+fi
 [[ -s "$OUT"/*/SHA256SUMS ]]
 ! grep -R -F "$DUMMY_SECRET" "$TMP/backup.stdout" "$OUT"
 PASSFILE_PATH="$(cat "$TEST_PASSFILE_CAPTURE")"
