@@ -29,7 +29,7 @@ trap cleanup EXIT INT TERM
 echo "إنشاء PostgreSQL محلي معزول (network=none)، بلا منافذ منشورة وبلا أي اتصال خارجي..."
 docker run -d --name "$NAME" --network none --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=512m \
   -v "$ROOT:/workspace:ro" -w /workspace \
-  -e POSTGRES_PASSWORD='local-only-test-password' -e POSTGRES_DB=sales_test "$IMAGE" >/dev/null
+  -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=sales_test "$IMAGE" >/dev/null
 for _ in $(seq 1 60); do
   if docker exec "$NAME" pg_isready -U postgres -d sales_test >/dev/null 2>&1; then break; fi
   sleep 1

@@ -12,13 +12,21 @@ pg_restore --list database.dump >/dev/null
 
 ## 2) استعادة قاعدة البيانات
 - جهّزي قاعدة اختبار جديدة وفارغة، مع مخططات/وظائف Supabase المطلوبة (خصوصاً `auth.uid()`) وامتدادات متوافقة.
-- لا تستخدمي URI الإنتاج. خذي URI اختبار منفصل من إعدادات مشروع الاختبار.
-- استعيدي إلى الاختبار فقط:
+- لا تستخدمي URI الإنتاج. استخدمي بيانات اتصال مشروع الاختبار فقط.
+- أنشئي ملف خدمة محلياً محمياً `~/.pg_service.conf` يحوي host وport وdbname وuser لمشروع الاختبار فقط، وملف `~/.pgpass` بصلاحية 600 لكلمة مرور الاختبار. لا تضعي كلمة المرور في سطر الأمر أو Git.
+- مثال بنية ملف الخدمة (استبدلي القيم بقيم مشروع الاختبار):
+  ```ini
+  [sales_restore_test]
+  host=db.TEST_PROJECT_REF.supabase.co
+  port=5432
+  dbname=postgres
+  user=postgres
+  sslmode=require
+  ```
+- اضبطي صلاحيات الملفات ثم استعيدي إلى الاختبار فقط:
   ```bash
-  read -s -p 'Test database URI: ' TEST_DATABASE_URL; echo
-  export TEST_DATABASE_URL
-  pg_restore --no-owner --no-acl --exit-on-error --dbname="$TEST_DATABASE_URL" database.dump
-  unset TEST_DATABASE_URL
+  chmod 600 ~/.pg_service.conf ~/.pgpass
+  PGSERVICEFILE="$HOME/.pg_service.conf" pg_restore --no-owner --no-acl --exit-on-error --dbname='service=sales_restore_test' database.dump
   ```
 - إذا ظهرت أخطاء لأن مخططات Supabase المستبعدة غير موجودة، جهّزي مشروع Supabase اختبارياً جديداً ثم أعيدي الاستعادة عليه؛ لا تتجاوزي الأخطاء بصمت.
 
