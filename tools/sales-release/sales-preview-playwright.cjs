@@ -17,8 +17,11 @@ function writeSummary() {
   if (p) fs.appendFileSync(p, '# Sales Preview Playwright\n\n' + summary.map(s => '- ' + s).join('\n') + '\n\n' + (failures.length ? '## Failures\n' + failures.map(s => '- ' + s).join('\n') : 'No recorded failures.') + '\n');
 }
 async function main() {
+  const parsedBase = new URL(BASE_URL);
+  assert.equal(parsedBase.protocol, 'https:', 'Sales UI tests require HTTPS.');
+  assert(/^sudanesetouch-[a-z0-9-]+\\.vercel\\.app$/i.test(parsedBase.hostname), 'Refusing to browse a non-Preview or non-project Vercel hostname.');
   const browser = await chromium.launch({ headless: true });
-  const errors = [], badResponses = [], productionAttempts = [];
+  const errors = [], badResponses = [], productionAttempts = [], unexpectedSupabaseAttempts = [];
   let saleRpcCalls = 0;
   const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   const context = await browser.newContext({
@@ -37,6 +40,7 @@ async function main() {
   await page.route('**/*', async route => {
     const u = new URL(route.request().url());
     if (u.hostname === PROD_HOST) { productionAttempts.push(u.pathname); await route.abort('blockedbyclient'); return; }
+    if (u.hostname.endsWith('.supabase.co') && u.hostname !== TEST_HOST) { unexpectedSupabaseAttempts.push(u.hostname + u.pathname); await route.abort('blockedbyclient'); return; }
     if (u.hostname === 'wa.me' || u.hostname.endsWith('.whatsapp.com')) { await route.abort('blockedbyclient'); return; }
     await route.continue();
   });
@@ -64,6 +68,7 @@ async function main() {
     const selectedUrl = previewHost.startsWith('sudanesetouch-') && previewHost.endsWith('.vercel.app') ? urls[1] : urls[2];
     assert.equal(new URL(selectedUrl).hostname, TEST_HOST, 'Unsafe Preview Supabase target: ' + new URL(selectedUrl).hostname);
     assert.equal(productionAttempts.length, 0, 'Browser attempted to contact production Supabase; request was blocked.');
+    assert.equal(unexpectedSupabaseAttempts.length, 0, 'Browser attempted to contact a Supabase project other than the approved test project: ' + unexpectedSupabaseAttempts.join(' | '));
     report('Preview reachable: HTTP ' + response.status() + ' at ' + new URL(BASE_URL).hostname + '.');
     report('Supabase target verified as isolated test project ' + TEST_HOST + '; production host is blocked by the test guard.');
     const wa = page.locator('a[href*="wa.me"], a[href*="whatsapp.com"]');
@@ -151,6 +156,7 @@ async function main() {
     report('Merchant 2 login succeeded; Merchant 1 sale is not visible in Merchant 2 history.');
     await merchant1.close(); await admin.close(); await merchant2.close();
     assert.equal(productionAttempts.length, 0, 'Production Supabase requests were attempted and blocked.');
+    assert.equal(unexpectedSupabaseAttempts.length, 0, 'Unexpected Supabase requests were blocked: ' + unexpectedSupabaseAttempts.join(' | '));
     assert.equal(errors.length, 0, 'JavaScript errors: ' + errors.join(' | '));
     assert.equal(badResponses.length, 0, 'HTTP errors: ' + badResponses.join(' | '));
     report('JavaScript/page errors: 0; app/Supabase HTTP errors: 0.');
