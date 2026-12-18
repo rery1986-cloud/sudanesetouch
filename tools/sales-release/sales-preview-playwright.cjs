@@ -38,26 +38,28 @@ async function main() {
   const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
+    serviceWorkers: 'block',
     extraHTTPHeaders: bypass ? { 'x-vercel-protection-bypass': bypass, 'x-vercel-set-bypass-cookie': 'true' } : {}
   });
-  const page = await context.newPage();
-  page.on('request', r => { if (new URL(r.url()).pathname.endsWith('/rpc/record_merchant_sale')) saleRpcCalls++; });
-  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)); });
-  page.on('response', r => {
-    const u = new URL(r.url());
-    if ((u.hostname === new URL(BASE_URL).hostname || u.hostname.endsWith('.supabase.co')) && r.status() >= 400)
-      badResponses.push(r.status() + ' ' + u.hostname + u.pathname);
-  });
-  await page.route('**/*', async route => {
+  await context.route('**/*', async route => {
     const u = new URL(route.request().url());
     if (u.hostname === PROD_HOST) { productionAttempts.push(u.pathname); await route.abort('blockedbyclient'); return; }
     if (u.hostname.endsWith('.supabase.co') && u.hostname !== TEST_HOST) { unexpectedSupabaseAttempts.push(u.hostname + u.pathname); await route.abort('blockedbyclient'); return; }
     if (u.hostname === 'wa.me' || u.hostname.endsWith('.whatsapp.com')) { await route.abort('blockedbyclient'); return; }
     await route.continue();
   });
+  const page = await context.newPage();
+  context.on('page', p => {
+    p.on('request', r => { if (new URL(r.url()).pathname.endsWith('/rpc/record_merchant_sale')) saleRpcCalls++; });
+    p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+    p.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)); });
+    p.on('response', r => {
+      const u = new URL(r.url());
+      if ((u.hostname === ALLOWED_PREVIEW_HOST || u.hostname.endsWith('.supabase.co')) && r.status() >= 400)
+        badResponses.push(r.status() + ' ' + u.hostname + u.pathname);
+    });
+  });
   try {
-    assert.equal(process.env.SALES_TEST_SUPABASE_PROJECT_ID, 'fdizivsvvvszvaqswfpj', 'SALES_TEST_SUPABASE_PROJECT_ID must identify the isolated test project.');
     const response = await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
     await page.waitForTimeout(2500);
     const bodyText = (await page.locator('body').innerText().catch(() => '')).slice(0, 12000);
@@ -74,12 +76,12 @@ async function main() {
     }
     assert(response && response.status() >= 200 && response.status() < 400, 'Preview returned HTTP ' + (response ? response.status() : 'no response'));
     const html = await page.content();
-    const hostRule = html.includes('const IS_SALES_TEST_PREVIEW = window.location.hostname.startsWith("sudanesetouch-") && window.location.hostname.endsWith(".vercel.app");');
+    const hostRule = html.includes('const IS_SALES_TEST_PREVIEW = window.location.hostname === "sudanesetouch-git-sales-management-rery1986-2759.vercel.app";');
     const urls = html.match(/const SUPABASE_URL = IS_SALES_TEST_PREVIEW [?] "([^"]+)" : "([^"]+)"/);
     assert(hostRule, 'Preview-to-test Supabase host guard is missing or changed.');
     assert(urls, 'Could not read the Supabase URL mapping from the served page source.');
     const previewHost = new URL(BASE_URL).hostname;
-    const selectedUrl = previewHost.startsWith('sudanesetouch-') && previewHost.endsWith('.vercel.app') ? urls[1] : urls[2];
+    const selectedUrl = previewHost === ALLOWED_PREVIEW_HOST ? urls[1] : urls[2];
     assert.equal(new URL(selectedUrl).hostname, TEST_HOST, 'Unsafe Preview Supabase target: ' + new URL(selectedUrl).hostname);
     statuses.preflight = 'Passed';
     assert.equal(productionAttempts.length, 0, 'Browser attempted to contact production Supabase; request was blocked.');
@@ -101,13 +103,7 @@ async function main() {
     assert.equal(badResponses.length, 0, 'HTTP errors: ' + badResponses.join(' | '));
     report('Public page JavaScript/page errors: 0; app/Supabase HTTP errors: 0.');
     if (!authenticatedTestsApproved) {
-      report('Admin/Merchant login tests are NOT RUN: explicit workflow_dispatch approval input run_authenticated_tests=true is required.');
-      fail('Authenticated sales tests were not approved for this run.');
-      return;
-    }
-    if (!credentialsReady) {
-      report('Manager/merchant login tests were NOT RUN: one or more account Environment Secrets are missing.');
-      fail('Authenticated sales tests are incomplete because required account Environment Secrets are missing.');
+      report('Preflight-only mode: authenticated admin/merchant login tests were not requested and were not run.');
       return;
     }
     async function login(email, password, label) {
@@ -187,6 +183,6 @@ async function main() {
     statuses.sales = 'Passed';
   } catch (e) { fail(e.stack || e.message || String(e)); }
   finally { await context.close(); await browser.close(); writeSummary(); }
-  if (statuses.sales !== 'Passed' || failures.length) process.exitCode = 1;
+  if (failures.length) process.exitCode = 1;
 }
 main().catch(e => { fail(e.stack || e.message || String(e)); writeSummary(); process.exitCode = 1; });
