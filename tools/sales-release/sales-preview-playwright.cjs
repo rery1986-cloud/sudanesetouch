@@ -19,12 +19,14 @@ function writeSummary() {
 async function main() {
   const browser = await chromium.launch({ headless: true });
   const errors = [], badResponses = [], productionAttempts = [];
+  let saleRpcCalls = 0;
   const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     extraHTTPHeaders: bypass ? { 'x-vercel-protection-bypass': bypass, 'x-vercel-set-bypass-cookie': 'true' } : {}
   });
   const page = await context.newPage();
+  page.on('request', r => { if (new URL(r.url()).pathname.endsWith('/rpc/record_merchant_sale')) saleRpcCalls++; });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)); });
   page.on('response', r => {
@@ -99,7 +101,7 @@ async function main() {
     await merchantSalesLink.click();
     await merchant1.locator('[data-sale-form]').waitFor({ state: 'visible', timeout: 30000 });
     const productSelect = merchant1.locator('[data-sale-form] select[name="product"]').first();
-    const productValue = await productSelect.locator('option').nth(1).getAttribute('value');
+    const productValue = await productSelect.locator('option').first().getAttribute('value');
     assert(productValue, 'Merchant 1 has no eligible test product.');
     await productSelect.selectOption(productValue);
     await merchant1.locator('[data-sale-form] input[name="quantity"]').first().fill('1');
