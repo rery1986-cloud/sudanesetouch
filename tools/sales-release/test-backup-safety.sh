@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+trap 'rc=$?; echo "FAIL: credential smoke test stopped at line $LINENO (exit $rc)" >&2; exit "$rc"' ERR
 set +x
 umask 077
 
@@ -62,6 +63,7 @@ PASSFILE_PATH="$(cat "$TEST_PASSFILE_CAPTURE")"
   cd "$OUT"/*
   sha256sum -c SHA256SUMS >/dev/null
 )
+echo "PASS: synthetic PostgreSQL backup flow kept credentials out of output and removed its temporary passfile."
 
 STORAGE_OUT="$TMP/storage"
 printf 'EXPORT STORAGE\nDUMMY-S3-ACCESS\nDUMMY-S3-SECRET\n' |
@@ -77,5 +79,6 @@ STORAGE_DIR="$(find "$STORAGE_OUT" -mindepth 1 -maxdepth 1 -type d -name 'storag
   sha256sum -c SHA256SUMS >/dev/null
   ! grep -q 'SHA256SUMS' SHA256SUMS
 )
+echo "PASS: synthetic Storage export kept credentials out of output and checksums are valid."
 
 echo "PASS: backup/storage secret-handling smoke tests (synthetic credentials only; no real backup or cloud access)."
