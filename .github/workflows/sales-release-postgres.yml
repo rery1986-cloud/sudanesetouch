@@ -54,9 +54,10 @@ jobs:
           from pathlib import Path
           source = Path("tools/sales-release/backup-production.sh").read_text()
           marker = "python3 - "
-          start = source.index("<<'PY'\\n") + len("<<'PY'\\n")
-          end = source.index("\\nPY\\n", start)
-          ast.parse(source[start:end], filename="backup-production.sh embedded Python")
+          lines = source.splitlines()
+          start = next(i for i, line in enumerate(lines) if line.endswith("<<'PY'")) + 1
+          end = next(i for i in range(start, len(lines)) if lines[i] == "PY")
+          ast.parse("\\n".join(lines[start:end]), filename="backup-production.sh embedded Python")
           print("PASS: shell scripts and embedded Python parse")
           PY
 
