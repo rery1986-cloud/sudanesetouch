@@ -9,6 +9,8 @@ on:
       - "assets/js/sales-management.js"
       - "tools/sales-release/sales-preview-playwright.cjs"
       - ".github/workflows/sales-preview-playwright.yml"
+      - ".github/workflows/sales-release-postgres.yml"
+      - ".github/workflows/sales-backup-restore.yml"
   workflow_dispatch:
     inputs:
       preview_url:
