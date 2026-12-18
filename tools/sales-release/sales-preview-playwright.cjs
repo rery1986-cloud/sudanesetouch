@@ -4,15 +4,16 @@ const { chromium } = require('playwright');
 const BASE_URL = process.env.SALES_PREVIEW_URL || 'https://sudanesetouch-git-sales-management-rery1986-2759.vercel.app';
 const TEST_HOST = 'fdizivsvvvszvaqswfpj.supabase.co';
 const PROD_HOST = 'gjoybqpjmiobsoskzlgf.supabase.co';
-const PREVIEW_HOST_RE = /^sudanesetouch-[a-z0-9-]+\.vercel\.app$/i;
+const ALLOWED_PREVIEW_HOST = 'sudanesetouch-git-sales-management-rery1986-2759.vercel.app';
 const statuses = { preflight: 'Failed', admin: 'Not Run', merchant1: 'Not Run', merchant2: 'Not Run', sales: 'Not Run' };
 const summary = [], failures = [];
 const authenticatedTestsApproved = process.env.SALES_RUN_AUTHENTICATED_TESTS === 'true';
-const credentialsReady = [
-  process.env.SALES_ADMIN_EMAIL, process.env.SALES_ADMIN_PASSWORD,
-  process.env.SALES_MERCHANT1_EMAIL, process.env.SALES_MERCHANT1_PASSWORD,
-  process.env.SALES_MERCHANT2_EMAIL, process.env.SALES_MERCHANT2_PASSWORD
-].every(Boolean);
+const REQUIRED_AUTH_SECRETS = [
+  'VERCEL_AUTOMATION_BYPASS_SECRET', 'SALES_TEST_SUPABASE_PROJECT_ID',
+  'SALES_ADMIN_EMAIL', 'SALES_ADMIN_PASSWORD',
+  'SALES_MERCHANT1_EMAIL', 'SALES_MERCHANT1_PASSWORD',
+  'SALES_MERCHANT2_EMAIL', 'SALES_MERCHANT2_PASSWORD'
+];
 function report(s) { summary.push(s); console.log(s); }
 function fail(s) { failures.push(s); console.error('FAIL: ' + s); }
 function writeSummary() {
@@ -22,7 +23,15 @@ function writeSummary() {
 async function main() {
   const parsedBase = new URL(BASE_URL);
   assert.equal(parsedBase.protocol, 'https:', 'Sales UI tests require HTTPS.');
-  assert(PREVIEW_HOST_RE.test(parsedBase.hostname), 'Refusing to browse a non-Preview or non-project Vercel hostname.');
+  assert.equal(parsedBase.hostname, ALLOWED_PREVIEW_HOST, 'Refusing to browse anything except the sales-management Preview alias.');
+  assert.equal(parsedBase.port, '', 'Unexpected Preview URL port.');
+  assert.equal(parsedBase.username, '', 'Credential-bearing Preview URLs are forbidden.');
+  assert.equal(parsedBase.password, '', 'Credential-bearing Preview URLs are forbidden.');
+  assert.equal(process.env.SALES_TEST_SUPABASE_PROJECT_ID, 'fdizivsvvvszvaqswfpj', 'SALES_TEST_SUPABASE_PROJECT_ID must identify the isolated test project.');
+  if (authenticatedTestsApproved) {
+    const missing = REQUIRED_AUTH_SECRETS.filter(name => !process.env[name] || !String(process.env[name]).trim());
+    assert.equal(missing.length, 0, 'Authenticated tests blocked: required Environment Secrets are missing or empty: ' + missing.join(', '));
+  }
   const browser = await chromium.launch({ headless: true });
   const errors = [], badResponses = [], productionAttempts = [], unexpectedSupabaseAttempts = [];
   let saleRpcCalls = 0;
