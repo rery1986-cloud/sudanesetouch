@@ -31,17 +31,24 @@ python3 - "$URI_FILE" "$PASSFILE" "$SUPABASE_PROJECT_REF" >"$META" <<'PY'
 import sys, urllib.parse
 uri=open(sys.argv[1],encoding="utf-8").read()
 expected=sys.argv[3]
-u=urllib.parse.urlsplit(uri)
-if u.scheme not in ("postgres","postgresql") or not u.hostname or not u.username or not u.password:
+try:
+    u=urllib.parse.urlsplit(uri)
+    host=u.hostname
+    port=u.port or 5432
+except ValueError:
+    raise SystemExit("Invalid PostgreSQL URI; no credentials were written.")
+if u.scheme not in ("postgres","postgresql") or not host or not u.username or not u.password:
     raise SystemExit("Invalid PostgreSQL URI; no credentials were written.")
 def dec(v): return urllib.parse.unquote(v or "")
 def esc(v): return str(v).replace("\\","\\\\").replace(":","\\:")
-host=u.hostname
-port=u.port or 5432
 db=dec(u.path.lstrip("/")) or "postgres"
 user=dec(u.username)
-if expected not in host and expected not in user:
+direct_host="db."+expected+".supabase.co"
+pooler_user="postgres."+expected
+if host != direct_host and not (host.endswith(".pooler.supabase.com") and user == pooler_user):
     raise SystemExit("Connection target does not identify the configured production project; refusing to continue.")
+if any("\n" in value or "\r" in value for value in (host,str(port),db,user,dec(u.password))):
+    raise SystemExit("Invalid PostgreSQL URI fields; no credentials were written.")
 with open(sys.argv[2],"w",encoding="utf-8") as f:
     f.write(":".join(esc(x) for x in (host,port,db,user,dec(u.password)))+"\n")
 print(host); print(port); print(db); print(user)
@@ -51,6 +58,7 @@ mapfile -t CONN < "$META"
 [[ "${#CONN[@]}" -eq 4 ]] || { echo "تعذر تحليل الاتصال." >&2; exit 2; }
 export PGPASSFILE="$PASSFILE"
 export PGCONNECT_TIMEOUT=15
+export PGSSLMODE=require
 DEST="$OUT/database.dump"
 
 echo "بدء النسخ إلى مجلد محلي محمي: $OUT"

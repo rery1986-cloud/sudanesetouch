@@ -37,7 +37,7 @@ for bucket in media chat-images receipts; do
 done
 (
   cd "$DEST"
-  find . -type f -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS
+  find . -type f ! -path './SHA256SUMS' -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS
 )
 chmod 600 "$DEST/SHA256SUMS"
 echo "اكتمل تصدير Storage إلى $DEST. تحققي من SHA256SUMS واحفظي المجلد على وسيط مشفر."
