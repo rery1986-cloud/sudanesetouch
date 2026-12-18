@@ -49,7 +49,7 @@ async function main() {
     await route.continue();
   });
   const page = await context.newPage();
-  context.on('page', p => {
+  const attachPageObservers = p => {
     p.on('request', r => { if (new URL(r.url()).pathname.endsWith('/rpc/record_merchant_sale')) saleRpcCalls++; });
     p.on('pageerror', e => errors.push('pageerror: ' + e.message));
     p.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)); });
@@ -58,7 +58,9 @@ async function main() {
       if ((u.hostname === ALLOWED_PREVIEW_HOST || u.hostname.endsWith('.supabase.co')) && r.status() >= 400)
         badResponses.push(r.status() + ' ' + u.hostname + u.pathname);
     });
-  });
+  };
+  attachPageObservers(page);
+  context.on('page', attachPageObservers);
   try {
     const response = await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
     await page.waitForTimeout(2500);
