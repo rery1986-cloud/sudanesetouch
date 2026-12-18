@@ -18,7 +18,7 @@ on:
         description: Preview URL (defaults to the sales-management branch alias)
         required: false
         type: string
-        default: "https://sudanesetouch-a7syls45i-rery1986-2759.vercel.app"
+        default: "https://sudanesetouch-git-sales-management-rery1986-2759.vercel.app"
 
 permissions:
   contents: read
