@@ -1,0 +1,190 @@
+name: Sales production backup and isolated restore
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Choose backup or restore
+        required: true
+        type: choice
+        options:
+          - backup
+          - restore
+      confirmation:
+        description: Type BACKUP PRODUCTION or RESTORE TO ISOLATED TEST exactly
+        required: true
+        type: string
+      backup_object_key:
+        description: Required for restore; exact encrypted object key in the private backup bucket
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sales-production-backup-restore
+  cancel-in-progress: false
+
+jobs:
+  backup-restore:
+    name: Encrypted backup or isolated restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: sales-backup
+    steps:
+      - name: Checkout sales-management
+        uses: actions/checkout@v6
+        with:
+          ref: sales-management
+          persist-credentials: false
+
+      - name: Install backup tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y age rclone
+          command -v docker
+          command -v aws
+          age --version
+          rclone version
+
+      - name: Execute encrypted backup or restore
+        shell: bash
+        env:
+          OPERATION: \${{ inputs.operation }}
+          CONFIRMATION: \${{ inputs.confirmation }}
+          BACKUP_OBJECT_KEY: \${{ inputs.backup_object_key }}
+          SALES_PRODUCTION_DATABASE_URL: \${{ secrets.SALES_PRODUCTION_DATABASE_URL }}
+          SALES_PRODUCTION_S3_ENDPOINT: \${{ secrets.SALES_PRODUCTION_S3_ENDPOINT }}
+          SALES_PRODUCTION_S3_ACCESS_KEY_ID: \${{ secrets.SALES_PRODUCTION_S3_ACCESS_KEY_ID }}
+          SALES_PRODUCTION_S3_SECRET_ACCESS_KEY: \${{ secrets.SALES_PRODUCTION_S3_SECRET_ACCESS_KEY }}
+          SALES_BACKUP_AGE_RECIPIENT: \${{ secrets.SALES_BACKUP_AGE_RECIPIENT }}
+          SALES_BACKUP_AGE_IDENTITY: \${{ secrets.SALES_BACKUP_AGE_IDENTITY }}
+          SALES_BACKUP_S3_BUCKET: \${{ secrets.SALES_BACKUP_S3_BUCKET }}
+          SALES_BACKUP_KMS_KEY_ID: \${{ secrets.SALES_BACKUP_KMS_KEY_ID }}
+          AWS_ACCESS_KEY_ID: \${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: \${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: \${{ secrets.AWS_REGION }}
+          SALES_RESTORE_TEST_PROJECT_REF: \${{ secrets.SALES_RESTORE_TEST_PROJECT_REF }}
+          SALES_RESTORE_TEST_DATABASE_URL: \${{ secrets.SALES_RESTORE_TEST_DATABASE_URL }}
+          SALES_RESTORE_TEST_S3_ENDPOINT: \${{ secrets.SALES_RESTORE_TEST_S3_ENDPOINT }}
+          SALES_RESTORE_TEST_S3_ACCESS_KEY_ID: \${{ secrets.SALES_RESTORE_TEST_S3_ACCESS_KEY_ID }}
+          SALES_RESTORE_TEST_S3_SECRET_ACCESS_KEY: \${{ secrets.SALES_RESTORE_TEST_S3_SECRET_ACCESS_KEY }}
+        run: |
+          set -Eeuo pipefail
+          set +x
+          umask 077
+          WORK="$(mktemp -d "$RUNNER_TEMP/sales-backup.XXXXXX")"
+          trap 'rm -rf "$WORK"' EXIT INT TERM
+          mkdir -p "$WORK/db" "$WORK/storage"
+
+          parse_db_uri() {
+            local uri_env="$1" expected_ref="$2" output="$3"
+            python3 - "$expected_ref" "$output" <<'PY'
+          import os, sys, shlex, urllib.parse
+          expected, output = sys.argv[1], sys.argv[2]
+          uri = os.environ.get("DB_URI", "")
+          try:
+              u = urllib.parse.urlsplit(uri)
+              host, port = u.hostname, u.port or 5432
+              user, password = urllib.parse.unquote(u.username or ""), urllib.parse.unquote(u.password or "")
+              database = urllib.parse.unquote((u.path or "").lstrip("/")) or "postgres"
+          except Exception:
+              raise SystemExit("Invalid database URI; refusing to continue.")
+          direct = host == "db." + expected + ".supabase.co"
+          pooler = bool(host and host.endswith(".pooler.supabase.com") and user == "postgres." + expected)
+          if u.scheme not in ("postgres", "postgresql") or not host or not user or not password or not (direct or pooler):
+              raise SystemExit("Database URI does not match the explicitly configured project ref.")
+          values = {"PGHOST":host,"PGPORT":str(port),"PGDATABASE":database,"PGUSER":user,"PGPASSWORD":password,"PGSSLMODE":"require","PGCONNECT_TIMEOUT":"15"}
+          with open(output,"w",encoding="utf-8") as f:
+              for k,v in values.items(): f.write("export "+k+"="+shlex.quote(v)+"\n")
+          PY
+          }
+
+          if [[ "$OPERATION" == "backup" ]]; then
+            [[ "$CONFIRMATION" == "BACKUP PRODUCTION" ]] || { echo "Confirmation mismatch; no backup started." >&2; exit 2; }
+            [[ -n "$SALES_PRODUCTION_DATABASE_URL" && -n "$SALES_PRODUCTION_S3_ENDPOINT" && -n "$SALES_PRODUCTION_S3_ACCESS_KEY_ID" && -n "$SALES_PRODUCTION_S3_SECRET_ACCESS_KEY" ]] || { echo "Missing production DB/Storage secrets in the sales-backup environment." >&2; exit 2; }
+            [[ -n "$SALES_BACKUP_AGE_RECIPIENT" && -n "$SALES_BACKUP_S3_BUCKET" && -n "$SALES_BACKUP_KMS_KEY_ID" && -n "$AWS_ACCESS_KEY_ID" && -n "$AWS_SECRET_ACCESS_KEY" && -n "$AWS_REGION" ]] || { echo "Missing encrypted backup destination or encryption secrets." >&2; exit 2; }
+            export DB_URI="$SALES_PRODUCTION_DATABASE_URL"
+            parse_db_uri DB_URI "gjoybqpjmiobsoskzlgf" "$WORK/db.env"
+            unset DB_URI
+            source "$WORK/db.env"
+            docker run --rm --network host \
+              -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT \
+              -v "$WORK/db:/backup" postgres:17-alpine \
+              pg_dump --no-owner --no-acl --format=custom --verbose \
+                --exclude-schema=auth --exclude-schema=storage --exclude-schema=realtime \
+                --exclude-schema=extensions --exclude-schema=graphql --exclude-schema=graphql_public \
+                --exclude-schema=vault --exclude-schema=cron --exclude-schema=net \
+                --exclude-schema=supabase_migrations --exclude-schema=supabase_functions \
+                --file=/backup/database.dump
+            chmod 600 "$WORK/db/database.dump"
+            unset PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD PGSSLMODE PGCONNECT_TIMEOUT
+            export RCLONE_CONFIG_ST_TYPE=s3
+            export RCLONE_CONFIG_ST_PROVIDER=Other
+            export RCLONE_CONFIG_ST_ENV_AUTH=false
+            export RCLONE_CONFIG_ST_ACCESS_KEY_ID="$SALES_PRODUCTION_S3_ACCESS_KEY_ID"
+            export RCLONE_CONFIG_ST_SECRET_ACCESS_KEY="$SALES_PRODUCTION_S3_SECRET_ACCESS_KEY"
+            export RCLONE_CONFIG_ST_ENDPOINT="$SALES_PRODUCTION_S3_ENDPOINT"
+            export RCLONE_CONFIG_ST_ACL=private
+            for bucket in media chat-images receipts; do
+              mkdir -p "$WORK/storage/$bucket"
+              rclone copy "st:$bucket" "$WORK/storage/$bucket" --config /dev/null --s3-no-check-bucket --log-level ERROR
+            done
+            unset RCLONE_CONFIG_ST_ACCESS_KEY_ID RCLONE_CONFIG_ST_SECRET_ACCESS_KEY
+            printf 'project_ref=gjoybqpjmiobsoskzlgf\nbackup_utc=%s\ndatabase=PostgreSQL 17 custom dump; Supabase-managed schemas excluded\nstorage_buckets=media,chat-images,receipts\nauth_password_hashes=not exported\n' "$(date -u +%FT%TZ)" > "$WORK/manifest.txt"
+            (cd "$WORK" && find db storage -type f -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+            chmod 600 "$WORK/manifest.txt" "$WORK/SHA256SUMS"
+            tar -C "$WORK" -czf "$WORK/sales-backup.tar.gz" db storage manifest.txt SHA256SUMS
+            age -r "$SALES_BACKUP_AGE_RECIPIENT" -o "$WORK/sales-backup.tar.gz.age" "$WORK/sales-backup.tar.gz"
+            KEY="sales-management/$(date -u +%Y%m%dT%H%M%SZ)/sales-backup.tar.gz.age"
+            aws s3 cp "$WORK/sales-backup.tar.gz.age" "s3://$SALES_BACKUP_S3_BUCKET/$KEY" \
+              --sse aws:kms --sse-kms-key-id "$SALES_BACKUP_KMS_KEY_ID" --no-progress
+            echo "Encrypted database and Storage backup uploaded to the private KMS-encrypted backup bucket."
+            echo "Backup object key: $KEY"
+            echo "No GitHub Actions artifact was created; temporary runner files will be deleted."
+          elif [[ "$OPERATION" == "restore" ]]; then
+            [[ "$CONFIRMATION" == "RESTORE TO ISOLATED TEST" ]] || { echo "Confirmation mismatch; no restore started." >&2; exit 2; }
+            [[ "$BACKUP_OBJECT_KEY" == sales-management/* && "$BACKUP_OBJECT_KEY" != *".."* ]] || { echo "Provide a valid sales-management backup object key." >&2; exit 2; }
+            [[ -n "$SALES_BACKUP_AGE_IDENTITY" && -n "$SALES_BACKUP_S3_BUCKET" && -n "$AWS_ACCESS_KEY_ID" && -n "$AWS_SECRET_ACCESS_KEY" && -n "$AWS_REGION" ]] || { echo "Missing backup decryption or download secrets." >&2; exit 2; }
+            [[ -n "$SALES_RESTORE_TEST_PROJECT_REF" && -n "$SALES_RESTORE_TEST_DATABASE_URL" && -n "$SALES_RESTORE_TEST_S3_ENDPOINT" && -n "$SALES_RESTORE_TEST_S3_ACCESS_KEY_ID" && -n "$SALES_RESTORE_TEST_S3_SECRET_ACCESS_KEY" ]] || { echo "Missing dedicated isolated restore-target secrets." >&2; exit 2; }
+            [[ "$SALES_RESTORE_TEST_PROJECT_REF" != "gjoybqpjmiobsoskzlgf" && "$SALES_RESTORE_TEST_PROJECT_REF" != "fdizivsvvvszvaqswfpj" ]] || { echo "Restore target must be a dedicated project, not production or the active UI-test project." >&2; exit 2; }
+            aws s3 cp "s3://$SALES_BACKUP_S3_BUCKET/$BACKUP_OBJECT_KEY" "$WORK/sales-backup.tar.gz.age" --no-progress
+            printf '%s' "$SALES_BACKUP_AGE_IDENTITY" > "$WORK/age-identity.txt"
+            chmod 600 "$WORK/age-identity.txt"
+            age -d -i "$WORK/age-identity.txt" -o "$WORK/sales-backup.tar.gz" "$WORK/sales-backup.tar.gz.age"
+            tar -C "$WORK" -xzf "$WORK/sales-backup.tar.gz"
+            (cd "$WORK" && sha256sum -c SHA256SUMS)
+            docker run --rm --network host postgres:17-alpine pg_restore --list "$WORK/db/database.dump" >/dev/null
+            export DB_URI="$SALES_RESTORE_TEST_DATABASE_URL"
+            parse_db_uri DB_URI "$SALES_RESTORE_TEST_PROJECT_REF" "$WORK/db.env"
+            unset DB_URI
+            source "$WORK/db.env"
+            TABLES="$(docker run --rm --network host -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE postgres:17-alpine psql -Atqc "select count(*) from pg_tables where schemaname in ('public','private')")"
+            [[ "$TABLES" == "0" ]] || { echo "Restore target is not empty (public/private tables exist); refusing to overwrite it." >&2; exit 2; }
+            docker run --rm --network host \
+              -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT \
+              -v "$WORK/db:/backup" postgres:17-alpine \
+              pg_restore --no-owner --no-acl --exit-on-error --dbname="$PGDATABASE" /backup/database.dump
+            unset PGHOST PGPORT PGDATABASE PGUSER PGPASSWORD PGSSLMODE PGCONNECT_TIMEOUT
+            export RCLONE_CONFIG_ST_TYPE=s3
+            export RCLONE_CONFIG_ST_PROVIDER=Other
+            export RCLONE_CONFIG_ST_ENV_AUTH=false
+            export RCLONE_CONFIG_ST_ACCESS_KEY_ID="$SALES_RESTORE_TEST_S3_ACCESS_KEY_ID"
+            export RCLONE_CONFIG_ST_SECRET_ACCESS_KEY="$SALES_RESTORE_TEST_S3_SECRET_ACCESS_KEY"
+            export RCLONE_CONFIG_ST_ENDPOINT="$SALES_RESTORE_TEST_S3_ENDPOINT"
+            export RCLONE_CONFIG_ST_ACL=private
+            for bucket in media chat-images receipts; do
+              rclone lsf "st:$bucket" --config /dev/null --s3-no-check-bucket --log-level ERROR > "$WORK/$bucket-target-list.txt"
+              [[ ! -s "$WORK/$bucket-target-list.txt" ]] || { echo "Restore target Storage bucket $bucket is not empty; refusing to overwrite it." >&2; exit 2; }
+              rclone copy "$WORK/storage/$bucket" "st:$bucket" --config /dev/null --s3-no-check-bucket --log-level ERROR
+            done
+            unset RCLONE_CONFIG_ST_ACCESS_KEY_ID RCLONE_CONFIG_ST_SECRET_ACCESS_KEY
+            echo "Restore completed to the dedicated non-production project. Database dump and Storage checksums passed; target was empty before restore."
+            echo "Auth users/password hashes and project settings are not included in this workflow."
+          else
+            echo "Unknown operation; choose backup or restore." >&2
+            exit 2
+          fi
