@@ -1284,6 +1284,7 @@
       const inlineImageError = '<div data-image-error class="hidden mt-1 p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800"></div>';
       if (!profPhone.error) prof.contact_phone = profPhone.data || "";
       const sold = rows.filter(x => x.status === "sold");
+
       const productCards = rows.map(p => { const ml = moderationLatest[p.id]; const statusBadge = p.status === "pending_review" ? ' <span class="inline-block px-2 py-0.5 rounded-full bg-[#FFF1C7] text-[#8A641E] text-[11px]">قيد المراجعة</span>' : p.status === "rejected" ? ' <span class="inline-block px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px]">يحتاج تعديلاً</span>' : p.status === "sold" ? ' <span class="text-[11px] text-emerald-700">✅ تم البيع</span>' : ""; const moderationNote = p.status === "rejected" && ml ? '<div class="p-2 rounded-xl bg-rose-50 text-rose-800 text-[11px]">' + (ml.reason ? '<strong>سبب الرفض: ' + esc(ml.reason) + '</strong>' : '') + (ml.note ? '<div class="mt-1">ملاحظة الإدارة: ' + esc(ml.note) + '</div>' : '') + '</div>' : ""; return `<div class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-3 ${p.status !== "published" ? "opacity-70" : ""}">
         ${p.image_url ? `<img src="${esc(p.image_url)}" class="w-full h-40 object-cover rounded-xl" />` : ""}
         <div class="font-extrabold text-sm text-[#4A332A]">${esc(p.name)} ${window.audienceBadgeHtml ? window.audienceBadgeHtml(p) : ""}${statusBadge}</div>
@@ -8847,11 +8848,11 @@ function merchantDashboardView() {
 </script>
 <script src="assets/js/product-page.js"></script>
 <script src="assets/js/audience.js"></script>
+  <script src="assets/js/sales-management.js"></script>
   <link rel="stylesheet" href="assets/css/bottom-nav.css" />
   <script src="assets/js/legal-text.js"></script>
   <script src="assets/js/terms-consent.js"></script>
   <script src="assets/js/support-tickets.js"></script>
-  <script src="assets/js/sales-management.js"></script>
   <script src="assets/js/private-section.js"></script>
   <script src="assets/js/bottom-nav.js"></script>
 </body>
