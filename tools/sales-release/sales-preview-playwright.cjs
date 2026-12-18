@@ -6,6 +6,7 @@ const TEST_HOST = 'fdizivsvvvszvaqswfpj.supabase.co';
 const PROD_HOST = 'gjoybqpjmiobsoskzlgf.supabase.co';
 const PREVIEW_HOST_RE = /^sudanesetouch-[a-z0-9-]+\.vercel\.app$/i;
 const statuses = { preflight: 'Failed', admin: 'Not Run', merchant1: 'Not Run', merchant2: 'Not Run', sales: 'Not Run' };
+const summary = [], failures = [];
 const credentialsReady = [
   process.env.SALES_ADMIN_EMAIL, process.env.SALES_ADMIN_PASSWORD,
   process.env.SALES_MERCHANT1_EMAIL, process.env.SALES_MERCHANT1_PASSWORD,
@@ -14,8 +15,8 @@ const credentialsReady = [
 function report(s) { summary.push(s); console.log(s); }
 function fail(s) { failures.push(s); console.error('FAIL: ' + s); }
 function writeSummary() {
-  if (p) fs.appendFileSync(p, '# Sales Preview Playwright\n\n' + '| Check | Status |\n|---|---|\n' + '| Preview preflight | ' + statuses.preflight + ' |\n' + '| Admin login | ' + statuses.admin + ' |\n' + '| Merchant 1 login | ' + statuses.merchant1 + ' |\n' + '| Merchant 2 login | ' + statuses.merchant2 + ' |\n' + '| Sales workflow | ' + statuses.sales + ' |\n\n' + summary.map(s => '- ' + s).join('\n') + '\n\n' + (failures.length ? '## Failures\n' + failures.map(s => '- ' + s).join('\n') : 'No recorded failures.') + '\n');
-  if (p) fs.appendFileSync(p, '# Sales Preview Playwright\n\n' + summary.map(s => '- ' + s).join('\n') + '\n\n' + (failures.length ? '## Failures\n' + failures.map(s => '- ' + s).join('\n') : 'No recorded failures.') + '\n');
+  const fs = require('node:fs'), p = process.env.GITHUB_STEP_SUMMARY;
+  if (p) fs.appendFileSync(p, '# Sales Preview Playwright\\n\\n' + '| Check | Status |\\n|---|---|\\n' + '| Preview preflight | ' + statuses.preflight + ' |\\n' + '| Admin login | ' + statuses.admin + ' |\\n' + '| Merchant 1 login | ' + statuses.merchant1 + ' |\\n' + '| Merchant 2 login | ' + statuses.merchant2 + ' |\\n' + '| Sales workflow | ' + statuses.sales + ' |\\n\\n' + summary.map(s => '- ' + s).join('\\n') + '\\n\\n' + (failures.length ? '## Failures\\n' + failures.map(s => '- ' + s).join('\\n') : 'No recorded failures.') + '\\n');
 }
 async function main() {
   const parsedBase = new URL(BASE_URL);
