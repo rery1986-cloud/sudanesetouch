@@ -12,6 +12,11 @@ on:
       - "tools/sales-release/backup-production.sh"
       - "tools/sales-release/export-storage.sh"
       - "tools/sales-release/test-backup-safety.sh"
+      - "tools/sales-release/sales-preview-playwright.cjs"
+      - "assets/js/sales-management.js"
+      - "index.html"
+      - ".github/workflows/sales-backup-restore.yml"
+      - ".github/workflows/sales-preview-playwright.yml"
       - ".github/workflows/sales-release-postgres.yml"
   workflow_dispatch:
 
