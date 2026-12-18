@@ -1,6 +1,17 @@
 \set ON_ERROR_STOP on
 BEGIN;
 -- All test activity is synthetic and rolled back at the end.
+DO $ BEGIN
+  IF has_function_privilege('authenticated','public.record_sales_order(text,text,text,text,uuid,uuid,uuid,uuid,text,timestamptz,text,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'Legacy direct order RPC must remain unavailable to authenticated';
+  END IF;
+  IF has_function_privilege('anon','public.record_merchant_sale(uuid,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'Anonymous users must not capture sales';
+  END IF;
+  IF NOT has_function_privilege('authenticated','public.record_merchant_sale(uuid,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated merchants must be able to capture sales';
+  END IF;
+END $;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',true);
 
