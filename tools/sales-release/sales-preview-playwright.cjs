@@ -37,14 +37,6 @@ async function main() {
   await page.route('**/*', async route => {
     const u = new URL(route.request().url());
     if (u.hostname === PROD_HOST) { productionAttempts.push(u.pathname); await route.abort('blockedbyclient'); return; }
-    if (route.request().isNavigationRequest() && u.origin === new URL(BASE_URL).origin && u.pathname === '/') {
-      const response = await route.fetch();
-      const body = await response.text();
-      const needle = 'const supabaseClient = window.supabase?.createClient(SUPABASE_URL,';
-      const injected = body.replace(needle, 'window.__salesSelectedSupabaseUrl = SUPABASE_URL; const supabaseClient = window.supabase?.createClient(SUPABASE_URL,');
-      await route.fulfill({ response, body: injected });
-      return;
-    }
     if (u.hostname === 'wa.me' || u.hostname.endsWith('.whatsapp.com')) { await route.abort('blockedbyclient'); return; }
     await route.continue();
   });
@@ -62,8 +54,13 @@ async function main() {
       return;
     }
     assert(response && response.status() >= 200 && response.status() < 400, 'Preview returned HTTP ' + (response ? response.status() : 'no response'));
-    const selectedUrl = await page.evaluate(() => window.__salesSelectedSupabaseUrl || null);
-    assert(selectedUrl, 'Could not read the Supabase URL selected by the Preview page.');
+    const html = await page.content();
+    const hostRule = html.match(/const IS_SALES_TEST_PREVIEW\\s*=\\s*([^;]+);/);
+    const urls = html.match(/const SUPABASE_URL\\s*=\\s*IS_SALES_TEST_PREVIEW\\s*\\?\\s*"([^"]+)"\\s*:\\s*"([^"]+)"/);
+    assert(hostRule && /startsWith\\("sudanesetouch-"\\)/.test(hostRule[1]) && /endsWith\\("\\.vercel\\.app"\\)/.test(hostRule[1]), 'Preview-to-test Supabase host guard is missing or changed.');
+    assert(urls, 'Could not read the Supabase URL mapping from the served page source.');
+    const previewHost = new URL(BASE_URL).hostname;
+    const selectedUrl = previewHost.startsWith('sudanesetouch-') && previewHost.endsWith('.vercel.app') ? urls[1] : urls[2];
     assert.equal(new URL(selectedUrl).hostname, TEST_HOST, 'Unsafe Preview Supabase target: ' + new URL(selectedUrl).hostname);
     assert.equal(productionAttempts.length, 0, 'Browser attempted to contact production Supabase; request was blocked.');
     report('Preview reachable: HTTP ' + response.status() + ' at ' + new URL(BASE_URL).hostname + '.');
