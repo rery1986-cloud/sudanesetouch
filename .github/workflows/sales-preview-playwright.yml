@@ -1,0 +1,68 @@
+name: Sales Preview Playwright
+
+on:
+  push:
+    branches:
+      - sales-management
+    paths:
+      - "index.html"
+      - "assets/js/sales-management.js"
+      - "tools/sales-release/sales-preview-playwright.cjs"
+      - ".github/workflows/sales-preview-playwright.yml"
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: Preview URL (defaults to the sales-management branch alias)
+        required: false
+        type: string
+        default: "https://sudanesetouch-git-sales-management-rery1986-2759.vercel.app"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sales-preview-playwright-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playwright:
+    name: Preview preflight and sales role isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout sales-management
+        uses: actions/checkout@v6
+        with:
+          ref: sales-management
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Install Playwright Chromium
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/sales-playwright"
+          cd "$RUNNER_TEMP/sales-playwright"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run Preview preflight and authenticated UI tests
+        shell: bash
+        env:
+          SALES_PREVIEW_URL: \${{ inputs.preview_url || vars.SALES_PREVIEW_URL || 'https://sudanesetouch-git-sales-management-rery1986-2759.vercel.app' }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: \${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          SALES_ADMIN_EMAIL: \${{ secrets.SALES_ADMIN_EMAIL }}
+          SALES_ADMIN_PASSWORD: \${{ secrets.SALES_ADMIN_PASSWORD }}
+          SALES_MERCHANT1_EMAIL: \${{ secrets.SALES_MERCHANT1_EMAIL }}
+          SALES_MERCHANT1_PASSWORD: \${{ secrets.SALES_MERCHANT1_PASSWORD }}
+          SALES_MERCHANT2_EMAIL: \${{ secrets.SALES_MERCHANT2_EMAIL }}
+          SALES_MERCHANT2_PASSWORD: \${{ secrets.SALES_MERCHANT2_PASSWORD }}
+        run: |
+          set -Eeuo pipefail
+          NODE_PATH="$RUNNER_TEMP/sales-playwright/node_modules" \
+            node tools/sales-release/sales-preview-playwright.cjs
