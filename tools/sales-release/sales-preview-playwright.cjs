@@ -71,6 +71,9 @@ async function main() {
       await page.waitForTimeout(1000);
       report('WhatsApp contact navigation was intercepted; it did not trigger a sale registration.');
     } else report('No WhatsApp contact link was present on the public landing view; initial load triggered no sale registration.');
+    assert.equal(errors.length, 0, 'JavaScript/page errors: ' + errors.join(' | '));
+    assert.equal(badResponses.length, 0, 'HTTP errors: ' + badResponses.join(' | '));
+    report('Public page JavaScript/page errors: 0; app/Supabase HTTP errors: 0.');
     if (!credentialsReady) {
       report('Manager/merchant login tests SKIPPED: configure SALES_ADMIN_EMAIL/PASSWORD, SALES_MERCHANT1_EMAIL/PASSWORD and SALES_MERCHANT2_EMAIL/PASSWORD in GitHub Secrets.');
       return;
@@ -119,11 +122,9 @@ async function main() {
     await admin.locator('#admOvBody [data-catalog]').waitFor({ state: 'visible', timeout: 30000 });
     const kind = admin.locator('#admOvBody [data-catalog] [data-kind]');
     await kind.selectOption('stores');
-    await admin.waitForTimeout(1200);
-    assert(/عدد النتائج/.test(await admin.locator('#admOvBody [data-catalog] [data-catalog-note]').innerText()), 'Store catalog did not return a result count.');
+    await admin.waitForFunction(() => /عدد النتائج/.test(document.querySelector('#admOvBody [data-catalog] [data-catalog-note]')?.textContent || ''), null, { timeout: 30000 });
     await kind.selectOption('products');
-    await admin.waitForTimeout(1200);
-    assert(/عدد النتائج/.test(await admin.locator('#admOvBody [data-catalog] [data-catalog-note]').innerText()), 'Product catalog did not return a result count.');
+    await admin.waitForFunction(() => /عدد النتائج/.test(document.querySelector('#admOvBody [data-catalog] [data-catalog-note]')?.textContent || ''), null, { timeout: 30000 });
     report('Admin login succeeded; sales tab, store catalog and product catalog loaded.');
     const pending = admin.locator('#admOvBody [data-sales-rows] article').filter({ hasText: saleNumber });
     await pending.waitFor({ state: 'visible', timeout: 30000 });
