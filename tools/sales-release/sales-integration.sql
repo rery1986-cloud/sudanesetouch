@@ -31,6 +31,9 @@ BEGIN
   IF coalesce((sale->>'replayed')::boolean,true) THEN RAISE EXCEPTION 'Expected first submission to be new'; END IF;
   IF (sale->>'total_amount')::numeric <> 35 THEN RAISE EXCEPTION 'Wrong total: %', sale->>'total_amount'; END IF;
   sale_id := (sale->>'id')::uuid;
+  IF NOT EXISTS (SELECT 1 FROM public.sales_orders WHERE id=sale_id AND status='pending_confirmation' AND source='whatsapp') THEN
+    RAISE EXCEPTION 'Captured merchant sale must remain pending confirmation';
+  END IF;
 
   replay := public.record_merchant_sale(k, jsonb_build_array(
     jsonb_build_object('product_id','20000000-0000-0000-0000-000000000001','quantity',2,'unit_price',10),
@@ -86,6 +89,11 @@ DECLARE
   catalog jsonb;
 BEGIN
   SELECT id INTO oid FROM public.sales_orders LIMIT 1;
+  report := public.admin_sales_reports(NULL,NULL,NULL,NULL,'SAR',NULL,25,0,false);
+  IF (report->>'total_count')::integer <> 1 THEN RAISE EXCEPTION 'Pending sale should remain visible in the review queue'; END IF;
+  IF (report->'by_currency'->0->>'operations')::integer <> 0 OR (report->'by_currency'->0->>'gross_sales')::numeric <> 0 THEN
+    RAISE EXCEPTION 'Pending sale was incorrectly counted as confirmed revenue';
+  END IF;
   confirmation := public.confirm_logged_sale(oid);
   IF NOT coalesce((confirmation->>'confirmed')::boolean,false) THEN RAISE EXCEPTION 'Admin confirmation failed'; END IF;
   report := public.admin_sales_reports(NULL,NULL,NULL,NULL,'SAR',NULL,25,0,false);
