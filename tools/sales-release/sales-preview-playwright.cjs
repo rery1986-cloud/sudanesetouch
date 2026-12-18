@@ -54,7 +54,7 @@ async function main() {
     const bodyText = (await page.locator('body').innerText().catch(() => '')).slice(0, 12000);
     const currentUrl = page.url();
     const protectedPage = [401, 403].includes(response && response.status()) ||
-      /vercel\\.com\\/(login|sso)|\\/_vercel\\/check/i.test(currentUrl) ||
+      /vercel\.com\/(login|sso)|\/_vercel\/check/i.test(currentUrl) ||
       /authentication required|vercel authentication|log in to vercel|deployment protection/i.test(bodyText);
     if (protectedPage) {
       statuses.preflight = 'Failed';
