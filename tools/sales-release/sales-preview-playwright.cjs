@@ -7,6 +7,7 @@ const PROD_HOST = 'gjoybqpjmiobsoskzlgf.supabase.co';
 const PREVIEW_HOST_RE = /^sudanesetouch-[a-z0-9-]+\.vercel\.app$/i;
 const statuses = { preflight: 'Failed', admin: 'Not Run', merchant1: 'Not Run', merchant2: 'Not Run', sales: 'Not Run' };
 const summary = [], failures = [];
+const authenticatedTestsApproved = process.env.SALES_RUN_AUTHENTICATED_TESTS === 'true';
 const credentialsReady = [
   process.env.SALES_ADMIN_EMAIL, process.env.SALES_ADMIN_PASSWORD,
   process.env.SALES_MERCHANT1_EMAIL, process.env.SALES_MERCHANT1_PASSWORD,
@@ -90,6 +91,11 @@ async function main() {
     assert.equal(errors.length, 0, 'JavaScript/page errors: ' + errors.join(' | '));
     assert.equal(badResponses.length, 0, 'HTTP errors: ' + badResponses.join(' | '));
     report('Public page JavaScript/page errors: 0; app/Supabase HTTP errors: 0.');
+    if (!authenticatedTestsApproved) {
+      report('Admin/Merchant login tests are NOT RUN: explicit workflow_dispatch approval input run_authenticated_tests=true is required.');
+      fail('Authenticated sales tests were not approved for this run.');
+      return;
+    }
     if (!credentialsReady) {
       report('Manager/merchant login tests were NOT RUN: one or more account Environment Secrets are missing.');
       fail('Authenticated sales tests are incomplete because required account Environment Secrets are missing.');
