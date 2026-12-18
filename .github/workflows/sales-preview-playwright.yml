@@ -40,6 +40,9 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Check Playwright script syntax
+        run: node --check tools/sales-release/sales-preview-playwright.cjs
+
       - name: Test Preview URL validation
         run: node --test tools/sales-release/test-sales-preview-url.cjs
 
