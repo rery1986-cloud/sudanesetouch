@@ -53,15 +53,17 @@ async function main() {
     const bodyText = (await page.locator('body').innerText().catch(() => '')).slice(0, 12000);
     const currentUrl = page.url();
     const protectedPage = [401, 403].includes(response && response.status()) ||
-      /vercel\.com\/(login|sso)|\/_vercel\/check/i.test(currentUrl) ||
+      /vercel\\.com\\/(login|sso)|\\/_vercel\\/check/i.test(currentUrl) ||
       /authentication required|vercel authentication|log in to vercel|deployment protection/i.test(bodyText);
+    if (protectedPage) {
       statuses.preflight = 'Failed';
       report('Preview blocked by Vercel SSO/Deployment Protection (HTTP ' + (response ? response.status() : 'unknown') + ').');
       report('Authenticated checks were not attempted. Configure VERCEL_AUTOMATION_BYPASS_SECRET as a GitHub Environment Secret.');
       fail('Preview preflight failed: Vercel SSO/Deployment Protection page detected.');
       return;
+    }
     assert(response && response.status() >= 200 && response.status() < 400, 'Preview returned HTTP ' + (response ? response.status() : 'no response'));
-    statuses.preflight = 'Passed';
+    const html = await page.content();
     const hostRule = html.includes('const IS_SALES_TEST_PREVIEW = window.location.hostname.startsWith("sudanesetouch-") && window.location.hostname.endsWith(".vercel.app");');
     const urls = html.match(/const SUPABASE_URL = IS_SALES_TEST_PREVIEW [?] "([^"]+)" : "([^"]+)"/);
     assert(hostRule, 'Preview-to-test Supabase host guard is missing or changed.');
@@ -69,6 +71,7 @@ async function main() {
     const previewHost = new URL(BASE_URL).hostname;
     const selectedUrl = previewHost.startsWith('sudanesetouch-') && previewHost.endsWith('.vercel.app') ? urls[1] : urls[2];
     assert.equal(new URL(selectedUrl).hostname, TEST_HOST, 'Unsafe Preview Supabase target: ' + new URL(selectedUrl).hostname);
+    statuses.preflight = 'Passed';
     assert.equal(productionAttempts.length, 0, 'Browser attempted to contact production Supabase; request was blocked.');
     assert.equal(unexpectedSupabaseAttempts.length, 0, 'Browser attempted to contact a Supabase project other than the approved test project: ' + unexpectedSupabaseAttempts.join(' | '));
     report('Preview reachable: HTTP ' + response.status() + ' at ' + new URL(BASE_URL).hostname + '.');
