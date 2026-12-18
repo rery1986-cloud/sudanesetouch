@@ -41,6 +41,7 @@ async function main() {
     await route.continue();
   });
   try {
+    assert.equal(process.env.SALES_TEST_SUPABASE_PROJECT_ID, 'fdizivsvvvszvaqswfpj', 'SALES_TEST_SUPABASE_PROJECT_ID must identify the isolated test project.');
     const response = await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 90000 });
     await page.waitForTimeout(2500);
     const bodyText = (await page.locator('body').innerText().catch(() => '')).slice(0, 12000);
@@ -66,11 +67,16 @@ async function main() {
     report('Preview reachable: HTTP ' + response.status() + ' at ' + new URL(BASE_URL).hostname + '.');
     report('Supabase target verified as isolated test project ' + TEST_HOST + '; production host is blocked by the test guard.');
     const wa = page.locator('a[href*="wa.me"], a[href*="whatsapp.com"]');
+    const saleCallsBeforeWhatsApp = saleRpcCalls;
     if (await wa.count()) {
       await wa.first().click({ noWaitAfter: true, timeout: 10000 }).catch(() => {});
       await page.waitForTimeout(1000);
-      report('WhatsApp contact navigation was intercepted; it did not trigger a sale registration.');
-    } else report('No WhatsApp contact link was present on the public landing view; initial load triggered no sale registration.');
+      assert.equal(saleRpcCalls, saleCallsBeforeWhatsApp, 'WhatsApp navigation unexpectedly called the sale-registration RPC.');
+      report('WhatsApp contact navigation was intercepted; no sale-registration RPC was called.');
+    } else {
+      assert.equal(saleRpcCalls, saleCallsBeforeWhatsApp, 'Initial page load unexpectedly called the sale-registration RPC.');
+      report('No WhatsApp contact link was present on the public landing view; initial load triggered no sale registration.');
+    }
     assert.equal(errors.length, 0, 'JavaScript/page errors: ' + errors.join(' | '));
     assert.equal(badResponses.length, 0, 'HTTP errors: ' + badResponses.join(' | '));
     report('Public page JavaScript/page errors: 0; app/Supabase HTTP errors: 0.');
