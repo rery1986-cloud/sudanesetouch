@@ -8,6 +8,7 @@ on:
       - "index.html"
       - "assets/js/sales-management.js"
       - "tools/sales-release/sales-preview-playwright.cjs"
+      - "tools/sales-release/test-sales-preview-url.cjs"
       - "tools/sales-release/RELEASE-READINESS-REPORT-AR.md"
       - ".github/workflows/sales-preview-playwright.yml"
       - ".github/workflows/sales-release-postgres.yml"
@@ -46,6 +47,9 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Test Preview URL validation
+        run: node --test tools/sales-release/test-sales-preview-url.cjs
+
       - name: Install Playwright Chromium
         shell: bash
         run: |
@@ -59,7 +63,7 @@ jobs:
       - name: Run Preview preflight and authenticated UI tests
         shell: bash
         env:
-          SALES_PREVIEW_URL: ${{ inputs.preview_url || vars.SALES_PREVIEW_URL || 'https://sudanesetouch-a7syls45i-rery1986-2759.vercel.app' }}
+          SALES_PREVIEW_URL: ${{ inputs.preview_url || 'https://sudanesetouch-git-sales-management-rery1986-2759.vercel.app' }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           SALES_TEST_SUPABASE_PROJECT_ID: ${{ secrets.SALES_TEST_SUPABASE_PROJECT_ID }}
           SALES_ADMIN_EMAIL: ${{ secrets.SALES_ADMIN_EMAIL }}
