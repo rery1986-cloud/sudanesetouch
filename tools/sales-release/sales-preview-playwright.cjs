@@ -78,7 +78,7 @@ async function main() {
     }
     assert(response && response.status() >= 200 && response.status() < 400, 'Preview returned HTTP ' + (response ? response.status() : 'no response'));
     const html = await page.content();
-    const hostRule = html.includes('const IS_SALES_TEST_PREVIEW = window.location.hostname === "sudanesetouch-git-sales-management-rery1986-2759.vercel.app";');
+    const hostRule = html.includes('const IS_SALES_TEST_PREVIEW = window.location.hostname.startsWith("sudanesetouch-") && window.location.hostname.endsWith(".vercel.app");');
     const urls = html.match(/const SUPABASE_URL = IS_SALES_TEST_PREVIEW [?] "([^"]+)" : "([^"]+)"/);
     assert(hostRule, 'Preview-to-test Supabase host guard is missing or changed.');
     assert(urls, 'Could not read the Supabase URL mapping from the served page source.');
