@@ -4,7 +4,8 @@ const { chromium } = require('playwright');
 const BASE_URL = process.env.SALES_PREVIEW_URL || 'https://sudanesetouch-git-sales-management-rery1986-2759.vercel.app';
 const TEST_HOST = 'fdizivsvvvszvaqswfpj.supabase.co';
 const PROD_HOST = 'gjoybqpjmiobsoskzlgf.supabase.co';
-const summary = [], failures = [];
+const PREVIEW_HOST_RE = /^sudanesetouch-[a-z0-9-]+\.vercel\.app$/i;
+const statuses = { preflight: 'Failed', admin: 'Not Run', merchant1: 'Not Run', merchant2: 'Not Run', sales: 'Not Run' };
 const credentialsReady = [
   process.env.SALES_ADMIN_EMAIL, process.env.SALES_ADMIN_PASSWORD,
   process.env.SALES_MERCHANT1_EMAIL, process.env.SALES_MERCHANT1_PASSWORD,
@@ -13,13 +14,13 @@ const credentialsReady = [
 function report(s) { summary.push(s); console.log(s); }
 function fail(s) { failures.push(s); console.error('FAIL: ' + s); }
 function writeSummary() {
-  const fs = require('node:fs'), p = process.env.GITHUB_STEP_SUMMARY;
+  if (p) fs.appendFileSync(p, '# Sales Preview Playwright\n\n' + '| Check | Status |\n|---|---|\n' + '| Preview preflight | ' + statuses.preflight + ' |\n' + '| Admin login | ' + statuses.admin + ' |\n' + '| Merchant 1 login | ' + statuses.merchant1 + ' |\n' + '| Merchant 2 login | ' + statuses.merchant2 + ' |\n' + '| Sales workflow | ' + statuses.sales + ' |\n\n' + summary.map(s => '- ' + s).join('\n') + '\n\n' + (failures.length ? '## Failures\n' + failures.map(s => '- ' + s).join('\n') : 'No recorded failures.') + '\n');
   if (p) fs.appendFileSync(p, '# Sales Preview Playwright\n\n' + summary.map(s => '- ' + s).join('\n') + '\n\n' + (failures.length ? '## Failures\n' + failures.map(s => '- ' + s).join('\n') : 'No recorded failures.') + '\n');
 }
 async function main() {
   const parsedBase = new URL(BASE_URL);
   assert.equal(parsedBase.protocol, 'https:', 'Sales UI tests require HTTPS.');
-  assert(/^sudanesetouch-[a-z0-9-]+\\.vercel\\.app$/i.test(parsedBase.hostname), 'Refusing to browse a non-Preview or non-project Vercel hostname.');
+  assert(PREVIEW_HOST_RE.test(parsedBase.hostname), 'Refusing to browse a non-Preview or non-project Vercel hostname.');
   const browser = await chromium.launch({ headless: true });
   const errors = [], badResponses = [], productionAttempts = [], unexpectedSupabaseAttempts = [];
   let saleRpcCalls = 0;
@@ -53,13 +54,13 @@ async function main() {
     const protectedPage = [401, 403].includes(response && response.status()) ||
       /vercel\.com\/(login|sso)|\/_vercel\/check/i.test(currentUrl) ||
       /authentication required|vercel authentication|log in to vercel|deployment protection/i.test(bodyText);
-    if (protectedPage) {
+      statuses.preflight = 'Failed';
       report('Preview blocked by Vercel SSO/Deployment Protection (HTTP ' + (response ? response.status() : 'unknown') + ').');
-      report('Authenticated checks were not attempted. Configure VERCEL_AUTOMATION_BYPASS_SECRET as a GitHub Secret if access is intended.');
+      report('Authenticated checks were not attempted. Configure VERCEL_AUTOMATION_BYPASS_SECRET as a GitHub Environment Secret.');
+      fail('Preview preflight failed: Vercel SSO/Deployment Protection page detected.');
       return;
-    }
     assert(response && response.status() >= 200 && response.status() < 400, 'Preview returned HTTP ' + (response ? response.status() : 'no response'));
-    const html = await page.content();
+    statuses.preflight = 'Passed';
     const hostRule = html.includes('const IS_SALES_TEST_PREVIEW = window.location.hostname.startsWith("sudanesetouch-") && window.location.hostname.endsWith(".vercel.app");');
     const urls = html.match(/const SUPABASE_URL = IS_SALES_TEST_PREVIEW [?] "([^"]+)" : "([^"]+)"/);
     assert(hostRule, 'Preview-to-test Supabase host guard is missing or changed.');
@@ -86,7 +87,8 @@ async function main() {
     assert.equal(badResponses.length, 0, 'HTTP errors: ' + badResponses.join(' | '));
     report('Public page JavaScript/page errors: 0; app/Supabase HTTP errors: 0.');
     if (!credentialsReady) {
-      report('Manager/merchant login tests SKIPPED: configure SALES_ADMIN_EMAIL/PASSWORD, SALES_MERCHANT1_EMAIL/PASSWORD and SALES_MERCHANT2_EMAIL/PASSWORD in GitHub Secrets.');
+      report('Manager/merchant login tests were NOT RUN: one or more account Environment Secrets are missing.');
+      fail('Authenticated sales tests are incomplete because required account Environment Secrets are missing.');
       return;
     }
     async function login(email, password, label) {
@@ -107,6 +109,7 @@ async function main() {
       return p;
     }
     const merchant1 = await login(process.env.SALES_MERCHANT1_EMAIL, process.env.SALES_MERCHANT1_PASSWORD, 'merchant1');
+    statuses.merchant1 = 'Passed';
     const merchantSalesLink = merchant1.locator('[data-merchant-view="sales"]').first();
     await merchantSalesLink.waitFor({ state: 'visible', timeout: 30000 });
     await merchantSalesLink.click();
@@ -126,6 +129,7 @@ async function main() {
     const saleNumber = saleMatch[1];
     report('Merchant 1 login succeeded; test sale was recorded and appeared in its history.');
     const admin = await login(process.env.SALES_ADMIN_EMAIL, process.env.SALES_ADMIN_PASSWORD, 'admin');
+    statuses.admin = 'Passed';
     const tab = admin.locator('.adm-ov-tab[data-t="sales"]');
     await tab.waitFor({ state: 'visible', timeout: 30000 });
     await tab.click();
@@ -147,6 +151,7 @@ async function main() {
     assert(/مؤكدة/.test(await confirmed.innerText()), 'Sale did not appear as confirmed after manager review.');
     report('Pending sale appeared before review and as confirmed after the manager explicitly confirmed it.');
     const merchant2 = await login(process.env.SALES_MERCHANT2_EMAIL, process.env.SALES_MERCHANT2_PASSWORD, 'merchant2');
+    statuses.merchant2 = 'Passed';
     const merchant2Link = merchant2.locator('[data-merchant-view="sales"]').first();
     await merchant2Link.waitFor({ state: 'visible', timeout: 30000 });
     await merchant2Link.click();
@@ -160,8 +165,9 @@ async function main() {
     assert.equal(errors.length, 0, 'JavaScript errors: ' + errors.join(' | '));
     assert.equal(badResponses.length, 0, 'HTTP errors: ' + badResponses.join(' | '));
     report('JavaScript/page errors: 0; app/Supabase HTTP errors: 0.');
+    statuses.sales = 'Passed';
   } catch (e) { fail(e.stack || e.message || String(e)); }
   finally { await context.close(); await browser.close(); writeSummary(); }
-  if (failures.length) process.exitCode = 1;
+  if (statuses.sales !== 'Passed' || failures.length) process.exitCode = 1;
 }
 main().catch(e => { fail(e.stack || e.message || String(e)); writeSummary(); process.exitCode = 1; });
