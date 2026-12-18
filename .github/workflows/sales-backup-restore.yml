@@ -50,9 +50,9 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          INPUT_OPERATION: ${{ steps.request.outputs.operation }}
-          INPUT_CONFIRMATION: ${{ steps.request.outputs.confirmation }}
-          INPUT_BACKUP_OBJECT_KEY: ${{ steps.request.outputs.backup_object_key }}
+          INPUT_OPERATION: ${{ inputs.operation }}
+          INPUT_CONFIRMATION: ${{ inputs.confirmation }}
+          INPUT_BACKUP_OBJECT_KEY: ${{ inputs.backup_object_key }}
         run: |
           set -Eeuo pipefail
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
