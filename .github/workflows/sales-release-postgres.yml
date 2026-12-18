@@ -6,7 +6,12 @@ on:
       - sales-management
     paths:
       - "supabase/migrations/2026121800000*.sql"
-      - "tools/sales-release/**"
+      - "tools/sales-release/run-clean-postgres.sh"
+      - "tools/sales-release/fixture.sql"
+      - "tools/sales-release/sales-integration.sql"
+      - "tools/sales-release/backup-production.sh"
+      - "tools/sales-release/export-storage.sh"
+      - "tools/sales-release/test-backup-safety.sh"
       - ".github/workflows/sales-release-postgres.yml"
   workflow_dispatch:
 
