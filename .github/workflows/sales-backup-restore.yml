@@ -77,7 +77,7 @@ jobs:
           if [[ "$operation" == restore ]]; then
             [[ "$confirmation" == "RESTORE TO ISOLATED TEST" && "$object_key" == sales-management/* && "$object_key" != *".."* ]] || { echo "Restore request must contain the exact confirmation and a valid backup object key." >&2; exit 2; }
           fi
-          printf 'operation=%s\\nconfirmation=%s\\nbackup_object_key=%s\\n' "$operation" "$confirmation" "$object_key" >> "$GITHUB_OUTPUT"
+          printf 'operation=%s\nconfirmation=%s\nbackup_object_key=%s\n' "$operation" "$confirmation" "$object_key" >> "$GITHUB_OUTPUT"
 
       - name: Install backup tools
         shell: bash
@@ -93,25 +93,25 @@ jobs:
       - name: Execute encrypted backup or restore
         shell: bash
         env:
-          OPERATION: \${{ inputs.operation }}
-          CONFIRMATION: \${{ inputs.confirmation }}
-          BACKUP_OBJECT_KEY: \${{ inputs.backup_object_key }}
-          SALES_PRODUCTION_DATABASE_URL: \${{ secrets.SALES_PRODUCTION_DATABASE_URL }}
-          SALES_PRODUCTION_S3_ENDPOINT: \${{ secrets.SALES_PRODUCTION_S3_ENDPOINT }}
-          SALES_PRODUCTION_S3_ACCESS_KEY_ID: \${{ secrets.SALES_PRODUCTION_S3_ACCESS_KEY_ID }}
-          SALES_PRODUCTION_S3_SECRET_ACCESS_KEY: \${{ secrets.SALES_PRODUCTION_S3_SECRET_ACCESS_KEY }}
-          SALES_BACKUP_AGE_RECIPIENT: \${{ secrets.SALES_BACKUP_AGE_RECIPIENT }}
-          SALES_BACKUP_AGE_IDENTITY: \${{ secrets.SALES_BACKUP_AGE_IDENTITY }}
-          SALES_BACKUP_S3_BUCKET: \${{ secrets.SALES_BACKUP_S3_BUCKET }}
-          SALES_BACKUP_KMS_KEY_ID: \${{ secrets.SALES_BACKUP_KMS_KEY_ID }}
-          AWS_ACCESS_KEY_ID: \${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: \${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_REGION: \${{ secrets.AWS_REGION }}
-          SALES_RESTORE_TEST_PROJECT_REF: \${{ secrets.SALES_RESTORE_TEST_PROJECT_REF }}
-          SALES_RESTORE_TEST_DATABASE_URL: \${{ secrets.SALES_RESTORE_TEST_DATABASE_URL }}
-          SALES_RESTORE_TEST_S3_ENDPOINT: \${{ secrets.SALES_RESTORE_TEST_S3_ENDPOINT }}
-          SALES_RESTORE_TEST_S3_ACCESS_KEY_ID: \${{ secrets.SALES_RESTORE_TEST_S3_ACCESS_KEY_ID }}
-          SALES_RESTORE_TEST_S3_SECRET_ACCESS_KEY: \${{ secrets.SALES_RESTORE_TEST_S3_SECRET_ACCESS_KEY }}
+          OPERATION: ${{ inputs.operation }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          BACKUP_OBJECT_KEY: ${{ inputs.backup_object_key }}
+          SALES_PRODUCTION_DATABASE_URL: ${{ secrets.SALES_PRODUCTION_DATABASE_URL }}
+          SALES_PRODUCTION_S3_ENDPOINT: ${{ secrets.SALES_PRODUCTION_S3_ENDPOINT }}
+          SALES_PRODUCTION_S3_ACCESS_KEY_ID: ${{ secrets.SALES_PRODUCTION_S3_ACCESS_KEY_ID }}
+          SALES_PRODUCTION_S3_SECRET_ACCESS_KEY: ${{ secrets.SALES_PRODUCTION_S3_SECRET_ACCESS_KEY }}
+          SALES_BACKUP_AGE_RECIPIENT: ${{ secrets.SALES_BACKUP_AGE_RECIPIENT }}
+          SALES_BACKUP_AGE_IDENTITY: ${{ secrets.SALES_BACKUP_AGE_IDENTITY }}
+          SALES_BACKUP_S3_BUCKET: ${{ secrets.SALES_BACKUP_S3_BUCKET }}
+          SALES_BACKUP_KMS_KEY_ID: ${{ secrets.SALES_BACKUP_KMS_KEY_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          SALES_RESTORE_TEST_PROJECT_REF: ${{ secrets.SALES_RESTORE_TEST_PROJECT_REF }}
+          SALES_RESTORE_TEST_DATABASE_URL: ${{ secrets.SALES_RESTORE_TEST_DATABASE_URL }}
+          SALES_RESTORE_TEST_S3_ENDPOINT: ${{ secrets.SALES_RESTORE_TEST_S3_ENDPOINT }}
+          SALES_RESTORE_TEST_S3_ACCESS_KEY_ID: ${{ secrets.SALES_RESTORE_TEST_S3_ACCESS_KEY_ID }}
+          SALES_RESTORE_TEST_S3_SECRET_ACCESS_KEY: ${{ secrets.SALES_RESTORE_TEST_S3_SECRET_ACCESS_KEY }}
         run: |
           set -Eeuo pipefail
           set +x
