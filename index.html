@@ -2371,10 +2371,14 @@ function purgeDemoProv() {
     function isFullAdminUser() { const u = currentUser(); return !!u && u.role === "admin"; }
     function isModUser() { const u = currentUser(); return !!u && u.role === "moderator" && !isFullAdminUser(); }
     function aovVisibleTabs() {
-      // Super Touch (platform admin) always receives the complete admin tab set.
-      // Regional moderators remain restricted exclusively by MOD_TAB_PERM.
-      if (isFullAdminUser()) return AOV_TABS;
       const u = currentUser();
+      // Keep Super Touch sales visible independently of regional permissions.
+      if (isFullAdminUser()) {
+        const tabs = AOV_TABS.filter(t => t[0] !== "sales");
+        const sales = AOV_TABS.find(t => t[0] === "sales");
+        if (sales) tabs.splice(Math.min(1, tabs.length), 0, sales);
+        return tabs;
+      }
       if (!u || u.role !== "moderator") return AOV_TABS;
       const perms = Array.isArray(u.permissions) ? u.permissions : [];
       return AOV_TABS.filter(t => t[0] === "staff" || (MOD_TAB_PERM[t[0]] && perms.includes(MOD_TAB_PERM[t[0]])));
@@ -2561,7 +2565,17 @@ function purgeDemoProv() {
       const body = document.getElementById("admOvBody"); if (!body) return;
       document.querySelectorAll(".adm-ov-tab").forEach(b => { b.className = "adm-ov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold " + (b.dataset.t === aovTab ? "bg-[#4A332A] text-white" : "bg-[#EFE0C3] text-[#4A332A]"); });
       body.textContent = "جاري التحميل...";
-      if (aovTab === "sales") { if (window.LamsaSalesManagement) { await window.LamsaSalesManagement.renderAdminSales(body, supabaseClient); } else { body.textContent = "Sales module unavailable."; } return; }
+      if (aovTab === "sales") {
+        const salesModule = window.LamsaSalesManagement;
+        if (salesModule && typeof salesModule.renderAdminSales === "function") {
+          await salesModule.renderAdminSales(body, supabaseClient);
+        } else {
+          body.innerHTML = '<p class="text-sm font-bold">تعذر تحميل وحدة المبيعات.</p><button type="button" id="admSalesRetryBtn" class="mt-2 px-4 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">إعادة المحاولة</button>';
+          const retry = document.getElementById("admSalesRetryBtn");
+          if (retry) retry.onclick = () => { void renderAdmOv(); };
+        }
+        return;
+      }
       if (aovTab === "product-review") { await renderAdmProductReview(body); return; }
       if (aovTab === "summary") {
         const r = await supabaseClient.rpc("admin_overview");
@@ -2637,14 +2651,20 @@ function purgeDemoProv() {
       box.innerHTML = '<h2 class="text-lg font-extrabold text-[#4A332A]">🎁 أكواد الخصم الخاصة بك</h2><p class="text-xs text-[#735447] mb-2">اكتب الكود عند حجزك القادم. الكود لمرة واحدة.</p>' + r.data.map(c => '<div class="flex flex-wrap items-center justify-between gap-2 py-2 border-t border-[#E8DACA]"><span class="font-mono font-extrabold text-base" dir="ltr">' + esc(c.code) + '</span><span class="text-xs">خصم ' + esc(String(c.percent)) + '% • ينتهي ' + esc(String(c.valid_to).slice(0, 10)) + '</span></div>').join("");
     }
     async function loadAdminOverview() {
-      const box = document.getElementById("adminOverviewBox"); if (!box || !supabaseClient) return;
-      box.innerHTML = '<div class="flex flex-wrap gap-1.5 mb-3">' + aovVisibleTabs().map(t => '<button type="button" data-t="' + t[0] + '" class="adm-ov-tab"></button>').join("") + '</div><div id="admOvBody"></div>';
-      box.querySelectorAll(".adm-ov-tab").forEach(b => { b.textContent = AOV_TABS.find(t => t[0] === b.dataset.t)[1]; b.onclick = () => { aovTab = b.dataset.t; void renderAdmOv(); }; });
+      const box = document.getElementById("adminOverviewBox"); if (!box) return;
+      if (!supabaseClient) { box.textContent = "جاري تهيئة الاتصال الآمن بلوحة الإدارة…"; return; }
+      const visibleTabs = aovVisibleTabs();
+      box.innerHTML = '<div class="flex flex-wrap gap-1.5 mb-3" role="tablist" aria-label="أقسام مركز الإدارة">' + visibleTabs.map(t => '<button type="button" role="tab" data-t="' + t[0] + '" aria-selected="' + (t[0] === aovTab) + '" class="adm-ov-tab"></button>').join("") + '</div><div id="admOvBody" role="tabpanel" aria-live="polite"></div>';
+      box.querySelectorAll(".adm-ov-tab").forEach(b => {
+        const tab = AOV_TABS.find(t => t[0] === b.dataset.t);
+        b.textContent = tab ? tab[1] : b.dataset.t;
+        b.onclick = () => { aovTab = b.dataset.t; void renderAdmOv(); };
+      });
       if (isModUser()) {
-        const vt = aovVisibleTabs();
-        if (!vt.some(t => t[0] === aovTab)) aovTab = vt.length ? vt[0][0] : "staff";
+        if (!visibleTabs.some(t => t[0] === aovTab)) aovTab = visibleTabs.length ? visibleTabs[0][0] : "staff";
         try { const fr = await supabaseClient.rpc("mod_dashboard_flags"); modCanApprove = !!(fr.data && fr.data.can_approve); } catch (e) { modCanApprove = false; }
       }
+      if (!document.getElementById("admOvBody")) return;
       await renderAdmOv();
     }
 
