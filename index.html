@@ -2368,10 +2368,15 @@ function purgeDemoProv() {
       ads: [["العنوان", x => esc(x.title || "-")], ["المعلن", x => esc(x.advertiser_name || "-")], ["الموضع", x => esc(x.placement || "-")], ["الحالة", x => aovSt(x.status)], ["التاريخ", x => aovD(x.created_at)], ["إجراء", x => modCanApprove ? aovAct("ad", x.id, x.status) : "-"]],
       bazaars: [["الاسم", x => esc(x.name || "-")], ["المنظِّمة", x => esc(x.organizer_name || "-")], ["المكان", x => esc((x.venue || "-") + " / " + (x.city || "-"))], ["من", x => aovD(x.starts_at)], ["إلى", x => aovD(x.ends_at)], ["الحالة", x => aovSt(x.status)]]
     };
-    function isModUser() { const u = currentUser(); return !!u && u.role === "moderator"; }
+    function isFullAdminUser() { const u = currentUser(); return !!u && u.role === "admin"; }
+    function isModUser() { const u = currentUser(); return !!u && u.role === "moderator" && !isFullAdminUser(); }
     function aovVisibleTabs() {
-      if (!isModUser()) return AOV_TABS;
-      const u = currentUser(); const perms = Array.isArray(u.permissions) ? u.permissions : [];
+      // Super Touch (platform admin) always receives the complete admin tab set.
+      // Regional moderators remain restricted exclusively by MOD_TAB_PERM.
+      if (isFullAdminUser()) return AOV_TABS;
+      const u = currentUser();
+      if (!u || u.role !== "moderator") return AOV_TABS;
+      const perms = Array.isArray(u.permissions) ? u.permissions : [];
       return AOV_TABS.filter(t => t[0] === "staff" || (MOD_TAB_PERM[t[0]] && perms.includes(MOD_TAB_PERM[t[0]])));
     }
     function aovAct(kind, id, st) {
