@@ -59,6 +59,31 @@ jobs:
         shell: bash
         run: bash -n tools/sales-release/run-clean-postgres.sh
 
+      - name: Check sales JavaScript and admin tab access rules
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --check assets/js/sales-management.js
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('index.html', 'utf8');
+          assert.match(html, /\["sales",\s*"💰 المبيعات"\]/, 'sales tab is registered');
+          assert.match(html, /function isFullAdminUser\(\)[\s\S]*?role === "admin"/, 'full admin identity is explicit');
+          assert.match(html, /if \(isFullAdminUser\(\)\)[\s\S]*?tabs\.splice\(1, 0, sales\)/, 'sales is pinned for the main admin');
+          assert.match(html, /if \(aovTab === "sales"\)[\s\S]*?salesModule\.renderAdminSales\(body, supabaseClient\)/, 'sales tab opens its renderer');
+          assert.match(html, /MOD_TAB_PERM\s*=\s*\{[^}]*\}/, 'regional permission map exists');
+          const perm = html.match(/MOD_TAB_PERM\s*=\s*(\{[^}]*\})/)[1];
+          assert.doesNotMatch(perm, /sales\s*:/, 'regional moderators receive no implicit sales permission');
+          assert.match(html, /assets\/js\/sales-management\.js/, 'sales module is loaded');
+          const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(x => x[1]).filter(x => x.trim());
+          for (const [i, source] of inline.entries()) {
+            if (/application\/ld\+json/i.test(source)) continue;
+            new (require('node:vm').Script)(source, { filename: 'index-inline-' + i + '.js' });
+          }
+          console.log('PASS: sales tab registration, Super Touch visibility, moderator restriction, renderer wiring, script loading, and inline JavaScript syntax');
+          NODE
+
       - name: Run isolated PostgreSQL 17 migrations and SQL integration tests
         shell: bash
         run: |
