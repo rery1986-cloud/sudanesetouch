@@ -58,8 +58,6 @@ create index if not exists sales_order_items_order_idx on public.sales_order_ite
 alter table public.sales_orders enable row level security;
 alter table public.sales_order_items enable row level security;
 alter table public.sales_order_audit_log enable row level security;
-alter table public.sales_payment_transactions add column if not exists order_id uuid references public.sales_orders(id) on delete restrict;
-alter table public.sales_shipments add column if not exists order_id uuid references public.sales_orders(id) on delete restrict;
 revoke all on public.sales_orders, public.sales_order_items, public.sales_order_audit_log from anon;
 grant select, insert, update on public.sales_orders, public.sales_order_items to authenticated;
 grant select on public.sales_order_audit_log to authenticated;
