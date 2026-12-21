@@ -2,8 +2,7 @@
 alter table public.sales_orders add column if not exists submission_digest text;
 
 -- The new capture/review operations are the only client write surface for this ledger.
-revoke insert, update, delete on public.sales_orders, public.sales_order_items, public.sales_order_audit_log, public.sales_transactions from public, anon, authenticated;
-revoke execute on function public.record_sales_order(text,text,text,text,uuid,uuid,uuid,uuid,text,timestamptz,text,jsonb) from public, anon, authenticated;
+revoke insert, update, delete on public.sales_orders, public.sales_order_items, public.sales_order_audit_log from public, anon, authenticated;
 
 
 create function public.record_merchant_product_sale(p_key uuid, p_product uuid, p_quantity integer, p_unit_price numeric)
