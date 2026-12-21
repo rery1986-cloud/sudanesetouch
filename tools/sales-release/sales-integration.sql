@@ -82,7 +82,7 @@ END $$;
 
 -- A synthetic regional-moderator identity is authenticated but is not a platform admin.
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000c1',true);
-DO $
+DO $moderator$
 DECLARE denied boolean := false;
 BEGIN
   BEGIN
@@ -102,7 +102,7 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '42501' THEN denied := true;
   END;
   IF NOT denied THEN RAISE EXCEPTION 'Regional moderator must not confirm sales'; END IF;
-END $;
+END $moderator$;
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',true);
 DO $$
