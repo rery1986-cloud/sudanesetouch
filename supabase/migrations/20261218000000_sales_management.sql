@@ -46,74 +46,10 @@ create table if not exists public.sales_audit_log (
 );
 create index if not exists sales_audit_log_transaction_idx on public.sales_audit_log (transaction_id, created_at desc);
 
-create table if not exists public.commission_rules (
-  id uuid primary key default gen_random_uuid(),
-  name text not null,
-  applies_to text not null check (applies_to in ('product','service','merchant','provider','booking','all')),
-  percentage numeric(7,4) not null default 0 check (percentage between 0 and 100),
-  fixed_amount numeric(12,2) not null default 0 check (fixed_amount >= 0),
-  currency text not null default 'SAR',
-  category text,
-  merchant_id uuid references public.merchants(id) on delete restrict,
-  provider_id uuid references public.service_providers(id) on delete restrict,
-  starts_at timestamptz not null default now(),
-  ends_at timestamptz,
-  is_enabled boolean not null default false,
-  created_by uuid references auth.users(id) on delete restrict,
-  created_at timestamptz not null default now(),
-  check (ends_at is null or ends_at > starts_at)
-);
-
-create table if not exists public.sales_commission_entries (
-  id uuid primary key default gen_random_uuid(),
-  transaction_id uuid not null references public.sales_transactions(id) on delete restrict,
-  rule_id uuid references public.commission_rules(id) on delete restrict,
-  percentage numeric(7,4) not null default 0 check (percentage between 0 and 100),
-  fixed_amount numeric(12,2) not null default 0 check (fixed_amount >= 0),
-  commission_amount numeric(12,2) not null default 0 check (commission_amount >= 0),
-  currency text not null default 'SAR',
-  created_at timestamptz not null default now(),
-  unique (transaction_id)
-);
-
-create table if not exists public.sales_payment_transactions (
-  id uuid primary key default gen_random_uuid(),
-  transaction_id uuid references public.sales_transactions(id) on delete restrict,
-  provider text,
-  external_reference text,
-  status text not null default 'not_configured' check (status in ('not_configured','pending','authorized','captured','failed','refunded')),
-  amount numeric(12,2) not null default 0 check (amount >= 0),
-  currency text not null default 'SAR',
-  metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (provider, external_reference)
-);
-
-create table if not exists public.sales_shipments (
-  id uuid primary key default gen_random_uuid(),
-  transaction_id uuid not null references public.sales_transactions(id) on delete restrict,
-  status text not null default 'not_configured' check (status in ('not_configured','pending','ready','in_transit','delivered','cancelled','returned')),
-  carrier text,
-  tracking_reference text,
-  shipping_amount numeric(12,2) not null default 0 check (shipping_amount >= 0),
-  currency text not null default 'SAR',
-  metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
 alter table public.sales_transactions enable row level security;
 alter table public.sales_audit_log enable row level security;
-alter table public.commission_rules enable row level security;
-alter table public.sales_commission_entries enable row level security;
-alter table public.sales_payment_transactions enable row level security;
-alter table public.sales_shipments enable row level security;
 
-revoke all on public.sales_transactions, public.sales_audit_log, public.commission_rules, public.sales_commission_entries, public.sales_payment_transactions, public.sales_shipments from anon;
 grant select, insert, update on public.sales_transactions to authenticated;
-grant select on public.sales_audit_log, public.sales_commission_entries to authenticated;
-grant select, insert, update on public.commission_rules, public.sales_payment_transactions, public.sales_shipments to authenticated;
 
 drop policy if exists sales_transactions_admin_all on public.sales_transactions;
 create policy sales_transactions_admin_all on public.sales_transactions for all to authenticated using (private.is_platform_admin()) with check (private.is_platform_admin());
@@ -137,10 +73,6 @@ create policy sales_transactions_owner_update on public.sales_transactions for u
 );
 
 create policy sales_audit_log_admin_select on public.sales_audit_log for select to authenticated using (private.is_platform_admin());
-create policy sales_commission_entries_admin_select on public.sales_commission_entries for select to authenticated using (private.is_platform_admin());
-create policy commission_rules_admin_manage on public.commission_rules for all to authenticated using (private.is_platform_admin()) with check (private.is_platform_admin());
-create policy sales_payment_transactions_admin_manage on public.sales_payment_transactions for all to authenticated using (private.is_platform_admin()) with check (private.is_platform_admin());
-create policy sales_shipments_admin_manage on public.sales_shipments for all to authenticated using (private.is_platform_admin()) with check (private.is_platform_admin());
 
 create or replace function public.admin_sales_dashboard(p_from timestamptz default null, p_to timestamptz default null)
 returns jsonb
