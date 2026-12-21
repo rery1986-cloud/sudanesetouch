@@ -148,6 +148,24 @@
           ['مستردة',number(refunded.total_count||0),'لا تُحسب كمبيعات صافية مؤكدة']
         ];
         box.innerHTML=cards.map(c=>`<article class="rounded-xl border bg-white p-3"><p class="text-xs text-slate-600">${c[0]}</p><strong class="mt-1 block text-base">${c[1]}</strong><p class="mt-1 text-xs text-slate-500">${c[2]}</p></article>`).join('');
+        const now=new Date(),monthStart=new Date(now.getFullYear(),now.getMonth(),1),nextMonth=new Date(now.getFullYear(),now.getMonth()+1,1),previousStart=new Date(now.getFullYear(),now.getMonth()-1,1);
+        const monthArgs=(from,to)=>({p_from:from.toISOString(),p_to:to.toISOString(),p_type:null,p_status:null,p_currency:base.p_currency??null,p_search:null,p_limit:1,p_offset:0,p_export:false});
+        const [thisMonth,lastMonth]=await Promise.all([
+          rpc(client,'admin_sales_reports',monthArgs(monthStart,nextMonth)),
+          rpc(client,'admin_sales_reports',monthArgs(previousStart,monthStart))
+        ]);
+        const indexByCurrency=data=>new Map((data.by_currency||[]).map(x=>[x.currency,x]));
+        const currentMap=indexByCurrency(thisMonth),previousMap=indexByCurrency(lastMonth);
+        const currencies=[...new Set([...currentMap.keys(),...previousMap.keys()])].sort();
+        const monthRows=currencies.map(currency=>{
+          const current=currentMap.get(currency)||{},previous=previousMap.get(currency)||{};
+          const currentValue=Number(current.gross_sales||0),previousValue=Number(previous.gross_sales||0);
+          const percent=previousValue>0?(currentValue-previousValue)/previousValue*100:null;
+          const delta=percent!==null?((percent>=0?'+':'')+percent.toFixed(1)+'% مقارنة بالشهر السابق'):currentValue>0?'بدأت مبيعات هذا الشهر':'لا توجد مبيعات مؤكدة';
+          return '<div class="rounded-xl border bg-white p-3"><p class="font-bold">'+safe(currency)+'</p><div class="mt-2 grid grid-cols-2 gap-2 text-sm"><div><span class="text-xs text-slate-500">هذا الشهر</span><p class="font-extrabold">'+money(currentValue,currency)+'</p><p class="text-xs text-slate-500">'+number(current.operations||0)+' عملية · '+number(current.units||0)+' قطعة</p></div><div><span class="text-xs text-slate-500">الشهر السابق</span><p class="font-bold">'+money(previousValue,currency)+'</p><p class="text-xs text-slate-500">'+number(previous.operations||0)+' عملية · '+number(previous.units||0)+' قطعة</p></div></div><p class="mt-2 text-xs font-bold">'+safe(delta)+'</p></div>';
+        }).join('');
+        box.insertAdjacentHTML('beforeend','<section class="col-span-full space-y-2"><h3 class="font-extrabold">مقارنة مبيعات الشهر الحالي بالشهر السابق</h3><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">'+(monthRows||'<p class="text-sm">لا توجد مبيعات مؤكدة خلال الشهرين.</p>')+'</div></section>');
+
       }catch{box.innerHTML='<p class="col-span-full text-sm font-bold text-rose-700">تعذّر تحميل ملخص المتاجر والمنتجات من قاعدة البيانات.</p>';}
     }
     async function refresh(reset=false){
