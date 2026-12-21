@@ -87,6 +87,7 @@ DECLARE
   confirmation jsonb;
   report jsonb;
   catalog jsonb;
+  products_catalog jsonb;
 BEGIN
   SELECT id INTO oid FROM public.sales_orders LIMIT 1;
   report := public.admin_sales_reports(NULL,NULL,NULL,NULL,'SAR',NULL,25,0,false);
@@ -102,6 +103,11 @@ BEGIN
   catalog := public.admin_sales_catalog('stores',NULL,NULL,'SAR',NULL,'units',20,0);
   IF (catalog->>'total_count')::integer <> 2 OR (catalog->'rows'->0->>'units')::integer <> 5 THEN
     RAISE EXCEPTION 'Admin catalog did not rank the selling store first';
+  END IF;
+  products_catalog := public.admin_sales_catalog('products',NULL,NULL,'SAR',NULL,'units',20,0);
+  IF (products_catalog->>'total_count')::integer <> 3
+     OR (SELECT coalesce(sum((x->>'units')::bigint),0) FROM jsonb_array_elements(products_catalog->'rows') x) <> 5 THEN
+    RAISE EXCEPTION 'Admin product catalog did not include products and recorded units';
   END IF;
 END $$;
 
