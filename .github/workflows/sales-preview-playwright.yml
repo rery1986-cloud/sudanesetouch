@@ -1,6 +1,15 @@
 name: Sales Preview Playwright
 
 on:
+  push:
+    branches:
+      - sales-management
+    paths:
+      - "tools/sales-release/sales-preview-playwright.cjs"
+      - "tools/sales-release/test-sales-preview-url.cjs"
+      - ".github/workflows/sales-preview-playwright.yml"
+      - "assets/js/sales-management.js"
+      - "index.html"
   workflow_dispatch:
     inputs:
       preview_url:
