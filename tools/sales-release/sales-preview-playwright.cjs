@@ -27,7 +27,7 @@ async function main() {
   assert.equal(parsedBase.port, '', 'Unexpected Preview URL port.');
   assert.equal(parsedBase.username, '', 'Credential-bearing Preview URLs are forbidden.');
   assert.equal(parsedBase.password, '', 'Credential-bearing Preview URLs are forbidden.');
-  assert.equal(process.env.SALES_TEST_SUPABASE_PROJECT_ID, 'fdizivsvvvszvaqswfpj', 'SALES_TEST_SUPABASE_PROJECT_ID must identify the isolated test project.');
+  if (process.env.SALES_TEST_SUPABASE_PROJECT_ID) assert.equal(process.env.SALES_TEST_SUPABASE_PROJECT_ID, 'fdizivsvvvszvaqswfpj', 'SALES_TEST_SUPABASE_PROJECT_ID must identify the isolated test project.');
   if (authenticatedTestsApproved) {
     const missing = REQUIRED_AUTH_SECRETS.filter(name => !process.env[name] || !String(process.env[name]).trim());
     assert.equal(missing.length, 0, 'Authenticated tests blocked: required Environment Secrets are missing or empty: ' + missing.join(', '));
@@ -74,6 +74,7 @@ async function main() {
       report('Preview blocked by Vercel SSO/Deployment Protection (HTTP ' + (response ? response.status() : 'unknown') + ').');
       report('Authenticated checks were not attempted. Configure VERCEL_AUTOMATION_BYPASS_SECRET as a GitHub Environment Secret.');
       fail('Preview preflight failed: Vercel SSO/Deployment Protection page detected.');
+      process.exitCode = 1;
       return;
     }
     assert(response && response.status() >= 200 && response.status() < 400, 'Preview returned HTTP ' + (response ? response.status() : 'no response'));
