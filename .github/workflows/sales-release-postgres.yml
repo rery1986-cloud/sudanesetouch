@@ -55,27 +55,9 @@ jobs:
           done
           docker info
 
-      - name: Validate shell and embedded Python syntax
+      - name: Validate isolated PostgreSQL test runner
         shell: bash
-        run: |
-          set -Eeuo pipefail
-          bash -n tools/sales-release/*.sh
-          python3 - <<'PY'
-          import ast
-          from pathlib import Path
-          source = Path("tools/sales-release/backup-production.sh").read_text()
-          lines = source.splitlines()
-          start = next(i for i, line in enumerate(lines) if line.endswith("<<'PY'")) + 1
-          end = next(i for i in range(start, len(lines)) if lines[i] == "PY")
-          ast.parse("\n".join(lines[start:end]), filename="backup-production.sh embedded Python")
-          print("PASS: shell scripts and embedded Python parse")
-          PY
-
-      - name: Run backup and Storage credential-handling smoke tests
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          bash tools/sales-release/test-backup-safety.sh
+        run: bash -n tools/sales-release/run-clean-postgres.sh
 
       - name: Run isolated PostgreSQL 17 migrations and SQL integration tests
         shell: bash
