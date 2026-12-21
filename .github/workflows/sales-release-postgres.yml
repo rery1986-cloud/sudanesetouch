@@ -1,0 +1,94 @@
+name: Sales release PostgreSQL integration
+
+on:
+  push:
+    branches:
+      - feat/sales-production-prep-20261221
+    paths:
+      - "supabase/migrations/202612*.sql"
+      - "tools/sales-release/run-clean-postgres.sh"
+      - "tools/sales-release/fixture.sql"
+      - "tools/sales-release/sales-integration.sql"
+      - "tools/sales-release/backup-production.sh"
+      - "tools/sales-release/export-storage.sh"
+      - "tools/sales-release/test-backup-safety.sh"
+      - "tools/sales-release/sales-preview-playwright.cjs"
+      - "tools/sales-release/RELEASE-READINESS-REPORT-AR.md"
+      - "assets/js/feat/sales-production-prep-20261221.js"
+      - "index.html"
+      - ".github/workflows/sales-backup-restore.yml"
+      - ".github/workflows/sales-preview-playwright.yml"
+      - ".github/workflows/sales-release-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sales-release-postgres-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-17-clean:
+    name: PostgreSQL 17 clean migration + integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout feat/sales-production-prep-20261221
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Verify checked-out commit and required migration files
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          for f in \
+            supabase/migrations/20261218000000_sales_management.sql \
+            supabase/migrations/20261218000001_sales_orders_items.sql \
+            supabase/migrations/20261218000002_sales_capture_review.sql \
+            supabase/migrations/20261218000003_sales_history_reporting.sql \
+            supabase/migrations/20261218000004_sales_multiline_catalog_reports.sql \
+            supabase/migrations/20261219000000_sales_rejected_status.sql; do
+            test -s "$f"
+          done
+          docker info
+
+      - name: Validate shell and embedded Python syntax
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash -n tools/sales-release/*.sh
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          source = Path("tools/sales-release/backup-production.sh").read_text()
+          lines = source.splitlines()
+          start = next(i for i, line in enumerate(lines) if line.endswith("<<'PY'")) + 1
+          end = next(i for i in range(start, len(lines)) if lines[i] == "PY")
+          ast.parse("\n".join(lines[start:end]), filename="backup-production.sh embedded Python")
+          print("PASS: shell scripts and embedded Python parse")
+          PY
+
+      - name: Run backup and Storage credential-handling smoke tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash tools/sales-release/test-backup-safety.sh
+
+      - name: Run isolated PostgreSQL 17 migrations and SQL integration tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash -n tools/sales-release/run-clean-postgres.sh
+          bash tools/sales-release/run-clean-postgres.sh 2>&1 | tee sales-release-postgres.log
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: sales-release-postgres-log-${{ github.run_id }}
+          path: sales-release-postgres.log
+          if-no-files-found: ignore
+          retention-days: 7

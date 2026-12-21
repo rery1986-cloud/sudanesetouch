@@ -2328,7 +2328,7 @@ function purgeDemoProv() {
       wa.addEventListener("click", () => setTimeout(() => pop.remove(), 300));
       document.body.appendChild(pop);
     });
-    const AOV_TABS = [["summary", "📊 ملخص"], ["product-review", "🛍️ مراجعة المنتجات"], ["clients", "العملاء"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
+    const AOV_TABS = [["summary", "📊 ملخص"], ["sales", "💰 المبيعات"], ["product-review", "🛍️ مراجعة المنتجات"], ["clients", "العملاء"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
     const AOV_COLS = {
       clients: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الجوال", x => aovLtr(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحجوزات", x => aovN(x.bookings_as_client)], ["التسجيل", x => aovD(x.created_at)], ["آخر دخول", x => aovD(x.last_sign_in_at || x.last_login_at)], ["الحالة", x => aovSt(x.account_status)]],
       providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovMail(x.email)], ["الجوال", x => aovTel(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التقييم", x => aovN(x.rating)], ["الحجوزات", x => aovN(x.bookings_as_provider)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("provider", x.provider_id, x.provider_status)]],
@@ -2364,8 +2364,15 @@ function purgeDemoProv() {
       ads: [["العنوان", x => esc(x.title || "-")], ["المعلن", x => esc(x.advertiser_name || "-")], ["الموضع", x => esc(x.placement || "-")], ["الحالة", x => aovSt(x.status)], ["التاريخ", x => aovD(x.created_at)], ["إجراء", x => modCanApprove ? aovAct("ad", x.id, x.status) : "-"]],
       bazaars: [["الاسم", x => esc(x.name || "-")], ["المنظِّمة", x => esc(x.organizer_name || "-")], ["المكان", x => esc((x.venue || "-") + " / " + (x.city || "-"))], ["من", x => aovD(x.starts_at)], ["إلى", x => aovD(x.ends_at)], ["الحالة", x => aovSt(x.status)]]
     };
+    function isFullAdminUser() { const u = currentUser(); return !!u && u.role === "admin"; }
     function isModUser() { const u = currentUser(); return !!u && u.role === "moderator"; }
     function aovVisibleTabs() {
+      if (isFullAdminUser()) {
+        const tabs = AOV_TABS.filter(t => t[0] !== "sales");
+        const sales = AOV_TABS.find(t => t[0] === "sales");
+        if (sales) tabs.splice(1, 0, sales);
+        return tabs;
+      }
       if (!isModUser()) return AOV_TABS;
       const u = currentUser(); const perms = Array.isArray(u.permissions) ? u.permissions : [];
       return AOV_TABS.filter(t => t[0] === "staff" || (MOD_TAB_PERM[t[0]] && perms.includes(MOD_TAB_PERM[t[0]])));
@@ -2552,6 +2559,16 @@ function purgeDemoProv() {
       const body = document.getElementById("admOvBody"); if (!body) return;
       document.querySelectorAll(".adm-ov-tab").forEach(b => { b.className = "adm-ov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold " + (b.dataset.t === aovTab ? "bg-[#4A332A] text-white" : "bg-[#EFE0C3] text-[#4A332A]"); });
       body.textContent = "جاري التحميل...";
+      if (aovTab === "sales") {
+        if (!isFullAdminUser()) { body.textContent = "هذا القسم متاح للمديرة الرئيسية فقط."; return; }
+        const salesModule = window.LamsaSalesManagement;
+        if (!salesModule || typeof salesModule.renderAdminSales !== "function") {
+          body.textContent = "تعذر تحميل وحدة المبيعات. أعيدي تحميل الصفحة ثم حاولي مجدداً.";
+          return;
+        }
+        await salesModule.renderAdminSales(body, supabaseClient);
+        return;
+      }
       if (aovTab === "product-review") { await renderAdmProductReview(body); return; }
       if (aovTab === "summary") {
         const r = await supabaseClient.rpc("admin_overview");
@@ -8849,5 +8866,6 @@ function merchantDashboardView() {
   <script src="assets/js/support-tickets.js"></script>
   <script src="assets/js/private-section.js"></script>
   <script src="assets/js/bottom-nav.js"></script>
+  <script src="assets/js/sales-management.js"></script>
 </body>
 </html>
