@@ -76,7 +76,7 @@ jobs:
           const perm = html.match(/MOD_TAB_PERM\s*=\s*(\{[^}]*\})/)[1];
           assert.doesNotMatch(perm, /sales\s*:/, 'regional moderators receive no implicit sales permission');
           assert.match(html, /assets\/js\/sales-management\.js/, 'sales module is loaded');
-          const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(x => x[1]).filter(x => x.trim());
+          const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(x => x[1]).filter(x => x.trim());
           for (const [i, source] of inline.entries()) {
             if (/application\/ld\+json/i.test(source)) continue;
             new (require('node:vm').Script)(source, { filename: 'index-inline-' + i + '.js' });
