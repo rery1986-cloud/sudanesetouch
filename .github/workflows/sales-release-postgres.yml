@@ -14,7 +14,7 @@ on:
       - "tools/sales-release/test-backup-safety.sh"
       - "tools/sales-release/sales-preview-playwright.cjs"
       - "tools/sales-release/RELEASE-READINESS-REPORT-AR.md"
-      - "assets/js/feat/sales-production-prep-20261221.js"
+      - "assets/js/sales-management.js"
       - "index.html"
       - ".github/workflows/sales-backup-restore.yml"
       - ".github/workflows/sales-preview-playwright.yml"
