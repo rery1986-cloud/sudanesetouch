@@ -80,6 +80,30 @@ DO $$ DECLARE n integer; h jsonb; BEGIN
   IF (h->>'total_count')::integer <> 0 THEN RAISE EXCEPTION 'Merchant 2 history leaked merchant 1 sale'; END IF;
 END $$;
 
+-- A synthetic regional-moderator identity is authenticated but is not a platform admin.
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000c1',true);
+DO $
+DECLARE denied boolean := false;
+BEGIN
+  BEGIN
+    PERFORM public.admin_sales_reports(NULL,NULL,NULL,NULL,NULL,NULL,25,0,false);
+  EXCEPTION WHEN SQLSTATE '42501' THEN denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Regional moderator must not access admin sales reports'; END IF;
+  denied := false;
+  BEGIN
+    PERFORM public.admin_sales_catalog('stores',NULL,NULL,NULL,NULL,'units',20,0);
+  EXCEPTION WHEN SQLSTATE '42501' THEN denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Regional moderator must not access admin sales catalog'; END IF;
+  denied := false;
+  BEGIN
+    PERFORM public.confirm_logged_sale('00000000-0000-0000-0000-000000000000');
+  EXCEPTION WHEN SQLSTATE '42501' THEN denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Regional moderator must not confirm sales'; END IF;
+END $;
+
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',true);
 DO $$
 DECLARE
