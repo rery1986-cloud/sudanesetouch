@@ -6,7 +6,6 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "شغّلي الس
 cd "$ROOT"
 
 MIGRATIONS=(
-  supabase/migrations/20261218000000_sales_management.sql
   supabase/migrations/20261218000001_sales_orders_items.sql
   supabase/migrations/20261218000002_sales_capture_review.sql
   supabase/migrations/20261218000003_sales_history_reporting.sql
