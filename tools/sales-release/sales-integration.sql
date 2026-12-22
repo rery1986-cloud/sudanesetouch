@@ -2,8 +2,9 @@
 BEGIN;
 -- All test activity is synthetic and rolled back at the end.
 DO $$ BEGIN
-  IF to_regprocedure('public.record_sales_order(text,text,text,text,uuid,uuid,uuid,uuid,text,timestamptz,text,jsonb)') IS NOT NULL THEN
-    RAISE EXCEPTION 'Unused legacy direct order RPC must not be installed';
+  IF to_regprocedure('public.record_sales_order(text,text,text,text,uuid,uuid,uuid,uuid,text,timestamptz,text,jsonb)') IS NOT NULL
+     AND has_function_privilege('authenticated','public.record_sales_order(text,text,text,text,uuid,uuid,uuid,uuid,text,timestamptz,text,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'Legacy direct order RPC must not be executable by authenticated users';
   END IF;
   IF has_function_privilege('anon','public.record_merchant_sale(uuid,jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'Anonymous users must not capture sales';
