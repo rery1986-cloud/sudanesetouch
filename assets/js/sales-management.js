@@ -31,7 +31,7 @@
     const available = products.filter(p=>['published','sold'].includes(p.status));
     const tile = document.createElement('section');
     tile.className = 'glass-card rounded-2xl p-4 mb-4 space-y-2';
-    tile.innerHTML = '<h2 class="text-xl font-extrabold">سجّل بيع واتساب</h2><p class="text-sm">التسجيل لا يغيّر حالة عرض المنتج ولا يعني أن المنصة استلمت المبلغ.</p>';
+    tile.innerHTML = '<h2 class="text-xl font-extrabold">سجّل عملية بيع يدوياً</h2><p class="text-sm">التسجيل لا يغيّر حالة عرض المنتج ولا يعني أن المنصة استلمت المبلغ.</p>';
     body.prepend(tile);
     const reloadHistory=mountHistory(body,client);
     if (!available.length) { tile.insertAdjacentHTML('beforeend','<p>ما فيه منتج منشور أو معلّم كمباع لتسجيل بيعة.</p>'); return; }
