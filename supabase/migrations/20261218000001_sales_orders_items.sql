@@ -6,7 +6,7 @@ create table if not exists public.sales_orders (
   sale_number bigint not null unique default nextval('public.sales_order_number_seq'),
   idempotency_key text not null unique,
   sale_type text not null check (sale_type in ('product','service')),
-  source text not null default 'whatsapp' check (source in ('whatsapp','manual','future_checkout')),
+  source text not null default 'manual' check (source in ('whatsapp','manual','future_checkout')),
   status text not null default 'recorded' check (status in ('recorded','pending_confirmation','confirmed','completed','cancelled','refunded')),
   merchant_id uuid references public.merchants(id) on delete restrict,
   provider_id uuid references public.service_providers(id) on delete restrict,
@@ -92,6 +92,7 @@ as $$
 declare v_order public.sales_orders; v_item jsonb; v_line int := 0; v_total numeric(12,2) := 0; v_product uuid; v_offer uuid; v_qty int; v_price numeric(12,2); v_desc text; v_item_currency text;
 begin
   if auth.uid() is null then raise exception 'authentication required'; end if;
+  if coalesce(p_source,'manual') <> 'manual' then raise exception 'manual capture only'; end if;
   if nullif(trim(p_idempotency_key), '') is null then raise exception 'idempotency key required'; end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'at least one sale item is required'; end if;
   select * into v_order from public.sales_orders where idempotency_key = p_idempotency_key;
@@ -102,7 +103,7 @@ begin
     if p_provider_id is null or not exists (select 1 from public.service_providers p where p.id = p_provider_id and p.user_id = auth.uid()) then raise exception 'provider ownership check failed'; end if;
   else raise exception 'invalid sale type'; end if;
   insert into public.sales_orders(idempotency_key,sale_type,source,status,merchant_id,provider_id,booking_id,customer_id,currency,sale_at,notes,created_by)
-  values (p_idempotency_key,p_sale_type,coalesce(p_source,'whatsapp'),coalesce(p_status,'recorded'),p_merchant_id,p_provider_id,p_booking_id,p_customer_id,coalesce(p_currency,'SAR'),coalesce(p_sale_at,now()),p_notes,auth.uid()) returning * into v_order;
+  values (p_idempotency_key,p_sale_type,coalesce(p_source,'manual'),coalesce(p_status,'recorded'),p_merchant_id,p_provider_id,p_booking_id,p_customer_id,coalesce(p_currency,'SAR'),coalesce(p_sale_at,now()),p_notes,auth.uid()) returning * into v_order;
   for v_item in select * from jsonb_array_elements(p_items) loop
     v_line := v_line + 1; v_product := nullif(v_item->>'product_id','')::uuid; v_offer := nullif(v_item->>'offer_id','')::uuid; v_qty := greatest(1, (v_item->>'quantity')::int); v_price := (v_item->>'unit_price')::numeric; v_desc := nullif(trim(v_item->>'description'),''); v_item_currency := coalesce(nullif(v_item->>'currency',''),p_currency,'SAR');
     if p_sale_type = 'product' and (v_product is null or v_offer is not null or not exists (select 1 from public.products x where x.id=v_product and x.merchant_id=p_merchant_id)) then raise exception 'product link or ownership check failed'; end if;
