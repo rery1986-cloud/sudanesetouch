@@ -26,7 +26,11 @@ assert.match(load, /aovVisibleTabs\(\)/, 'admin overview uses visible tab set');
 assert.match(load, /await renderAdmOv\(\)/, 'admin overview renders active tab after load');
 assert.match(js, /window\.LamsaSalesManagement/, 'production sales module is present');
 assert.match(js, /record_merchant_sale/, 'merchant sale capture RPC is present');
-assert.match(js, /سجّل بيع واتساب/, 'merchant sale capture is explicit, not a click event');
+assert.match(js, /سجّل بيع واتساب/, 'merchant sale capture is explicit');
+const captureAt = js.indexOf("rpc(client,'record_merchant_sale'");
+const submitAt = js.indexOf("form.onsubmit=async e=>");
+assert.ok(submitAt >= 0 && captureAt > submitAt, 'sale capture is submitted through the merchant form, not a WhatsApp link click');
+assert.doesNotMatch(js, /(?:wa|whatsapp)\\.addEventListener\\(['"]click['"][\\s\\S]{0,400}record_merchant_sale/i, 'WhatsApp clicks must not record sales');
 assert.match(migration, /'whatsapp'/, 'sales source supports WhatsApp attribution');
 const migrations = [
   '20261218000000_sales_management.sql',
