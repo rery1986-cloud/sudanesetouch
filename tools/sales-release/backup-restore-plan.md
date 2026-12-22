@@ -17,16 +17,24 @@
 
 ## بديل النسخة المنطقية
 
-عند توفر اتصال قاعدة بيانات مصرح به، يمكن استخدام Supabase CLI بدلاً من `pg_dump` الخام، مع حفظ الأدوار والمخطط والبيانات منفصلة:
+عند توفر اتصال قاعدة بيانات مصرح به، يمكن استخدام Supabase CLI v3 بدلاً من `pg_dump` الخام، مع حفظ الأدوار والمخطط والبيانات منفصلة. الصيغة الحالية تستخدم `--remote`؛ أما `--db-url` فهي قديمة ومهملة وقد أزيلت في CLI v4. ابدأ بـ dry-run وتحقق من هدف الاتصال قبل إنشاء الملفات:
 
 ```bash
-supabase db dump --db-url "$SOURCE_DB_URL" -f roles.sql --role-only
-supabase db dump --db-url "$SOURCE_DB_URL" -f schema.sql
-supabase db dump --db-url "$SOURCE_DB_URL" -f data.sql --use-copy --data-only
+supabase db dump --remote="$SOURCE_DB_URL" --dry-run
+supabase db dump --remote="$SOURCE_DB_URL" --role-only -f roles.sql
+supabase db dump --remote="$SOURCE_DB_URL" -f schema.sql
+supabase db dump --remote="$SOURCE_DB_URL" --data-only --use-copy -f data.sql
 ```
 
-تنبيه: وثائق CLI الحالية تذكر أن `db dump` يستثني مخططات Supabase المُدارة مثل Auth وStorage؛ لذلك لا تُعامل هذه الملفات وحدها كنسخة كاملة من Auth أو Storage. استخدم مسار الاستنساخ المدعوم إذا كان المطلوب تضمين بيانات Auth، ولا تستنتج اكتمال النسخة من نجاح الأوامر فقط.
+قبل استعادة النسخة المنطقية، راجع ملفات SQL وبيئة الهدف، ثم ألغِ الصلاحيات الافتراضية الواسعة التي قد تمنحها قاعدة الهدف قبل استيراد المخطط:
 
+```sql
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+```
+
+استعد الأدوار والمخطط والبيانات إلى قاعدة مؤقتة مستقلة، ثم قارن الملكية وGRANT/REVOKE وسياسات RLS فعلياً. لا تضع كلمات مرور الأدوار أو مفاتيح الاتصال في Git أو سجلات CI.
+
+تنبيه: `db dump` يستثني مخططات Supabase المُدارة مثل Auth وStorage، ولا يتضمن البيانات أو الأدوار المخصصة إلا عند طلب خياراتها صراحةً. لذلك لا تُعامل الملفات المنطقية وحدها كنسخة كاملة من Auth أو Storage. استخدم مسار Restore to a New Project المدعوم عندما يلزم تضمين بيانات Auth، ولا تستنتج اكتمال النسخة من نجاح الأوامر فقط.
 ## Storage بصورة مستقلة
 
 1. احصر أسماء Buckets وإعدادات الخصوصية والحدود وأنواع MIME.
@@ -53,5 +61,6 @@ supabase db dump --db-url "$SOURCE_DB_URL" -f data.sql --use-copy --data-only
 - لم تُنشأ نسخة إنتاجية مستقلة أو تُستعد بعد.
 - لم يتم التحقق من توفر Physical Backups أو صلاحية Restore to a New Project أو تكلفة مورد منفصل.
 - لم تُنسخ ملفات Storage أو تُقارن.
-- لم تتوفر بيانات اعتماد تصدير مصرح بها ولا مشروع اختبار معزول جاهز في هذه المرحلة.
+- يوجد مشروع اختبار مخصص للمبيعات، لكنه ليس نسخة مستعادة من الإنتاج، كما أن مخططه وصلاحياته لا تطابق آخر نسخة من الفرع؛ لذلك لا يصلح كدليل Backup/Restore ولا كوجهة Preview آمنة حالياً.
+- لم تتوفر بيانات اعتماد تصدير مصرح بها من الإنتاج.
 - لذلك لا توجد شهادة استعادة، ولا يُسمح بالانتقال إلى ترحيلات الإنتاج قبل إغلاق هذه البنود.
