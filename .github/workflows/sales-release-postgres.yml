@@ -72,6 +72,7 @@ jobs:
           assert.match(html, /function isFullAdminUser\(\)[\s\S]*?role === "admin"/, 'full admin identity is explicit');
           assert.match(html, /if \(isFullAdminUser\(\)\)[\s\S]*?tabs\.splice\(1, 0, sales\)/, 'sales is pinned for the main admin');
           assert.match(html, /if \(aovTab === "sales"\)[\s\S]*?salesModule\.renderAdminSales\(body, supabaseClient\)/, 'sales tab opens its renderer');
+          assert.match(html, /if \(aovTab === "sales"\)[\s\S]*?if \(!isFullAdminUser\(\)\)/, 'renderer blocks non-platform-admin users even if tab state is stale');
           assert.match(html, /MOD_TAB_PERM\s*=\s*\{[^}]*\}/, 'regional permission map exists');
           const perm = html.match(/MOD_TAB_PERM\s*=\s*(\{[^}]*\})/)[1];
           assert.doesNotMatch(perm, /sales\s*:/, 'regional moderators receive no implicit sales permission');
