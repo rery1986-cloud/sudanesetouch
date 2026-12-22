@@ -1,4 +1,5 @@
 name: Sales release PostgreSQL integration
+# Safety: this workflow only uses an isolated local PostgreSQL fixture; no Supabase credentials or production connections are configured.
 
 on:
   push:
