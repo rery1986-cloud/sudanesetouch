@@ -231,6 +231,12 @@ jobs:
           SQL
           echo "Synthetic Storage metadata fixture: passed; no production files accessed."
 
+      - name: Fail closed until behavioral RLS and complete restore proof exist
+        if: success()
+        run: |
+          echo "::error::Release gate not met: this run verifies schema catalog and migration application only. It does not yet prove tenant-isolation behavior for customer/merchant/provider/admin identities, production-equivalent role grants/ownership, or Supabase Storage RLS and object operations. The synthetic Storage metadata fixture is not a Storage integration test. Do not treat this run as release approval."
+          exit 1
+
       - name: Remove temporary schema dump
         if: always()
         run: |
