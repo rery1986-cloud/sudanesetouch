@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync('index.html','utf8');
 const js = fs.readFileSync('assets/js/sales-management.js','utf8');
 const migration = fs.readFileSync('supabase/migrations/20261218000004_sales_multiline_catalog_reports.sql','utf8');
+const previewConfig = fs.readFileSync('api/supabase-runtime-config.js','utf8');
 const tabs = html.match(/const AOV_TABS = \[([\s\S]*?)\];/);
 assert.ok(tabs && /\[\"sales\",\s*\"[^\"]*المبيعات/.test(tabs[1]), 'AOV_TABS must include sales');
 const visibleStart = html.indexOf('function aovVisibleTabs() {');
