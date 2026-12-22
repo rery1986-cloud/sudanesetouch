@@ -28,7 +28,7 @@ begin
   if hits<>line_count then raise exception 'بعض المنتجات غير متاحة للتسجيل' using errcode='42501'; end if;
   if merchants<>1 or currencies<>1 or computed>9999999999.99 then raise exception 'البيعة لمنتجات متجر واحد وبعملة واحدة ومبلغ صالح' using errcode='22023'; end if;
   insert into public.sales_orders(idempotency_key,submission_digest,sale_type,source,status,merchant_id,currency,total_amount,created_by)
-    values(scoped_key,digest,'product','whatsapp','pending_confirmation',store_id,ccy,computed,actor)
+    values(scoped_key,digest,'product','manual','pending_confirmation',store_id,ccy,computed,actor)
     on conflict (idempotency_key) do nothing returning * into result_order;
   if not found then
     select * into strict result_order from public.sales_orders where idempotency_key=scoped_key and created_by=actor;
@@ -39,7 +39,7 @@ begin
     select result_order.id,x.ord::int,(x.line->>'product_id')::uuid,x.line->>'description',(x.line->>'quantity')::int,(x.line->>'unit_price')::numeric,x.line->>'currency'
     from jsonb_array_elements(payload) with ordinality as x(line,ord);
   insert into public.sales_order_audit_log(order_id,actor_user_id,action,new_status,details)
-    values(result_order.id,actor,'created',result_order.status,jsonb_build_object('sale_number',result_order.sale_number,'source','whatsapp','items_count',line_count));
+    values(result_order.id,actor,'created',result_order.status,jsonb_build_object('sale_number',result_order.sale_number,'source','manual','items_count',line_count));
   return jsonb_build_object('id',result_order.id,'sale_number',result_order.sale_number,'total_amount',result_order.total_amount,'currency',result_order.currency,'replayed',false);
 end; $$;
 revoke all on function public.record_merchant_sale(uuid,jsonb) from public,anon,authenticated;
