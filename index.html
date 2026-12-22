@@ -282,7 +282,8 @@
   <div id="toastContainer" class="fixed bottom-4 left-4 z-[70] space-y-2"></div>
 
   <script src="assets/js/home-market.js"></script>
-  <script>
+  <script src="/api/supabase-runtime-config.js"></script>
+<script>
     // =========================================================================
     // 1. EMBEDDED ASSETS & INITIAL SEED DATA (SEPARATED FROM REAL USERS)
     // =========================================================================
@@ -873,8 +874,19 @@
     };
 
     const STORAGE_KEY = "lamsa_platform_db_v1";
-    const SUPABASE_URL = "https://gjoybqpjmiobsoskzlgf.supabase.co";
-    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R";
+    const IS_OFFICIAL_PRODUCTION_HOST = ["sudanesetouch.com", "www.sudanesetouch.com"].includes(String(location.hostname || "").toLowerCase());
+    const PREVIEW_SUPABASE_CONFIG = window.__SUDANESE_TOUCH_PREVIEW_SUPABASE__ || {};
+    // Only the official site host may use the production Supabase project.
+    // Every other host must receive an explicitly configured isolated Preview project.
+    const SUPABASE_URL = IS_OFFICIAL_PRODUCTION_HOST
+      ? "https://gjoybqpjmiobsoskzlgf.supabase.co"
+      : (PREVIEW_SUPABASE_CONFIG.url || "https://preview-supabase-not-configured.invalid");
+    const SUPABASE_PUBLISHABLE_KEY = IS_OFFICIAL_PRODUCTION_HOST
+      ? "sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R"
+      : (PREVIEW_SUPABASE_CONFIG.anonKey || "preview-not-configured");
+    if (!IS_OFFICIAL_PRODUCTION_HOST && (!PREVIEW_SUPABASE_CONFIG.url || !PREVIEW_SUPABASE_CONFIG.anonKey)) {
+      console.error("Sudanese Touch Preview is fail-closed: configure SALES_TEST_SUPABASE_URL and SALES_TEST_SUPABASE_ANON_KEY before interactive testing.");
+    }
     const ADMIN_EMAIL = "rery1986@gmail.com";
     const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
