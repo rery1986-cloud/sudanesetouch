@@ -27,9 +27,13 @@ DO $preflight$ BEGIN
      OR has_function_privilege('anon','public.admin_sales_catalog(text,timestamptz,timestamptz,text,text,text,integer,integer)','EXECUTE') THEN
     RAISE EXCEPTION 'Anonymous execution is granted on a privileged sales RPC';
   END IF;
-  IF has_table_privilege('authenticated','public.sales_orders','UPDATE')
+  IF has_table_privilege('authenticated','public.sales_orders','INSERT')
+     OR has_table_privilege('authenticated','public.sales_orders','UPDATE')
+     OR has_table_privilege('authenticated','public.sales_order_items','INSERT')
      OR has_table_privilege('authenticated','public.sales_order_items','UPDATE')
-     OR has_table_privilege('authenticated','public.sales_order_audit_log','INSERT') THEN
+     OR has_table_privilege('authenticated','public.sales_order_audit_log','INSERT')
+     OR has_table_privilege('authenticated','public.sales_transactions','INSERT')
+     OR has_table_privilege('authenticated','public.sales_transactions','UPDATE') THEN
     RAISE EXCEPTION 'Merchants retain direct table mutation privileges';
   END IF;
 END $preflight$;
@@ -73,8 +77,9 @@ BEGIN
   IF has_table_privilege('authenticated','public.sales_orders','UPDATE') THEN
     RAISE EXCEPTION 'Merchant can directly update sales order status';
   END IF;
-  IF (SELECT column_default FROM information_schema.columns WHERE table_schema='public' AND table_name='sales_orders' AND column_name='source') NOT LIKE '%manual%' THEN
-    RAISE EXCEPTION 'New sales_orders must default to manual source';
+  IF (SELECT column_default FROM information_schema.columns WHERE table_schema='public' AND table_name='sales_orders' AND column_name='source') NOT LIKE '%manual%'
+     OR (SELECT column_default FROM information_schema.columns WHERE table_schema='public' AND table_name='sales_transactions' AND column_name='source') NOT LIKE '%manual%' THEN
+    RAISE EXCEPTION 'New sales rows must default to manual source';
   END IF;
   rejected := false;
   BEGIN
@@ -218,6 +223,9 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM public.sales_transactions) THEN
     RAISE EXCEPTION 'New ledger activity must not be duplicated into the legacy sales_transactions table';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname IN ('sales_transactions','sales_orders','sales_order_items','sales_order_audit_log') AND NOT c.relrowsecurity) THEN
+    RAISE EXCEPTION 'Every sales ledger table must enforce RLS';
   END IF;
 END $admin$;
 
