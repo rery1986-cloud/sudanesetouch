@@ -76,6 +76,9 @@ BEGIN
   IF has_table_privilege('authenticated','public.sales_orders','UPDATE') THEN
     RAISE EXCEPTION 'Merchant can directly update sales order status';
   END IF;
+  IF (SELECT column_default FROM information_schema.columns WHERE table_schema='public' AND table_name='sales_orders' AND column_name='source') NOT LIKE '%manual%' THEN
+    RAISE EXCEPTION 'New sales_orders must default to manual source';
+  END IF;
   rejected := false;
   BEGIN
     UPDATE public.sales_orders SET status='confirmed' WHERE id=sale_id;
