@@ -1,11 +1,6 @@
 name: Production schema-only restore validation
 
 on:
-  push:
-    branches:
-      - feat/sales-integration-prod-9c81c238
-    paths:
-      - .github/workflows/production-schema-validation.yml
   workflow_dispatch:
 
 permissions:
@@ -54,17 +49,27 @@ jobs:
           docker run --rm postgres:17 pg_dump --version
           docker run --rm postgres:17 psql --version
 
-      - name: Verify secret presence without revealing it
+      - name: Diagnose repository secret availability safely
         id: secret-check
         env:
           PRODUCTION_DB_URL_READONLY: ${{ secrets.PRODUCTION_DB_URL_READONLY }}
         run: |
+          set -euo pipefail
           set +x
-          if [ -z "${PRODUCTION_DB_URL_READONLY:-}" ]; then
-            echo "::error::Required repository secret PRODUCTION_DB_URL_READONLY is unavailable."
+          if [ -n "${PRODUCTION_DB_URL_READONLY:-}" ]; then
+            echo "secret_available=true" >> "$GITHUB_OUTPUT"
+            echo "Secret availability: YES"
+            echo "Mapped variable non-empty: YES"
+          else
+            echo "secret_available=false" >> "$GITHUB_OUTPUT"
+            echo "Secret availability: NO"
+            echo "Mapped variable non-empty: NO"
+            echo "::error::PRODUCTION_DB_URL_READONLY did not reach this workflow job."
             exit 20
           fi
-          echo "Secret presence: confirmed (value suppressed)."
+          echo "GitHub Environment binding: NONE (job.environment is not configured)"
+          echo "Secret expression source: secrets.PRODUCTION_DB_URL_READONLY (direct)"
+          echo "Value, length, prefix, and suffix are never displayed."
 
       - name: Validate target host and read-only database role
         env:
