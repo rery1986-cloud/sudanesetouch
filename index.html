@@ -2367,12 +2367,9 @@ function purgeDemoProv() {
     function isFullAdminUser() { const u = currentUser(); return !!u && u.role === "admin"; }
     function isModUser() { const u = currentUser(); return !!u && u.role === "moderator"; }
     function aovVisibleTabs() {
-      if (isFullAdminUser()) {
-        const tabs = AOV_TABS.filter(t => t[0] !== "sales");
-        const sales = AOV_TABS.find(t => t[0] === "sales");
-        if (sales) tabs.splice(1, 0, sales);
-        return tabs;
-      }
+      // Super Touch always receives the complete admin tab set.
+      // Regional moderators remain filtered strictly by MOD_TAB_PERM.
+      if (isFullAdminUser()) return AOV_TABS;
       if (!isModUser()) return AOV_TABS;
       const u = currentUser(); const perms = Array.isArray(u.permissions) ? u.permissions : [];
       return AOV_TABS.filter(t => t[0] === "staff" || (MOD_TAB_PERM[t[0]] && perms.includes(MOD_TAB_PERM[t[0]])));
