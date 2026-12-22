@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 BEGIN;
 -- All test activity is synthetic and rolled back at the end.
-DO $$ BEGIN
+DO $preflight$ BEGIN
   IF to_regprocedure('public.record_sales_order(text,text,text,text,uuid,uuid,uuid,uuid,text,timestamptz,text,jsonb)') IS NOT NULL
      AND has_function_privilege('authenticated','public.record_sales_order(text,text,text,text,uuid,uuid,uuid,uuid,text,timestamptz,text,jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'Legacy direct order RPC must not be executable by authenticated users';
@@ -32,7 +32,7 @@ DO $$ BEGIN
      OR has_table_privilege('authenticated','public.sales_order_audit_log','INSERT') THEN
     RAISE EXCEPTION 'Merchants retain direct table mutation privileges';
   END IF;
-END $;
+END $preflight$;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',true);
 
