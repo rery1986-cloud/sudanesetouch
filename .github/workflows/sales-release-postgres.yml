@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/sales-production-prep-20261221
+      - feat/sales-integration-production-9c81-20261222
     paths:
       - "supabase/migrations/202612*.sql"
       - "tools/sales-release/run-clean-postgres.sh"
