@@ -19,6 +19,7 @@ on:
       - "tools/sales-release/RELEASE-READINESS-REPORT-AR.md"
       - "assets/js/sales-management.js"
       - "index.html"
+      - "api/supabase-runtime-config.js"
       - ".github/workflows/sales-backup-restore.yml"
       - ".github/workflows/sales-preview-playwright.yml"
       - ".github/workflows/sales-release-postgres.yml"
@@ -67,6 +68,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           node --check assets/js/sales-management.js
+          node --check api/supabase-runtime-config.js
           node tools/sales-release/sales-ui-contract.test.cjs
 
       - name: Run isolated PostgreSQL 17 migrations and SQL integration tests
