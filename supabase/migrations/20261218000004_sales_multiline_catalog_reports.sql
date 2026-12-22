@@ -1,4 +1,5 @@
--- Candidate only. Uses the same sale header, audit and future references.
+-- Canonical manual capture for the sales_orders ledger; legacy sales_transactions remains for compatibility.
+ALTER TABLE public.sales_orders ALTER COLUMN source SET DEFAULT 'manual';
 create function public.record_merchant_sale(p_key uuid,p_items jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); result_order public.sales_orders; payload jsonb; scoped_key text; digest text; line_count integer; hits integer; merchants integer; currencies integer; store_id uuid; ccy text; computed numeric; product_row record;
