@@ -1,4 +1,4 @@
--- Minimal, synthetic Supabase-compatible prerequisite schema for the five sales migrations.
+-- Minimal, synthetic Supabase-compatible prerequisite schema for the six sales migrations.
 -- This is NOT a production schema dump and contains no real users or credentials.
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE ROLE anon NOLOGIN;
