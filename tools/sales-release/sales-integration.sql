@@ -171,7 +171,7 @@ BEGIN
 END $ordinary$;
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',true);
-DO $
+DO $admin$
 DECLARE
   oid uuid;
   confirmation jsonb;
@@ -219,7 +219,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.sales_transactions) THEN
     RAISE EXCEPTION 'New ledger activity must not be duplicated into the legacy sales_transactions table';
   END IF;
-END $$;
+END $admin$;
 
 RESET ROLE;
 ROLLBACK;
