@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Checkout feat/sales-production-prep-20261221
+      - name: Checkout integration branch commit
         uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -47,7 +47,7 @@ jobs:
           set -Eeuo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           for f in \
-            supabase/migrations/20261218000000_sales_management.sql \\
+            supabase/migrations/20261218000000_sales_management.sql \
             supabase/migrations/20261218000001_sales_orders_items.sql \
             supabase/migrations/20261218000002_sales_capture_review.sql \
             supabase/migrations/20261218000003_sales_history_reporting.sql \
