@@ -131,32 +131,34 @@ jobs:
           mkdir -p "$RUNNER_TEMP/private-schema"
           chmod 700 "$RUNNER_TEMP/private-schema"
           export PGOPTIONS='-c default_transaction_read_only=on'
+          cat > "$RUNNER_TEMP/private-schema/export-roles.sql" <<'SQL'
+          SELECT 'CREATE ROLE ' || quote_ident(rolname) ||
+                 ' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT;'
+          FROM pg_roles
+          WHERE rolname NOT IN (
+            'postgres','pg_database_owner','pg_read_all_data','pg_write_all_data',
+            'pg_monitor','pg_read_all_settings','pg_read_all_stats','pg_stat_scan_tables',
+            'pg_signal_backend','pg_checkpoint','pg_use_reserved_connections','pg_create_subscription'
+          )
+          ORDER BY rolname;
+          SQL
+          cat > "$RUNNER_TEMP/private-schema/export-memberships.sql" <<'SQL'
+          SELECT 'GRANT ' || quote_ident(roleid::regrole::text) ||
+                 ' TO ' || quote_ident(member::regrole::text) ||
+                 CASE WHEN admin_option THEN ' WITH ADMIN OPTION' ELSE '' END || ';'
+          FROM pg_auth_members
+          WHERE roleid::regrole::text NOT IN ('postgres','supabase_admin','service_role','authenticator')
+            AND member::regrole::text NOT IN ('postgres','supabase_admin','service_role','authenticator')
+          ORDER BY 1;
+          SQL
           docker run --rm --network host \
             -e PRODUCTION_DB_URL_READONLY \
             -e PGOPTIONS='-c default_transaction_read_only=on' \
             -v "$RUNNER_TEMP/private-schema:/private:rw" \
             postgres:17 sh -ec '
               pg_dump "$PRODUCTION_DB_URL_READONLY" --schema-only --format=custom --file=/private/production-schema.dump
-              psql "$PRODUCTION_DB_URL_READONLY" -X -v ON_ERROR_STOP=1 -Atc "
-                SELECT 'CREATE ROLE ' || quote_ident(rolname) ||
-                     ' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT;'
-              FROM pg_roles
-              WHERE rolname NOT IN (
-                'postgres','pg_database_owner','pg_read_all_data','pg_write_all_data',
-                'pg_monitor','pg_read_all_settings','pg_read_all_stats','pg_stat_scan_tables',
-                'pg_signal_backend','pg_checkpoint','pg_use_reserved_connections','pg_create_subscription'
-              )
-              ORDER BY rolname
-              > /private/synthetic-roles.sql
-              psql "$PRODUCTION_DB_URL_READONLY" -X -v ON_ERROR_STOP=1 -Atc "
-                SELECT 'GRANT ' || quote_ident(roleid::regrole::text) ||
-                     ' TO ' || quote_ident(member::regrole::text) ||
-                     CASE WHEN admin_option THEN ' WITH ADMIN OPTION' ELSE '' END || ';'
-              FROM pg_auth_members
-              WHERE roleid::regrole::text NOT IN ('postgres','supabase_admin','service_role','authenticator')
-                AND member::regrole::text NOT IN ('postgres','supabase_admin','service_role','authenticator')
-              ORDER BY 1
-              > /private/synthetic-memberships.sql
+              psql "$PRODUCTION_DB_URL_READONLY" -X -v ON_ERROR_STOP=1 -At -f /private/export-roles.sql > /private/synthetic-roles.sql
+              psql "$PRODUCTION_DB_URL_READONLY" -X -v ON_ERROR_STOP=1 -At -f /private/export-memberships.sql > /private/synthetic-memberships.sql
             '
           test -s "$RUNNER_TEMP/private-schema/production-schema.dump"
           chmod 600 "$RUNNER_TEMP/private-schema/"*
