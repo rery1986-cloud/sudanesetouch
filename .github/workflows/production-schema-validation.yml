@@ -139,6 +139,7 @@ jobs:
 
       - name: Restore into isolated PostgreSQL 17 and verify catalog
         env:
+          PGOPTIONS: ""
           PRODUCTION_DB_URL_READONLY: ${{ secrets.PRODUCTION_DB_URL_READONLY }}
         run: |
           set -euo pipefail
@@ -152,6 +153,8 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -c "SELECT count(*) AS restored_policies FROM pg_policies WHERE schemaname='public'"
 
       - name: Apply the six sales migrations to the restored schema only
+        env:
+          PGOPTIONS: ""
         run: |
           set -euo pipefail
           set +x
@@ -169,6 +172,8 @@ jobs:
           done
 
       - name: Verify sales schema and RLS metadata after migrations
+        env:
+          PGOPTIONS: ""
         run: |
           set -euo pipefail
           set +x
@@ -203,6 +208,8 @@ jobs:
           echo "NOTE: catalog presence is not a behavioral RLS isolation test."
 
       - name: Synthetic Storage isolation check
+        env:
+          PGOPTIONS: ""
         run: |
           set -euo pipefail
           set +x
