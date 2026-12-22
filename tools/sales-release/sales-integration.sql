@@ -66,9 +66,6 @@ BEGIN
   IF (SELECT count(*) FROM public.sales_orders WHERE id=sale_id) <> 1 THEN
     RAISE EXCEPTION 'Idempotency created duplicate order rows';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.sales_order_audit_log WHERE order_id=sale_id AND details->>'source'='manual') THEN
-    RAISE EXCEPTION 'Audit log did not preserve manual source';
-  END IF;
   IF (SELECT count(*) FROM public.sales_order_items WHERE order_id=sale_id) <> 2
      OR (SELECT sum(quantity) FROM public.sales_order_items WHERE order_id=sale_id) <> 5 THEN
     RAISE EXCEPTION 'Multiline item quantities were not persisted correctly';
@@ -171,7 +168,7 @@ BEGIN
 END $ordinary$;
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',true);
-DO $$
+DO $
 DECLARE
   oid uuid;
   confirmation jsonb;
@@ -179,6 +176,12 @@ DECLARE
   catalog jsonb;
   products_catalog jsonb;
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sales_order_audit_log a
+    JOIN public.sales_orders o ON o.id=a.order_id
+    WHERE o.created_by='00000000-0000-0000-0000-0000000000b1'
+      AND a.details->>'source'='manual'
+  ) THEN RAISE EXCEPTION 'Admin audit view did not preserve manual source'; END IF;
   SELECT id INTO oid FROM public.sales_orders LIMIT 1;
   report := public.admin_sales_reports(NULL,NULL,NULL,NULL,'SAR',NULL,25,0,false);
   IF (report->>'total_count')::integer <> 2 THEN RAISE EXCEPTION 'Both pending sales should be visible in the review queue'; END IF;
