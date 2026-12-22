@@ -71,6 +71,18 @@ jobs:
           node --check assets/js/sales-management.js
           node tools/sales-release/sales-ui-contract.test.cjs
 
+      - name: Verify Preview Supabase config is fail-closed and isolated
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          env -u SALES_TEST_SUPABASE_URL -u SALES_TEST_SUPABASE_ANON_KEY VERCEL_ENV=preview sh build-public.sh
+          grep -Fq 'window.__SUDANESE_TOUCH_PREVIEW_SUPABASE__ = null;' _site/supabase-runtime-config.js
+          VERCEL_ENV=preview SALES_TEST_SUPABASE_URL=https://test-sales.supabase.co SALES_TEST_SUPABASE_ANON_KEY=test-publishable-key sh build-public.sh
+          grep -Fq 'https://test-sales.supabase.co' _site/supabase-runtime-config.js
+          ! grep -Fq 'gjoybqpjmiobsoskzlgf.supabase.co' _site/supabase-runtime-config.js
+          VERCEL_ENV=preview SALES_TEST_SUPABASE_URL=https://gjoybqpjmiobsoskzlgf.supabase.co SALES_TEST_SUPABASE_ANON_KEY=blocked-key sh build-public.sh
+          grep -Fq 'window.__SUDANESE_TOUCH_PREVIEW_SUPABASE__ = null;' _site/supabase-runtime-config.js
+
       - name: Run isolated PostgreSQL 17 migrations and SQL integration tests
         shell: bash
         run: |
