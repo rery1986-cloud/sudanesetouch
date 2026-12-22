@@ -58,9 +58,11 @@ create index if not exists sales_order_items_order_idx on public.sales_order_ite
 alter table public.sales_orders enable row level security;
 alter table public.sales_order_items enable row level security;
 alter table public.sales_order_audit_log enable row level security;
-revoke all on public.sales_orders, public.sales_order_items, public.sales_order_audit_log from anon;
-grant select, insert, update on public.sales_orders, public.sales_order_items to authenticated;
-grant select on public.sales_order_audit_log to authenticated;
+
+-- No client may write directly to the ledger, even between migration steps.
+-- Writes are exposed only through narrowly scoped, authorization-checking RPCs.
+revoke all on public.sales_orders, public.sales_order_items, public.sales_order_audit_log from public, anon, authenticated;
+grant select on public.sales_orders, public.sales_order_items, public.sales_order_audit_log to authenticated;
 
 create policy sales_orders_admin_all on public.sales_orders for all to authenticated using (private.is_platform_admin()) with check (private.is_platform_admin());
 create policy sales_orders_owner_select on public.sales_orders for select to authenticated using (
