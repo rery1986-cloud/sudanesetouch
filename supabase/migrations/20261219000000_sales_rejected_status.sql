@@ -53,3 +53,7 @@ begin
 end; $$;
 revoke all on function public.review_logged_sale(uuid,text,text) from public,anon,authenticated;
 grant execute on function public.review_logged_sale(uuid,text,text) to authenticated;
+
+-- Keep compatibility dashboard RPCs aligned with the hardened SECURITY DEFINER policy.
+ALTER FUNCTION public.admin_sales_dashboard(timestamptz, timestamptz) SET search_path = '';
+ALTER FUNCTION public.admin_sales_dashboard_v2(timestamptz, timestamptz, integer, integer) SET search_path = '';
