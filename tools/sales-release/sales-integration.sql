@@ -12,7 +12,27 @@ DO $$ BEGIN
   IF NOT has_function_privilege('authenticated','public.record_merchant_sale(uuid,jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'Authenticated merchants must be able to capture sales';
   END IF;
-END $$;
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    JOIN pg_roles r ON r.oid=p.proowner
+    WHERE n.nspname IN ('public','private') AND p.prosecdef
+      AND p.proname IN ('is_platform_admin','admin_sales_dashboard','admin_sales_dashboard_v2','confirm_logged_sale','admin_sales_dashboard_v3','merchant_sales_history','review_logged_sale','admin_sales_reports','record_merchant_sale','admin_sales_catalog')
+      AND (r.rolname <> 'postgres' OR NOT (coalesce(p.proconfig,'{}'::text[]) @> ARRAY['search_path=""']::text[]))
+  ) THEN
+    RAISE EXCEPTION 'A sales SECURITY DEFINER function has an unexpected owner or non-empty search_path';
+  END IF;
+  IF has_function_privilege('anon','public.confirm_logged_sale(uuid)','EXECUTE')
+     OR has_function_privilege('anon','public.review_logged_sale(uuid,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_sales_reports(timestamptz,timestamptz,text,text,text,text,integer,integer,boolean)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_sales_catalog(text,timestamptz,timestamptz,text,text,text,integer,integer)','EXECUTE') THEN
+    RAISE EXCEPTION 'Anonymous execution is granted on a privileged sales RPC';
+  END IF;
+  IF has_table_privilege('authenticated','public.sales_orders','UPDATE')
+     OR has_table_privilege('authenticated','public.sales_order_items','UPDATE')
+     OR has_table_privilege('authenticated','public.sales_order_audit_log','INSERT') THEN
+    RAISE EXCEPTION 'Merchants retain direct table mutation privileges';
+  END IF;
+END $;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',true);
 
@@ -32,7 +52,7 @@ BEGIN
   IF coalesce((sale->>'replayed')::boolean,true) THEN RAISE EXCEPTION 'Expected first submission to be new'; END IF;
   IF (sale->>'total_amount')::numeric <> 35 THEN RAISE EXCEPTION 'Wrong total: %', sale->>'total_amount'; END IF;
   sale_id := (sale->>'id')::uuid;
-  IF NOT EXISTS (SELECT 1 FROM public.sales_orders WHERE id=sale_id AND status='pending_confirmation' AND source='whatsapp') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.sales_orders WHERE id=sale_id AND status='pending_confirmation' AND source='manual') THEN
     RAISE EXCEPTION 'Captured merchant sale must remain pending confirmation';
   END IF;
 
@@ -46,6 +66,28 @@ BEGIN
   IF (SELECT count(*) FROM public.sales_orders WHERE id=sale_id) <> 1 THEN
     RAISE EXCEPTION 'Idempotency created duplicate order rows';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.sales_order_audit_log WHERE order_id=sale_id AND details->>'source'='manual') THEN
+    RAISE EXCEPTION 'Audit log did not preserve manual source';
+  END IF;
+  IF (SELECT count(*) FROM public.sales_order_items WHERE order_id=sale_id) <> 2
+     OR (SELECT sum(quantity) FROM public.sales_order_items WHERE order_id=sale_id) <> 5 THEN
+    RAISE EXCEPTION 'Multiline item quantities were not persisted correctly';
+  END IF;
+  IF has_table_privilege('authenticated','public.sales_orders','UPDATE') THEN
+    RAISE EXCEPTION 'Merchant can directly update sales order status';
+  END IF;
+  rejected := false;
+  BEGIN
+    UPDATE public.sales_orders SET status='confirmed' WHERE id=sale_id;
+  EXCEPTION WHEN insufficient_privilege THEN rejected := true;
+  END;
+  IF NOT rejected THEN RAISE EXCEPTION 'Merchant directly changed order status'; END IF;
+  rejected := false;
+  BEGIN
+    PERFORM public.confirm_logged_sale(sale_id);
+  EXCEPTION WHEN SQLSTATE '42501' THEN rejected := true;
+  END;
+  IF NOT rejected THEN RAISE EXCEPTION 'Merchant confirmed own sale'; END IF;
 
   BEGIN
     PERFORM public.record_merchant_sale(k, jsonb_build_array(
@@ -64,8 +106,11 @@ BEGIN
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'Cross-merchant product sale was not rejected'; END IF;
 
+  -- A second synthetic sale will be rejected by the administrator below.
+  PERFORM public.record_merchant_sale('30000000-0000-0000-0000-000000000003',
+    jsonb_build_array(jsonb_build_object('product_id','20000000-0000-0000-0000-000000000001','quantity',1,'unit_price',3)));
   history := public.merchant_sales_history(20,0);
-  IF (history->>'total_count')::integer <> 1 THEN RAISE EXCEPTION 'Merchant history should contain exactly its own sale'; END IF;
+  IF (history->>'total_count')::integer <> 2 THEN RAISE EXCEPTION 'Merchant history should contain exactly its own two sales'; END IF;
 END $$;
 
 DO $$ DECLARE n integer; BEGIN
@@ -133,15 +178,21 @@ DECLARE
 BEGIN
   SELECT id INTO oid FROM public.sales_orders LIMIT 1;
   report := public.admin_sales_reports(NULL,NULL,NULL,NULL,'SAR',NULL,25,0,false);
-  IF (report->>'total_count')::integer <> 1 THEN RAISE EXCEPTION 'Pending sale should remain visible in the review queue'; END IF;
+  IF (report->>'total_count')::integer <> 2 THEN RAISE EXCEPTION 'Both pending sales should be visible in the review queue'; END IF;
   IF (report->'by_currency'->0->>'operations')::integer <> 0 OR (report->'by_currency'->0->>'gross_sales')::numeric <> 0 THEN
-    RAISE EXCEPTION 'Pending sale was incorrectly counted as confirmed revenue';
+    RAISE EXCEPTION 'Pending sales were incorrectly counted as confirmed revenue';
   END IF;
-  confirmation := public.confirm_logged_sale(oid);
-  IF NOT coalesce((confirmation->>'confirmed')::boolean,false) THEN RAISE EXCEPTION 'Admin confirmation failed'; END IF;
+  IF NOT coalesce((public.review_logged_sale(oid,'confirmed',NULL)->>'confirmed')::boolean,false) THEN
+    RAISE EXCEPTION 'Admin confirmation failed';
+  END IF;
+  IF (public.review_logged_sale((SELECT id FROM public.sales_orders WHERE idempotency_key='capture:00000000-0000-0000-0000-0000000000b1:30000000-0000-0000-0000-000000000003'),'rejected','synthetic test rejection')->>'status') <> 'rejected' THEN
+    RAISE EXCEPTION 'Admin rejection failed';
+  END IF;
   report := public.admin_sales_reports(NULL,NULL,NULL,NULL,'SAR',NULL,25,0,false);
-  IF (report->>'total_count')::integer <> 1 THEN RAISE EXCEPTION 'Admin report did not include confirmed sale'; END IF;
-  IF (report->'by_currency'->0->>'gross_sales')::numeric <> 35 THEN RAISE EXCEPTION 'Admin report gross sales mismatch'; END IF;
+  IF (report->>'total_count')::integer <> 2 THEN RAISE EXCEPTION 'Admin report did not include both sales'; END IF;
+  IF (report->'by_currency'->0->>'operations')::integer <> 1 OR (report->'by_currency'->0->>'gross_sales')::numeric <> 35 THEN
+    RAISE EXCEPTION 'Only the confirmed sale must count toward revenue';
+  END IF;
   catalog := public.admin_sales_catalog('stores',NULL,NULL,'SAR',NULL,'units',20,0);
   IF (catalog->>'total_count')::integer <> 2 OR (catalog->'rows'->0->>'units')::integer <> 5 THEN
     RAISE EXCEPTION 'Admin catalog did not rank the selling store first';
@@ -150,6 +201,14 @@ BEGIN
   IF (products_catalog->>'total_count')::integer <> 3
      OR (SELECT coalesce(sum((x->>'units')::bigint),0) FROM jsonb_array_elements(products_catalog->'rows') x) <> 5 THEN
     RAISE EXCEPTION 'Admin product catalog did not include products and recorded units';
+  END IF;
+  products_catalog := public.admin_sales_catalog('products',NULL,NULL,'SAR',NULL,'zero',20,0);
+  IF (products_catalog->>'total_count')::integer <> 1
+     OR (products_catalog->'rows'->0->>'id') <> '20000000-0000-0000-0000-000000000003' THEN
+    RAISE EXCEPTION 'Zero-sales product catalog must include the unsold product';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.sales_transactions) THEN
+    RAISE EXCEPTION 'New ledger activity must not be duplicated into the legacy sales_transactions table';
   END IF;
 END $$;
 
