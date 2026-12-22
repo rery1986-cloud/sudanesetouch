@@ -23,6 +23,9 @@ DO $preflight$ BEGIN
   END IF;
   IF has_function_privilege('anon','public.confirm_logged_sale(uuid)','EXECUTE')
      OR has_function_privilege('anon','public.review_logged_sale(uuid,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_sales_dashboard(timestamptz,timestamptz)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_sales_dashboard_v2(timestamptz,timestamptz,integer,integer)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_sales_dashboard_v3(timestamptz,timestamptz,integer,integer)','EXECUTE')
      OR has_function_privilege('anon','public.admin_sales_reports(timestamptz,timestamptz,text,text,text,text,integer,integer,boolean)','EXECUTE')
      OR has_function_privilege('anon','public.admin_sales_catalog(text,timestamptz,timestamptz,text,text,text,integer,integer)','EXECUTE') THEN
     RAISE EXCEPTION 'Anonymous execution is granted on a privileged sales RPC';
@@ -156,6 +159,30 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '42501' THEN denied := true;
   END;
   IF NOT denied THEN RAISE EXCEPTION 'Regional moderator must not confirm sales'; END IF;
+  denied := false;
+  BEGIN
+    PERFORM public.review_logged_sale('00000000-0000-0000-0000-000000000000','confirmed',NULL);
+  EXCEPTION WHEN SQLSTATE '42501' THEN denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Regional moderator must not review sales'; END IF;
+  denied := false;
+  BEGIN
+    PERFORM public.admin_sales_dashboard(NULL,NULL);
+  EXCEPTION WHEN SQLSTATE '42501' THEN denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Regional moderator must not access the legacy dashboard RPC'; END IF;
+  denied := false;
+  BEGIN
+    PERFORM public.admin_sales_dashboard_v2(NULL,NULL,25,0);
+  EXCEPTION WHEN SQLSTATE '42501' THEN denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Regional moderator must not access dashboard v2'; END IF;
+  denied := false;
+  BEGIN
+    PERFORM public.admin_sales_dashboard_v3(NULL,NULL,25,0);
+  EXCEPTION WHEN SQLSTATE '42501' THEN denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'Regional moderator must not access dashboard v3'; END IF;
 END $moderator$;
 
 -- A regional moderator / ordinary authenticated account must not access platform sales RPCs.
@@ -193,6 +220,11 @@ BEGIN
   SELECT id INTO oid FROM public.sales_orders LIMIT 1;
   report := public.admin_sales_reports(NULL,NULL,NULL,NULL,'SAR',NULL,25,0,false);
   IF (report->>'total_count')::integer <> 2 THEN RAISE EXCEPTION 'Both pending sales should be visible in the review queue'; END IF;
+  IF (public.admin_sales_dashboard(NULL,NULL)->'summary'->>'total_count')::integer <> 2
+     OR (public.admin_sales_dashboard_v2(NULL,NULL,25,0)->>'total_count')::integer <> 2
+     OR (public.admin_sales_dashboard_v3(NULL,NULL,25,0)->>'total_count')::integer <> 2 THEN
+    RAISE EXCEPTION 'All compatibility dashboards must read the canonical sales_orders ledger';
+  END IF;
   IF (report->'by_currency'->0->>'operations')::integer <> 0 OR (report->'by_currency'->0->>'gross_sales')::numeric <> 0 THEN
     RAISE EXCEPTION 'Pending sales were incorrectly counted as confirmed revenue';
   END IF;
