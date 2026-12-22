@@ -57,3 +57,32 @@ grant execute on function public.review_logged_sale(uuid,text,text) to authentic
 -- Keep compatibility dashboard RPCs aligned with the hardened SECURITY DEFINER policy.
 ALTER FUNCTION public.admin_sales_dashboard(timestamptz, timestamptz) SET search_path = '';
 ALTER FUNCTION public.admin_sales_dashboard_v2(timestamptz, timestamptz, integer, integer) SET search_path = '';
+
+-- Route retained dashboard RPCs to the canonical sales_orders reporting source.
+CREATE OR REPLACE FUNCTION public.admin_sales_dashboard(p_from timestamptz DEFAULT NULL, p_to timestamptz DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE report jsonb;
+BEGIN
+  IF auth.uid() IS NULL OR NOT coalesce(private.is_platform_admin(),false) THEN
+    RAISE EXCEPTION 'not authorized' USING errcode='42501';
+  END IF;
+  report := public.admin_sales_reports(p_from,p_to,NULL,NULL,NULL,NULL,50,0,false);
+  RETURN jsonb_build_object(
+    'summary', jsonb_build_object('by_currency',report->'by_currency','total_count',report->'total_count'),
+    'latest',coalesce(report->'rows','[]'::jsonb)
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_sales_dashboard_v2(
+  p_from timestamptz DEFAULT NULL, p_to timestamptz DEFAULT NULL,
+  p_limit integer DEFAULT 1000, p_offset integer DEFAULT 0
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT coalesce(private.is_platform_admin(),false) THEN
+    RAISE EXCEPTION 'not authorized' USING errcode='42501';
+  END IF;
+  RETURN public.admin_sales_reports(p_from,p_to,NULL,NULL,NULL,NULL,p_limit,p_offset,false);
+END;
+$$;
