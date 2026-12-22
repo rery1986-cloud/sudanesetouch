@@ -16,7 +16,6 @@ DO $preflight$ BEGIN
     SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
     JOIN pg_roles r ON r.oid=p.proowner
     WHERE n.nspname IN ('public','private') AND p.prosecdef
-      AND p.proname IN ('is_platform_admin','admin_sales_dashboard','admin_sales_dashboard_v2','confirm_logged_sale','admin_sales_dashboard_v3','merchant_sales_history','review_logged_sale','admin_sales_reports','record_merchant_sale','admin_sales_catalog')
       AND (r.rolname <> 'postgres' OR NOT (coalesce(p.proconfig,'{}'::text[]) @> ARRAY['search_path=""']::text[]))
   ) THEN
     RAISE EXCEPTION 'A sales SECURITY DEFINER function has an unexpected owner or non-empty search_path';
@@ -35,8 +34,16 @@ DO $preflight$ BEGIN
      OR has_table_privilege('authenticated','public.sales_order_items','INSERT')
      OR has_table_privilege('authenticated','public.sales_order_items','UPDATE')
      OR has_table_privilege('authenticated','public.sales_order_audit_log','INSERT')
+     OR has_table_privilege('authenticated','public.sales_order_audit_log','UPDATE')
+     OR has_table_privilege('authenticated','public.sales_order_audit_log','DELETE')
+     OR has_table_privilege('authenticated','public.sales_orders','DELETE')
+     OR has_table_privilege('authenticated','public.sales_order_items','DELETE')
      OR has_table_privilege('authenticated','public.sales_transactions','INSERT')
-     OR has_table_privilege('authenticated','public.sales_transactions','UPDATE') THEN
+     OR has_table_privilege('authenticated','public.sales_transactions','UPDATE')
+     OR has_table_privilege('authenticated','public.sales_transactions','DELETE')
+     OR has_table_privilege('authenticated','public.sales_audit_log','INSERT')
+     OR has_table_privilege('authenticated','public.sales_audit_log','UPDATE')
+     OR has_table_privilege('authenticated','public.sales_audit_log','DELETE') THEN
     RAISE EXCEPTION 'Merchants retain direct table mutation privileges';
   END IF;
 END $preflight$;
@@ -96,6 +103,12 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '42501' THEN rejected := true;
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'Merchant confirmed own sale'; END IF;
+  rejected := false;
+  BEGIN
+    PERFORM public.review_logged_sale(sale_id,'confirmed',NULL);
+  EXCEPTION WHEN SQLSTATE '42501' THEN rejected := true;
+  END;
+  IF NOT rejected THEN RAISE EXCEPTION 'Merchant reviewed own sale'; END IF;
   IF EXISTS (SELECT 1 FROM public.sales_order_audit_log WHERE order_id=sale_id) THEN
     RAISE EXCEPTION 'Merchant must not read the administrator-only audit log';
   END IF;
