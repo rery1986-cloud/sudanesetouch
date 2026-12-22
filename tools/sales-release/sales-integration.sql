@@ -11,7 +11,22 @@ DO $$ BEGIN
   IF NOT has_function_privilege('authenticated','public.record_merchant_sale(uuid,jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'Authenticated merchants must be able to capture sales';
   END IF;
-END $$;
+  IF has_table_privilege('authenticated','public.sales_orders','INSERT')
+     OR has_table_privilege('authenticated','public.sales_orders','UPDATE')
+     OR has_table_privilege('authenticated','public.sales_orders','DELETE')
+     OR has_table_privilege('authenticated','public.sales_order_items','INSERT')
+     OR has_table_privilege('authenticated','public.sales_order_items','UPDATE')
+     OR has_table_privilege('authenticated','public.sales_order_items','DELETE')
+     OR has_table_privilege('authenticated','public.sales_order_audit_log','INSERT')
+     OR has_table_privilege('authenticated','public.sales_order_audit_log','UPDATE')
+     OR has_table_privilege('authenticated','public.sales_order_audit_log','DELETE') THEN
+    RAISE EXCEPTION 'Authenticated clients must not write directly to sales ledger tables';
+  END IF;
+  IF NOT has_table_privilege('authenticated','public.sales_orders','SELECT')
+     OR NOT has_table_privilege('authenticated','public.sales_order_items','SELECT') THEN
+    RAISE EXCEPTION 'Authenticated role must retain RLS-filtered ledger reads';
+  END IF;
+END $;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',true);
 
