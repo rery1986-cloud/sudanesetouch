@@ -138,24 +138,24 @@ jobs:
             postgres:17 sh -ec '
               pg_dump "$PRODUCTION_DB_URL_READONLY" --schema-only --format=custom --file=/private/production-schema.dump
               psql "$PRODUCTION_DB_URL_READONLY" -X -v ON_ERROR_STOP=1 -Atc "
-                SELECT format(%L, rolname)
-                FROM pg_roles
-                WHERE rolname NOT IN (
-                  %L,%L,%L,%L,%L,%L,%L,%L,%L,%L,%L,%L
-                )
-                ORDER BY rolname
-              " \
-              "CREATE ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT" \
-              postgres pg_database_owner pg_read_all_data pg_write_all_data pg_monitor pg_read_all_settings pg_read_all_stats pg_stat_scan_tables pg_signal_backend pg_checkpoint pg_use_reserved_connections pg_create_subscription \
+                SELECT 'CREATE ROLE ' || quote_ident(rolname) ||
+                     ' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT;'
+              FROM pg_roles
+              WHERE rolname NOT IN (
+                'postgres','pg_database_owner','pg_read_all_data','pg_write_all_data',
+                'pg_monitor','pg_read_all_settings','pg_read_all_stats','pg_stat_scan_tables',
+                'pg_signal_backend','pg_checkpoint','pg_use_reserved_connections','pg_create_subscription'
+              )
+              ORDER BY rolname
               > /private/synthetic-roles.sql
               psql "$PRODUCTION_DB_URL_READONLY" -X -v ON_ERROR_STOP=1 -Atc "
-                SELECT format(%L, pg_get_userbyid(roleid), pg_get_userbyid(member), admin_option)
-                FROM pg_auth_members
-                WHERE roleid::regrole::text NOT IN (%L,%L,%L)
-                  AND member::regrole::text NOT IN (%L,%L,%L)
-                ORDER BY 1
-              " \
-              "GRANT %I TO %I%s" postgres supabase_admin service_role authenticator supabase_admin postgres \
+                SELECT 'GRANT ' || quote_ident(roleid::regrole::text) ||
+                     ' TO ' || quote_ident(member::regrole::text) ||
+                     CASE WHEN admin_option THEN ' WITH ADMIN OPTION' ELSE '' END || ';'
+              FROM pg_auth_members
+              WHERE roleid::regrole::text NOT IN ('postgres','supabase_admin','service_role','authenticator')
+                AND member::regrole::text NOT IN ('postgres','supabase_admin','service_role','authenticator')
+              ORDER BY 1
               > /private/synthetic-memberships.sql
             '
           test -s "$RUNNER_TEMP/private-schema/production-schema.dump"
@@ -175,8 +175,8 @@ jobs:
             -e PGOPTIONS='' \
             -v "$RUNNER_TEMP/private-schema:/private:ro" \
             postgres:17 sh -ec '
-              psql -h 127.0.0.1 -U validator -d restored_schema -v ON_ERROR_STOP=1 -f /private/synthetic-roles.sql
-              psql -h 127.0.0.1 -U validator -d restored_schema -v ON_ERROR_STOP=1 -f /private/synthetic-memberships.sql
+              psql -d "postgresql://validator:local-only-validation@127.0.0.1:5432/restored_schema" -v ON_ERROR_STOP=1 -f /private/synthetic-roles.sql
+              psql -d "postgresql://validator:local-only-validation@127.0.0.1:5432/restored_schema" -v ON_ERROR_STOP=1 -f /private/synthetic-memberships.sql
               pg_restore --exit-on-error --dbname="postgresql://validator:local-only-validation@127.0.0.1:5432/restored_schema" /private/production-schema.dump
             '
           psql -X -v ON_ERROR_STOP=1 -c "SELECT current_setting('server_version_num')::int >= 170000 AS postgres_17"
