@@ -5,7 +5,7 @@ create table if not exists public.sales_transactions (
   id uuid primary key default gen_random_uuid(),
   idempotency_key text not null unique default gen_random_uuid()::text,
   sale_type text not null check (sale_type in ('product','service')),
-  source text not null default 'whatsapp' check (source in ('whatsapp','manual','future_checkout')),
+  source text not null default 'manual' check (source in ('whatsapp','manual','future_checkout')),
   status text not null default 'recorded' check (status in ('recorded','pending_confirmation','confirmed','completed','cancelled','refunded')),
   merchant_id uuid references public.merchants(id) on delete restrict,
   provider_id uuid references public.service_providers(id) on delete restrict,
