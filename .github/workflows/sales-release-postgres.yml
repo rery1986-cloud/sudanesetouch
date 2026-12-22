@@ -12,6 +12,7 @@ on:
       - "tools/sales-release/fixture.sql"
       - "tools/sales-release/sales-integration.sql"
       - "tools/sales-release/sales-ui-contract.test.cjs"
+      - "tools/sales-release/backup-restore-plan.md"
       - "tools/sales-release/backup-production.sh"
       - "tools/sales-release/export-storage.sh"
       - "tools/sales-release/test-backup-safety.sh"
