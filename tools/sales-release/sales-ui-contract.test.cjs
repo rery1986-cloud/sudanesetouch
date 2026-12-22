@@ -46,4 +46,4 @@ for (const name of migrations) {
   assert.doesNotMatch(source, /\b(?:drop\s+table|truncate\s+|delete\s+from)\b/i, name + ' must not contain destructive row/table removal');
 }
 assert.match(migration, /source,?\s*status|source.*manual|manual/i, 'manual form sales are attributed as manual');
-console.log('PASS: admin sales tab, moderator filter, admin route guard, dashboard loading, sales module and WhatsApp-origin capture contract.');
+console.log('PASS: admin sales tab, moderator filter, admin route guard, dashboard loading, manual sale capture and WhatsApp separation.');
