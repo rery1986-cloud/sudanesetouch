@@ -4,11 +4,13 @@ on:
   push:
     branches:
       - feat/sales-production-prep-20261221
+      - 'feat/sales-integration-prod-*'
     paths:
       - "supabase/migrations/202612*.sql"
       - "tools/sales-release/run-clean-postgres.sh"
       - "tools/sales-release/fixture.sql"
       - "tools/sales-release/sales-integration.sql"
+      - "tools/sales-release/sales-ui-contract.test.cjs"
       - "tools/sales-release/backup-production.sh"
       - "tools/sales-release/export-storage.sh"
       - "tools/sales-release/test-backup-safety.sh"
