@@ -16,8 +16,9 @@ if (process.env.VERCEL_ENV === 'preview') {
     const parsed = new URL(url);
     if (
       parsed.protocol === 'https:' &&
-      /^[a-z0-9-]+\\.supabase\\.co$/i.test(parsed.hostname) &&
+      parsed.hostname.endsWith('.supabase.co') &&
       parsed.hostname !== 'gjoybqpjmiobsoskzlgf.supabase.co' &&
+      parsed.pathname === '/' &&
       anonKey
     ) {
       config = { url, anonKey };
@@ -26,8 +27,9 @@ if (process.env.VERCEL_ENV === 'preview') {
     config = null;
   }
 }
-fs.writeFileSync('_site/supabase-runtime-config.js',
-  'window.__SUDANESE_TOUCH_PREVIEW_SUPABASE__ = ' + JSON.stringify(config) + ';\\n',
+fs.writeFileSync(
+  '_site/supabase-runtime-config.js',
+  'window.__SUDANESE_TOUCH_PREVIEW_SUPABASE__ = ' + JSON.stringify(config) + ';' + String.fromCharCode(10),
   { mode: 0o644 }
 );
 NODE
