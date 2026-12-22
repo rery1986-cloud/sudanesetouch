@@ -47,13 +47,12 @@ jobs:
           ref: feat/sales-integration-prod-9c81c238
           persist-credentials: false
 
-      - name: Install PostgreSQL 17 client
+      - name: Verify PostgreSQL 17 client image
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y postgresql-client-17
-          pg_dump --version
-          psql --version
+          set +x
+          docker run --rm postgres:17 pg_dump --version
+          docker run --rm postgres:17 psql --version
 
       - name: Verify secret presence without revealing it
         id: secret-check
@@ -132,10 +131,36 @@ jobs:
           mkdir -p "$RUNNER_TEMP/private-schema"
           chmod 700 "$RUNNER_TEMP/private-schema"
           export PGOPTIONS='-c default_transaction_read_only=on'
-          pg_dump "$PRODUCTION_DB_URL_READONLY" --schema-only --no-owner --no-acl --format=custom --file="$RUNNER_TEMP/private-schema/production-schema.dump"
+          docker run --rm --network host \
+            -e PRODUCTION_DB_URL_READONLY \
+            -e PGOPTIONS='-c default_transaction_read_only=on' \
+            -v "$RUNNER_TEMP/private-schema:/private:rw" \
+            postgres:17 sh -ec '
+              pg_dump "$PRODUCTION_DB_URL_READONLY" --schema-only --format=custom --file=/private/production-schema.dump
+              psql "$PRODUCTION_DB_URL_READONLY" -X -v ON_ERROR_STOP=1 -Atc "
+                SELECT format(%L, rolname)
+                FROM pg_roles
+                WHERE rolname NOT IN (
+                  %L,%L,%L,%L,%L,%L,%L,%L,%L,%L,%L,%L
+                )
+                ORDER BY rolname
+              " \
+              "CREATE ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT" \
+              postgres pg_database_owner pg_read_all_data pg_write_all_data pg_monitor pg_read_all_settings pg_read_all_stats pg_stat_scan_tables pg_signal_backend pg_checkpoint pg_use_reserved_connections pg_create_subscription \
+              > /private/synthetic-roles.sql
+              psql "$PRODUCTION_DB_URL_READONLY" -X -v ON_ERROR_STOP=1 -Atc "
+                SELECT format(%L, pg_get_userbyid(roleid), pg_get_userbyid(member), admin_option)
+                FROM pg_auth_members
+                WHERE roleid::regrole::text NOT IN (%L,%L,%L)
+                  AND member::regrole::text NOT IN (%L,%L,%L)
+                ORDER BY 1
+              " \
+              "GRANT %I TO %I%s" postgres supabase_admin service_role authenticator supabase_admin postgres \
+              > /private/synthetic-memberships.sql
+            '
           test -s "$RUNNER_TEMP/private-schema/production-schema.dump"
-          chmod 600 "$RUNNER_TEMP/private-schema/production-schema.dump"
-          echo "Schema-only dump created in runner-private temporary storage; no data or artifact upload."
+          chmod 600 "$RUNNER_TEMP/private-schema/"*
+          echo "Schema-only archive and sanitized role metadata stored in runner-private temporary storage; no data or artifact upload."
 
       - name: Restore into isolated PostgreSQL 17 and verify catalog
         env:
@@ -146,7 +171,14 @@ jobs:
           set +x
           # From this step onward the production URL is deliberately not used.
           unset PRODUCTION_DB_URL_READONLY
-          pg_restore --exit-on-error --no-owner --no-acl --dbname="$PGDATABASE" "$RUNNER_TEMP/private-schema/production-schema.dump"
+          docker run --rm --network host \
+            -e PGOPTIONS='' \
+            -v "$RUNNER_TEMP/private-schema:/private:ro" \
+            postgres:17 sh -ec '
+              psql -h 127.0.0.1 -U validator -d restored_schema -v ON_ERROR_STOP=1 -f /private/synthetic-roles.sql
+              psql -h 127.0.0.1 -U validator -d restored_schema -v ON_ERROR_STOP=1 -f /private/synthetic-memberships.sql
+              pg_restore --exit-on-error --dbname="postgresql://validator:local-only-validation@127.0.0.1:5432/restored_schema" /private/production-schema.dump
+            '
           psql -X -v ON_ERROR_STOP=1 -c "SELECT current_setting('server_version_num')::int >= 170000 AS postgres_17"
           psql -X -v ON_ERROR_STOP=1 -c "SELECT count(*) AS restored_public_tables FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m')"
           psql -X -v ON_ERROR_STOP=1 -c "SELECT count(*) AS restored_rls_tables FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relrowsecurity"
