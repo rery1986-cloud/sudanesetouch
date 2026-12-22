@@ -1,0 +1,232 @@
+name: Production schema-only restore validation
+
+on:
+  push:
+    branches:
+      - feat/sales-integration-prod-9c81c238
+    paths:
+      - .github/workflows/production-schema-validation.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-schema-validation
+  cancel-in-progress: false
+
+jobs:
+  schema-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: validator
+          POSTGRES_PASSWORD: local-only-validation
+          POSTGRES_DB: restored_schema
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U validator -d restored_schema"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: validator
+      PGPASSWORD: local-only-validation
+      PGDATABASE: restored_schema
+      PGOPTIONS: "-c default_transaction_read_only=on"
+    steps:
+      - name: Checkout pinned branch commit
+        uses: actions/checkout@v4
+        with:
+          ref: feat/sales-integration-prod-9c81c238
+          persist-credentials: false
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client-17
+          pg_dump --version
+          psql --version
+
+      - name: Verify secret presence without revealing it
+        id: secret-check
+        env:
+          PRODUCTION_DB_URL_READONLY: ${{ secrets.PRODUCTION_DB_URL_READONLY }}
+        run: |
+          set +x
+          if [ -z "${PRODUCTION_DB_URL_READONLY:-}" ]; then
+            echo "::error::Required repository secret PRODUCTION_DB_URL_READONLY is unavailable."
+            exit 20
+          fi
+          echo "Secret presence: confirmed (value suppressed)."
+
+      - name: Validate target host and read-only database role
+        env:
+          PRODUCTION_DB_URL_READONLY: ${{ secrets.PRODUCTION_DB_URL_READONLY }}
+        run: |
+          set -euo pipefail
+          set +x
+          python3 - <<'PY'
+          import os, urllib.parse, sys
+          raw = os.environ.get("PRODUCTION_DB_URL_READONLY", "")
+          u = urllib.parse.urlparse(raw)
+          host = (u.hostname or "").lower()
+          if u.scheme not in ("postgres", "postgresql") or not host:
+              print("Connection URL validation: FAILED (invalid PostgreSQL URL shape)")
+              sys.exit(21)
+          if "gjoybqpjmiobsoskzlgf" not in host:
+              print("Connection target validation: FAILED (host does not identify expected production project)")
+              sys.exit(22)
+          print("Connection target validation: passed (expected project host; credentials suppressed)")
+          PY
+          # Every source-side session is forced read-only. No SQL writes or DDL are issued.
+          export PGOPTIONS='-c default_transaction_read_only=on'
+          psql "$PRODUCTION_DB_URL_READONLY" -X -v ON_ERROR_STOP=1 -At <<'SQL'
+          BEGIN READ ONLY;
+          DO $check$
+          DECLARE r record;
+          BEGIN
+            SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls
+              INTO r FROM pg_roles WHERE rolname = current_user;
+            IF NOT FOUND THEN RAISE EXCEPTION 'role metadata unavailable'; END IF;
+            IF r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls THEN
+              RAISE EXCEPTION 'connection role has elevated capabilities';
+            END IF;
+            IF EXISTS (
+              SELECT 1 FROM pg_namespace n
+              WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+                AND has_schema_privilege(current_user,n.oid,'CREATE')
+            ) THEN RAISE EXCEPTION 'connection role can CREATE in a non-system schema'; END IF;
+            IF EXISTS (
+              SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+                AND c.relkind IN ('r','p','v','m','S','f')
+                AND (
+                  has_table_privilege(current_user,c.oid,'INSERT') OR
+                  has_table_privilege(current_user,c.oid,'UPDATE') OR
+                  has_table_privilege(current_user,c.oid,'DELETE') OR
+                  has_table_privilege(current_user,c.oid,'TRUNCATE') OR
+                  has_table_privilege(current_user,c.oid,'REFERENCES') OR
+                  has_table_privilege(current_user,c.oid,'TRIGGER')
+                )
+            ) THEN RAISE EXCEPTION 'connection role has object write/alter-capable privileges'; END IF;
+          END $check$;
+          SELECT 'read-only role privilege checks: passed';
+          ROLLBACK;
+          SQL
+
+      - name: Dump schema only into private ephemeral runner storage
+        env:
+          PRODUCTION_DB_URL_READONLY: ${{ secrets.PRODUCTION_DB_URL_READONLY }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          mkdir -p "$RUNNER_TEMP/private-schema"
+          chmod 700 "$RUNNER_TEMP/private-schema"
+          export PGOPTIONS='-c default_transaction_read_only=on'
+          pg_dump "$PRODUCTION_DB_URL_READONLY" --schema-only --no-owner --no-acl --format=custom --file="$RUNNER_TEMP/private-schema/production-schema.dump"
+          test -s "$RUNNER_TEMP/private-schema/production-schema.dump"
+          chmod 600 "$RUNNER_TEMP/private-schema/production-schema.dump"
+          echo "Schema-only dump created in runner-private temporary storage; no data or artifact upload."
+
+      - name: Restore into isolated PostgreSQL 17 and verify catalog
+        env:
+          PRODUCTION_DB_URL_READONLY: ${{ secrets.PRODUCTION_DB_URL_READONLY }}
+        run: |
+          set -euo pipefail
+          set +x
+          # From this step onward the production URL is deliberately not used.
+          unset PRODUCTION_DB_URL_READONLY
+          pg_restore --exit-on-error --no-owner --no-acl --dbname="$PGDATABASE" "$RUNNER_TEMP/private-schema/production-schema.dump"
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT current_setting('server_version_num')::int >= 170000 AS postgres_17"
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT count(*) AS restored_public_tables FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m')"
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT count(*) AS restored_rls_tables FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relrowsecurity"
+          psql -X -v ON_ERROR_STOP=1 -c "SELECT count(*) AS restored_policies FROM pg_policies WHERE schemaname='public'"
+
+      - name: Apply the six sales migrations to the restored schema only
+        run: |
+          set -euo pipefail
+          set +x
+          for migration in \
+            supabase/migrations/20261218000000_sales_management.sql \
+            supabase/migrations/20261218000001_sales_orders_items.sql \
+            supabase/migrations/20261218000002_sales_capture_review.sql \
+            supabase/migrations/20261218000003_sales_history_reporting.sql \
+            supabase/migrations/20261218000004_sales_multiline_catalog_reports.sql \
+            supabase/migrations/20261219000000_sales_rejected_status.sql
+          do
+            test -s "$migration"
+            echo "Applying $(basename "$migration") to isolated restore"
+            psql -X -v ON_ERROR_STOP=1 -f "$migration"
+          done
+
+      - name: Verify sales schema and RLS metadata after migrations
+        run: |
+          set -euo pipefail
+          set +x
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $verify$
+          DECLARE
+            missing text[];
+          BEGIN
+            SELECT array_agg(x.name) INTO missing
+            FROM (VALUES
+              ('sales_orders'), ('sales_order_items')
+            ) AS x(name)
+            WHERE to_regclass('public.' || x.name) IS NULL;
+            IF missing IS NOT NULL THEN
+              RAISE EXCEPTION 'Required sales relations missing: %', array_to_string(missing, ',');
+            END IF;
+          END $verify$;
+          SELECT p.proname, pg_get_function_identity_arguments(p.oid)
+          FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE n.nspname='public' AND p.proname IN (
+            'admin_sales_catalog','admin_sales_dashboard','admin_sales_dashboard_v2',
+            'admin_sales_dashboard_v3','admin_sales_reports','confirm_logged_sale',
+            'merchant_sales_history','record_merchant_sale','review_logged_sale'
+          )
+          ORDER BY p.proname;
+          SELECT tablename, policyname, roles, cmd
+          FROM pg_policies
+          WHERE schemaname='public'
+            AND tablename IN ('sales_orders','sales_order_items','merchants','products')
+          ORDER BY tablename, policyname;
+          SQL
+          echo "NOTE: catalog presence is not a behavioral RLS isolation test."
+
+      - name: Synthetic Storage isolation check
+        run: |
+          set -euo pipefail
+          set +x
+          # No production Storage objects are downloaded. This verifies only local synthetic bucket primitives.
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA IF NOT EXISTS storage_test;
+          CREATE TABLE storage_test.synthetic_buckets (
+            id text PRIMARY KEY, public boolean NOT NULL, owner_role text NOT NULL
+          );
+          INSERT INTO storage_test.synthetic_buckets VALUES
+            ('synthetic-public', true, 'anon'),
+            ('synthetic-private', false, 'authenticated');
+          DO $check$
+          BEGIN
+            IF (SELECT count(*) FROM storage_test.synthetic_buckets) <> 2 THEN
+              RAISE EXCEPTION 'synthetic Storage bucket fixture failed';
+            END IF;
+          END $check$;
+          SQL
+          echo "Synthetic Storage metadata fixture: passed; no production files accessed."
+
+      - name: Remove temporary schema dump
+        if: always()
+        run: |
+          set +x
+          rm -rf "$RUNNER_TEMP/private-schema"
+          echo "Temporary schema files cleanup attempted."
