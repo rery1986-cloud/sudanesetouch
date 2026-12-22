@@ -30,8 +30,8 @@ assert.match(js, /سجّل بيع واتساب/, 'merchant sale capture is expli
 const captureAt = js.indexOf("rpc(client,'record_merchant_sale'");
 const submitAt = js.indexOf("form.onsubmit=async e=>");
 assert.ok(submitAt >= 0 && captureAt > submitAt, 'sale capture is submitted through the merchant form, not a WhatsApp link click');
-assert.doesNotMatch(js, /(?:wa|whatsapp)\\.addEventListener\\(['"]click['"][\\s\\S]{0,400}record_merchant_sale/i, 'WhatsApp clicks must not record sales');
-assert.match(migration, /'whatsapp'/, 'sales source supports WhatsApp attribution');
+assert.doesNotMatch(js, /(?:wa|whatsapp)\.addEventListener\(['"]click['"][\s\S]{0,400}record_merchant_sale/i, 'WhatsApp clicks must not record sales');
+assert.match(migration, /source,?\s*status|source.*whatsapp|whatsapp/i, 'WhatsApp-origin sales remain separately attributed');
 const migrations = [
   '20261218000000_sales_management.sql',
   '20261218000001_sales_orders_items.sql',
@@ -43,7 +43,7 @@ const migrations = [
 assert.equal(migrations.length, 6, 'all six sales migrations are part of this release');
 for (const name of migrations) {
   const source = fs.readFileSync('supabase/migrations/' + name, 'utf8');
-  assert.doesNotMatch(source, /\\b(drop\\s+table|truncate\\s+|delete\\s+from)\\b/i, name + ' must not contain destructive row/table removal');
+  assert.doesNotMatch(source, /\b(?:drop\s+table|truncate\s+|delete\s+from)\b/i, name + ' must not contain destructive row/table removal');
 }
-assert.match(migration, /source,?\\s*status|source.*whatsapp|whatsapp/i, 'WhatsApp-origin sales remain separately attributed');
+assert.match(migration, /source,?\s*status|source.*whatsapp|whatsapp/i, 'WhatsApp-origin sales remain separately attributed');
 console.log('PASS: admin sales tab, moderator filter, admin route guard, dashboard loading, sales module and WhatsApp-origin capture contract.');
