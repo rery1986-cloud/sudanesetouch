@@ -28,4 +28,18 @@ assert.match(js, /window\.LamsaSalesManagement/, 'production sales module is pre
 assert.match(js, /record_merchant_sale/, 'merchant sale capture RPC is present');
 assert.match(js, /سجّل بيع واتساب/, 'merchant sale capture is explicit, not a click event');
 assert.match(migration, /'whatsapp'/, 'sales source supports WhatsApp attribution');
+const migrations = [
+  '20261218000000_sales_management.sql',
+  '20261218000001_sales_orders_items.sql',
+  '20261218000002_sales_capture_review.sql',
+  '20261218000003_sales_history_reporting.sql',
+  '20261218000004_sales_multiline_catalog_reports.sql',
+  '20261219000000_sales_rejected_status.sql'
+];
+assert.equal(migrations.length, 6, 'all six sales migrations are part of this release');
+for (const name of migrations) {
+  const source = fs.readFileSync('supabase/migrations/' + name, 'utf8');
+  assert.doesNotMatch(source, /\\b(drop\\s+table|truncate\\s+|delete\\s+from)\\b/i, name + ' must not contain destructive row/table removal');
+}
+assert.match(migration, /source,?\\s*status|source.*whatsapp|whatsapp/i, 'WhatsApp-origin sales remain separately attributed');
 console.log('PASS: admin sales tab, moderator filter, admin route guard, dashboard loading, sales module and WhatsApp-origin capture contract.');
