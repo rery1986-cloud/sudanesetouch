@@ -36,7 +36,7 @@ begin
   end if;
   amount := p_quantity * p_unit_price;
   insert into public.sales_orders(idempotency_key,submission_digest,sale_type,source,status,merchant_id,currency,total_amount,created_by)
-    values(scoped_key,digest,'product','whatsapp','pending_confirmation',product_row.merchant_id,product_row.currency,amount,actor)
+    values(scoped_key,digest,'product','manual','pending_confirmation',product_row.merchant_id,product_row.currency,amount,actor)
     on conflict (idempotency_key) do nothing returning * into result_order;
   if not found then
     select * into strict result_order from public.sales_orders where idempotency_key=scoped_key and created_by=actor;
@@ -46,7 +46,7 @@ begin
   insert into public.sales_order_items(order_id,line_no,product_id,description,quantity,unit_price,currency)
     values(result_order.id,1,p_product,product_row.name,p_quantity,p_unit_price,product_row.currency);
   insert into public.sales_order_audit_log(order_id,actor_user_id,action,new_status,details)
-    values(result_order.id,actor,'created',result_order.status,jsonb_build_object('sale_number',result_order.sale_number,'source','whatsapp'));
+    values(result_order.id,actor,'created',result_order.status,jsonb_build_object('sale_number',result_order.sale_number,'source','manual'));
   return jsonb_build_object('id',result_order.id,'sale_number',result_order.sale_number,'total_amount',result_order.total_amount,'currency',result_order.currency,'replayed',false);
 end; $$;
 revoke all on function public.record_merchant_product_sale(uuid,uuid,integer,numeric) from public, anon, authenticated;
