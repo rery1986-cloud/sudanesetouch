@@ -105,7 +105,7 @@ BEGIN
 END $moderator$;
 
 -- A regional moderator / ordinary authenticated account must not access platform sales RPCs.
-DO $
+DO $ordinary$
 DECLARE denied boolean := false;
 BEGIN
   BEGIN
@@ -119,7 +119,7 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '42501' THEN denied := true;
   END;
   IF NOT denied THEN RAISE EXCEPTION 'Non-platform-admin accessed admin sales catalog'; END IF;
-END $;
+END $ordinary$;
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',true);
 DO $$
