@@ -4,8 +4,11 @@ umask 077
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "شغّلي السكربت من داخل نسخة Git للمشروع." >&2; exit 2; }
 cd "$ROOT"
+BRANCH="$(git branch --show-current)"
+[[ "$BRANCH" == "feat/sales-integration-prod-9c81c238" || "$BRANCH" == "sales-management" ]] || { echo "Run only on the isolated sales integration branch." >&2; exit 2; }
 
 MIGRATIONS=(
+  supabase/migrations/20261218000000_sales_management.sql
   supabase/migrations/20261218000001_sales_orders_items.sql
   supabase/migrations/20261218000002_sales_capture_review.sql
   supabase/migrations/20261218000003_sales_history_reporting.sql
