@@ -88,6 +88,9 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '42501' THEN rejected := true;
   END;
   IF NOT rejected THEN RAISE EXCEPTION 'Merchant confirmed own sale'; END IF;
+  IF EXISTS (SELECT 1 FROM public.sales_order_audit_log WHERE order_id=sale_id) THEN
+    RAISE EXCEPTION 'Merchant must not read the administrator-only audit log';
+  END IF;
 
   BEGIN
     PERFORM public.record_merchant_sale(k, jsonb_build_array(
@@ -115,7 +118,7 @@ END $$;
 
 DO $$ DECLARE n integer; BEGIN
   SELECT count(*) INTO n FROM public.sales_orders;
-  IF n <> 1 THEN RAISE EXCEPTION 'Merchant 1 should see exactly one order, saw %', n; END IF;
+  IF n <> 2 THEN RAISE EXCEPTION 'Merchant 1 should see exactly its two orders, saw %', n; END IF;
 END $$;
 
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b2',true);
