@@ -15,6 +15,8 @@
     panel.dataset.referralEnhancing = "1";
     loadPlans(client).then(function (data) {
       if (!panel.isConnected) return;
+      const isMerchant = (data.plans || []).some(function (p) { return p.audience === "merchant"; });
+      if (!isMerchant) return;
       const referral = data.referral || {};
       const count = Number(referral.count || 0);
       const pct = Number(referral.discount_percent || 0);
