@@ -1907,11 +1907,12 @@ function purgeDemoProv() {
     }
     async function loadAdminMerchants() {
       const box = document.getElementById("adminMerchantsBox"); if (!box || !supabaseClient) return;
-      const r = await supabaseClient.rpc("admin_list_merchants", { p_status: null });
+      const [r, referralResult] = await Promise.all([supabaseClient.rpc("admin_list_merchants", { p_status: null }), supabaseClient.rpc("admin_merchant_referral_counts")]);
       if (r.error) { box.textContent = "قائمة التجار غير متاحة: " + r.error.message; return; }
+      const referralCounts = new Map((referralResult.data || []).map(x => [String(x.merchant_user_id), Number(x.referral_count || 0)]));
       box.innerHTML = '<strong class="text-sm text-[#4A332A]">🛍️ التجار (' + r.data.length + ')</strong>' + (r.data.map(x => `
         <div class="flex flex-wrap items-center justify-between gap-2 py-2 border-t border-[#E8DACA]">
-          <div><span class="font-bold">${esc(x.business_name || x.display_name)}</span> <span class="text-[11px]">${esc(x.city || "")} · ${esc(MERCHANT_STATUS[x.verification_status] || x.verification_status)}</span></div>
+          <div><span class="font-bold">${esc(x.business_name || x.display_name)}</span> <span class="text-[11px]">${esc(x.city || "")} · ${esc(MERCHANT_STATUS[x.verification_status] || x.verification_status)} · دعوات مسجلة: ${referralCounts.get(String(x.user_id)) || 0}</span></div>
           <div class="flex gap-1.5">
             ${["approved", "rejected", "pending"].filter(st => st !== x.verification_status).map(st => `<button data-mid="${esc(x.id)}" data-mst="${st}" class="adm-merch-btn px-3 py-1 rounded-lg bg-[#EFE0C3] text-[11px] font-bold">${st === "approved" ? "اعتماد" : st === "rejected" ? "رفض" : "إعادة للمراجعة"}</button>`).join("")}
           </div>
@@ -2481,6 +2482,7 @@ function purgeDemoProv() {
       if (r.error) { body.textContent = "تعذر تحميل الشكاوى: " + r.error.message; return; }
       const rows = Array.isArray(r.data) ? r.data : [];
       body.innerHTML = rows.length ? '<div class="space-y-3">' + rows.map(x => '<article class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-2 text-xs"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[#4A332A]">' + esc(COMPLAINT_TYPE_NAMES[x.type] || x.type || "أخرى") + '</strong><span class="px-2 py-1 rounded-full bg-[#EFE0C3] font-bold">' + esc(COMPLAINT_STATUS_NAMES[x.status] || x.status || "-") + '</span></div><p class="whitespace-pre-wrap break-words text-[#4A332A]">' + esc(x.details || "") + '</p><div class="flex flex-wrap gap-x-3 gap-y-1 text-[#735447]"><span>المستخدم: ' + esc(x.user_name || "-") + '</span><span>الدور: ' + esc(COMPLAINT_ROLE_NAMES[x.user_role] || x.user_role || "-") + '</span>' + (x.user_email ? '<span dir="ltr">البريد: ' + esc(x.user_email) + '</span>' : '') + '<span>التاريخ: ' + esc(aovD(x.created_at)) + '</span></div>' + (x.resolution ? '<div class="p-2 rounded-xl bg-[#FBF7F2]">المعالجة: ' + esc(x.resolution) + '</div>' : '') + (x.status === "open" ? '<div class="flex flex-wrap gap-2 pt-1"><button type="button" data-complaint-id="' + esc(x.id) + '" data-complaint-status="in_review" class="adm-complaint-status px-3 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">قيد المراجعة</button><button type="button" data-complaint-id="' + esc(x.id) + '" data-complaint-status="resolved" class="adm-complaint-status px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 font-bold">تم الحل</button></div>' : '') + '</article>').join('') + '</div>' : '<p class="text-xs text-[#735447]">لا توجد شكاوى حتى الآن.</p>';
+      if (window.STMerchantReferrals) window.STMerchantReferrals.renderAdminSettings(body, supabaseClient, showToast);
       body.onclick = async ev => {
         const b = ev.target.closest(".adm-complaint-status"); if (!b) return;
         b.disabled = true;
@@ -2845,13 +2847,14 @@ async function showAdminUserDetail(uid) {
       const plans = data.plans || [];
       box.innerHTML = plans.length ? renderPackageCards(plans) : '<p class="text-sm">لا توجد باقات متاحة حالياً.</p>';
       box.querySelectorAll(".sub-choose").forEach(b => { b.onclick = () => renderSubPay(box, data, b.dataset.plan); });
+      if (window.STMerchantReferrals) window.STMerchantReferrals.enhancePanel(box, supabaseClient);
     }
     function renderSubPay(box, data, planId) {
       const p = (data.plans || []).find(x => x.id === planId); if (!p) return;
       const bk = data.bank || {};
       box.innerHTML = '<button type="button" id="subBackBtn" class="text-xs font-bold text-[#735447] mb-3">→ رجوع للباقات</button>'
         + '<div class="p-4 rounded-2xl bg-white border border-[#E8DACA] space-y-3 text-sm">'
-        + '<h3 class="text-lg font-extrabold text-[#4A332A]">' + esc(p.name_ar) + " — " + esc(String(Number(p.price))) + " " + esc(p.currency) + "</h3>"
+        + '<h3 class="text-lg font-extrabold text-[#4A332A]">' + esc(p.name_ar) + " — " + esc(String(Number(p.final_price == null ? p.price : p.final_price))) + " " + esc(p.currency) + "</h3>"
         + '<div class="p-3 rounded-xl bg-[#FFF8E7] border border-[#C89D54]/40 text-xs space-y-1"><strong>حوّلي المبلغ إلى الحساب البنكي التالي:</strong>'
         + "<div>البنك: " + esc(bk.name || "-") + "</div><div>اسم صاحب الحساب: " + esc(bk.holder || "-") + '</div><div dir="ltr" class="text-right">IBAN / رقم الحساب: ' + esc(bk.iban || "-") + "</div>"
         + (bk.note ? "<div>" + esc(bk.note) + "</div>" : "") + "</div>"
@@ -3025,6 +3028,7 @@ async function showDisputeDetail(id, box) {
         + '<div class="p-3 rounded-2xl bg-white border border-[#E8DACA] text-[11px]"><strong class="text-sm">🧾 إيصالات الدفع (' + pays.filter(x => x.status === "pending").length + " بانتظار المراجعة)</strong>"
         + (pays.map(x => '<div class="py-2 border-t border-[#E8DACA] flex flex-wrap items-center justify-between gap-2"><span>' + esc(x.user_name || x.user_email || "-") + " • " + esc(x.plan_name || "") + " • " + esc(String(Number(x.amount))) + " " + esc(x.currency) + " • " + esc(String(x.created_at).slice(0, 10)) + " • " + (x.status === "pending" ? "بانتظار المراجعة" : (x.status === "approved" ? "معتمد" : "مرفوض")) + "</span><span class=\"flex gap-1.5\"><button type=\"button\" class=\"sub-receipt px-2 py-1 rounded bg-[#EFE0C3] font-bold\" data-path=\"" + esc(x.receipt_path) + "\">عرض الإيصال</button>"
           + (x.status === "pending" ? '<button type="button" class="sub-pay px-2 py-1 rounded bg-emerald-700 text-white font-bold" data-id="' + esc(x.id) + '" data-ok="1">اعتماد</button><button type="button" class="sub-pay px-2 py-1 rounded bg-rose-700 text-white font-bold" data-id="' + esc(x.id) + '" data-ok="0">رفض</button>' : "") + "</span></div>").join("") || '<p class="mt-2">لا توجد إيصالات بعد.</p>') + "</div>";
+      if (window.STMerchantReferrals) window.STMerchantReferrals.renderAdminSettings(body, supabaseClient, showToast);
       body.onclick = async ev => {
         const t = ev.target;
         if (t.id === "ssSave") {
@@ -5521,7 +5525,7 @@ async function showDisputeDetail(id, box) {
     function renderReferralCard(user) {
       if (!user || !["provider", "service_provider", "merchant", "moderator"].includes(user.role) || !user.auth_user_id) return "";
       const link = user.role === "moderator" ? moderatorLink(user.auth_user_id) : SITE_URL.replace(/\/$/, "") + "/#ref=" + user.auth_user_id;
-      const cardTitle = user.role === "moderator" ? "🔗 رابطك الشخصي" : "🔗 ادعي صديقاتك واكسبي";
+      const cardTitle = user.role === "moderator" ? "🔗 رابطك الشخصي" : (user.role === "merchant" ? "🔗 رابط دعوة متجرك" : "🔗 ادعي صديقاتك واكسبي");
       return `<section class="glass-card p-5 rounded-3xl space-y-3" id="referralCard">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-lg font-extrabold text-[#4A332A]">${cardTitle}</h2>
@@ -5539,14 +5543,15 @@ async function showDisputeDetail(id, box) {
     async function loadReferralStats() {
       const box = document.getElementById("referralStats");
       if (!box || !supabaseClient) return;
-      const r = await supabaseClient.rpc("my_referral_stats");
+      const me = currentUser();
+      const r = await supabaseClient.rpc(me && me.role === "merchant" ? "my_merchant_referral_stats" : "my_referral_stats");
       if (r.error) {
         const missing = /my_referral_stats.*does not exist|function .*my_referral_stats.*does not exist|42883/i.test((r.error.message || "") + " " + (r.error.code || ""));
         box.textContent = missing ? "إحصاءات الإحالة ستظهر قريباً" : "تعذر تحميل الإحصاءات";
         return;
       }
       const stats = r.data || {};
-      box.textContent = `انضممن عبر رابطك: ${Number(stats.total || 0)} (منهن ${Number(stats.confirmed || 0)} مؤكدة)`;
+      box.textContent = me && me.role === "merchant" ? `عدد الدعوات المسجلة لمتجرك: ${Number(stats.total || 0)} • خصمك السنوي الحالي: ${Number(stats.discount_percent || 0)}%` : `انضممن عبر رابطك: ${Number(stats.total || 0)} (منهن ${Number(stats.confirmed || 0)} مؤكدة)`;
     }
 
     function providerProfileCompletion(p, services, works) {
@@ -8849,5 +8854,6 @@ function merchantDashboardView() {
   <script src="assets/js/support-tickets.js"></script>
   <script src="assets/js/private-section.js"></script>
   <script src="assets/js/bottom-nav.js"></script>
+<script src="assets/js/merchant-referrals.js"></script>
 </body>
 </html>
