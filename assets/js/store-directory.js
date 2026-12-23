@@ -169,7 +169,9 @@
   }
 
   function showMessage(head, className, message) {
-    if (head.querySelector(".std-directory") || head.querySelector(".std-directory-loading") || head.querySelector(".std-directory-empty")) return;
+    if (head.querySelector(".std-directory")) return;
+    const current = head.firstElementChild;
+    if (current && current.classList.contains(className) && current.textContent === message) return;
     head.replaceChildren(element("div", className, message));
   }
 
