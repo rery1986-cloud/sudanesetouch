@@ -32,7 +32,7 @@ function send(res,status,body,method,contentType) {
 function page(name,image,url,id,origin,enabled) {
   const safeName=escapeHtml(name),safeImage=escapeHtml(image),safeUrl=escapeHtml(url);
   const target=escapeHtml(origin+"/#store="+id);
-  if(!enabled) return "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"></head><body><a href=\""+target+"\">افتح المتجر</a><script>location.replace("+JSON.stringify(target)+");</script></body></html>";
+  if(!enabled) return "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"></head><body><script>location.replace("+JSON.stringify(target)+");</script></body></html>";
   return "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">"+
     "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"+
     "<meta property=\"og:title\" content=\""+safeName+"\">"+
