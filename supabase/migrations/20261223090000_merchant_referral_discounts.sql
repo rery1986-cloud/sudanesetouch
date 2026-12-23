@@ -66,7 +66,7 @@ SET search_path = ''
 AS $
 DECLARE n integer; pct numeric;
 BEGIN
-  SELECT count(*)::integer INTO n FROM public.merchant_referrals WHERE merchant_user_id = p_user_id;
+  SELECT count(*)::integer INTO n FROM public.merchant_referrals r\n  JOIN public.profiles p ON p.id = r.referred_user_id\n  WHERE r.merchant_user_id = p_user_id AND p.profile_completed AND p.account_status = 'active';
   SELECT t.discount_percent INTO pct
   FROM public.merchant_referral_discount_tiers t
   WHERE t.is_active AND t.min_referrals <= n
