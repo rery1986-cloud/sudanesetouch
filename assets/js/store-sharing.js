@@ -1,7 +1,8 @@
 (function (root) {
   "use strict";
-  function toast(message, type) {
-    if (typeof root.showToast === "function") root.showToast(message, type || "success");
+  function toast(message, type, notify) {
+    if (typeof notify === "function") notify(message, type || "success");
+    else if (typeof root.showToast === "function") root.showToast(message, type || "success");
   }
   function manualField(button, url) {
     const host = button.parentElement || button.parentNode;
@@ -21,18 +22,18 @@
     input.focus();
     input.select();
   }
-  async function copy(url, button) {
+  async function copy(url, button, notify) {
     try {
       if (root.navigator && root.navigator.clipboard && typeof root.navigator.clipboard.writeText === "function") {
         await root.navigator.clipboard.writeText(url);
-        toast("تم نسخ رابط المتجر");
+        toast("تم نسخ رابط المتجر", "success", notify);
         return true;
       }
     } catch (e) {}
     manualField(button, url);
     return false;
   }
-  async function share(url, name, button) {
+  async function share(url, name, button, notify) {
     const safeUrl = String(url || "");
     if (!/^https:\/\/www\.sudanesetouch\.com\/#store=.+/.test(safeUrl)) return;
     const title = String(name || "متجر سودانيز تاتش");
@@ -45,7 +46,7 @@
         if (error && error.name === "AbortError") return false;
       }
     }
-    return copy(safeUrl, button);
+    return copy(safeUrl, button, notify);
   }
   root.StoreShare = { share: share };
 })(window);
