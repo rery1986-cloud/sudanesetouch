@@ -15,7 +15,7 @@ function requestOrigin(req) {
   if(!rawHost || rawHost.includes("@") || rawHost.includes("/") || rawHost.includes("\\") || rawHost.includes(",")) return null;
   let host;
   try { host=new URL("https://"+rawHost).host.toLowerCase(); } catch (_) { return null; }
-  const hostname=host.replace(/:\\d+$/,"");
+  const hostname=host.replace(/:\d+$/,"");
   if(PRODUCTION_HOSTS.has(hostname)) return "https://"+hostname;
   const preview=String(process.env.VERCEL_URL||"").toLowerCase();
   if(process.env.VERCEL_ENV!=="production" && preview && host===preview) return "https://"+host;
@@ -37,9 +37,6 @@ function page(name,image,url,id,origin,enabled) {
   const safeTarget=escapeHtml(target);
   const fallbackLink=`<a href="${safeTarget}" style="display:inline-block;margin:16px;padding:10px 18px;border-radius:10px;background:#4A332A;color:#FBF7F2;text-decoration:none;font:700 16px Cairo,sans-serif">افتح المتجر</a>`;
   const redirect=`<script>location.replace(${JSON.stringify(target)});</script>`;
-  if(!enabled) {
-    return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeName}</title><meta name="description" content="${safeName}"></head><body>${fallbackLink}${redirect}</body></html>`;
-  }
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeName}</title><meta name="description" content="${safeName}"><meta property="og:type" content="website"><meta property="og:title" content="${safeName}"><meta property="og:description" content="${safeName}"><meta property="og:url" content="${safeUrl}"><meta property="og:image" content="${safeImage}"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${safeName}"><meta name="twitter:image" content="${safeImage}"></head><body>${fallbackLink}${redirect}</body></html>`;
 }
 function isBadLogo(value) {
