@@ -4992,19 +4992,9 @@ async function showDisputeDetail(id, box) {
       return ASSETS.logo;
     }
     function providerPhotoCls(p, base) { return providerPhoto(p) === ASSETS.logo ? base.replace("object-cover", "object-contain bg-[#FBF7F2] p-2") : base; }
-    function serviceVisual(s, p) {
-      if (s.image_url) return '<img src="' + esc(s.image_url) + '" alt="' + esc(s.title) + '" loading="lazy" class="w-full h-44 object-cover" />';
-      const slug = (((db.categories || []).find(c => c.id === s.category_id)) || {}).slug || "";
-      const t = (s.title || "") + " " + (s.description || "") + " " + slug;
-      let img = "", em = "✨";
-      if (/رموش|عيون|حواجب|lash|brow/i.test(t)) em = "👁️";
-      else if (/مكياج|عرائس|makeup|bridal/i.test(t)) img = ASSETS.makeup;
-      else if (/حنة|حنه|نقش|حناء|henna/i.test(t)) img = ASSETS.henna;
-      else if (/شعر|ضفائر|ضفير|جدائل|تسريح|hair/i.test(t)) img = ASSETS.hair;
-      else if (/أظافر|اظافر|مانيكير|بديكير|nail/i.test(t)) img = ASSETS.nails;
-      else if (/بشرة|دلكة|جسم|skin|body/i.test(t)) em = "🧴";
-      if (img) return '<img src="' + esc(img) + '" alt="' + esc(s.title) + '" loading="lazy" class="w-full h-44 object-cover" />';
-      return '<div class="w-full h-44 bg-gradient-to-br from-[#F6E3E0] to-[#EFE0C3] flex items-center justify-center text-6xl">' + em + "</div>";
+    function serviceVisual(s) {
+      if (!s || !s.image_url) return "";
+      return '<img src="' + esc(s.image_url) + '" alt="' + esc(s.title) + '" loading="lazy" class="w-full h-44 object-cover" />';
     }
     function servicePriceHtml(s, p) {
       const cur = esc(currencyForProvider(p)); const base = Number(s.price_sar) || 0; const d = Number(s.discount_percent) || 0;
