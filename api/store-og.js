@@ -2,8 +2,14 @@
 
 const SUPABASE_URL = "https://gjoybqpjmiobsoskzlgf.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R";
-const SITE = "https://www.sudanesetouch.com";
-const FALLBACK_IMAGE = SITE + "/assets/logo.jpg";
+const PRODUCTION_SITE = "https://www.sudanesetouch.com";
+function siteOrigin() {
+  if (process.env.VERCEL_ENV === "production") return PRODUCTION_SITE;
+  const host = String(process.env.VERCEL_URL || "");
+  if (/^[a-z0-9.-]+\.vercel\.app$/i.test(host)) return "https://" + host;
+  return PRODUCTION_SITE;
+}
+const FALLBACK_IMAGE = PRODUCTION_SITE + "/assets/logo.jpg";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function escapeHtml(value) {
@@ -27,9 +33,9 @@ function send(res, status, body, method) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.end(method === "HEAD" ? "" : body);
 }
-function page(title, description, image, url, storeId) {
+function page(title, description, image, url, storeId, site) {
   const t = escapeHtml(title), d = escapeHtml(description), im = escapeHtml(image), u = escapeHtml(url);
-  const target = escapeHtml(SITE + "/#store=" + storeId);
+  const target = escapeHtml(site + "/#store=" + storeId);
   return "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">" +
     "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
     "<title>" + t + "</title><meta name=\"description\" content=\"" + d + "\">" +
@@ -78,7 +84,8 @@ module.exports = async function handler(req, res) {
   const store = rows[0];
   const name = String(store.business_name || store.display_name || "متجر سودانيز تاتش").trim().slice(0, 120);
   const image = publicImage(store.avatar_url) || publicImage(store.cover_url) || FALLBACK_IMAGE;
-  const url = SITE + "/s/" + id;
+  const site = siteOrigin();
+  const url = site + "/s/" + id;
   const description = "تصفّحي منتجات وخدمات " + name + " في سودانيز تاتش.";
-  return send(res, 200, page(name, description, image, url, id), method);
+  return send(res, 200, page(name, description, image, url, id, site), method);
 };
