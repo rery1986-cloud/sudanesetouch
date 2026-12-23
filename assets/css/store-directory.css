@@ -143,6 +143,10 @@
   box-shadow: 0 8px 20px -17px rgba(74, 51, 42, .65);
   transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
+
+.std-store-card[hidden] {
+  display: none !important;
+}
 .std-store-card:hover,
 .std-store-card:focus-visible {
   border-color: #C89D54;
