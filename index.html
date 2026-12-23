@@ -1911,7 +1911,11 @@ function purgeDemoProv() {
     const SITE_URL = "https://www.sudanesetouch.com/";
     const INSTAGRAM_URL = "https://www.instagram.com/sudanese_touch/";
     function storeLink(mid) { return SITE_URL + "#store=" + mid; }
-    function storeShareLink(mid) { return "https://www.sudanesetouch.com/s/" + encodeURIComponent(String(mid)); }
+    function storeShareLink(mid) {
+      const id = String(mid || "");
+      if (window.STORE_RICH_CARDS_ENABLED === true) return window.location.origin + "/s/" + encodeURIComponent(id);
+      return window.location.origin + "/#store=" + encodeURIComponent(id);
+    }
     function moderatorLink(id) { return SITE_URL.replace(/\/$/, "") + "/#ref=" + id; }
     async function openChatWithMerchant(merchantId, name) {
       const r = await supabaseClient.rpc("admin_start_merchant_conversation", { p_merchant_id: merchantId });
@@ -8910,6 +8914,7 @@ function merchantDashboardView() {
   <script src="assets/js/bottom-nav.js"></script>
   <script src="assets/js/sales-management.js"></script>
   <script src="assets/js/store-directory.js"></script>
+  <script src="assets/js/store-rich-cards-config.js"></script>
   <script src="assets/js/store-sharing.js"></script>
 </body>
 </html>
