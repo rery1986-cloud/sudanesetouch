@@ -41,7 +41,7 @@ function page(name,image,url,id,origin,enabled) {
     "<meta name=\"twitter:card\" content=\"summary\">"+
     "<meta name=\"twitter:title\" content=\""+safeName+"\">"+
     "<meta name=\"twitter:image\" content=\""+safeImage+"\">"+
-    "</head><body><a href=\""+target+"\">افتح المتجر</a><script>location.replace("+JSON.stringify(target)+");</script></body></html>";
+    "</head><body><script>location.replace("+JSON.stringify(target)+");</script></body></html>";
 }
 function isBadLogo(value) {
   try {
