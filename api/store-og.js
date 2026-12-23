@@ -54,8 +54,12 @@ module.exports = async function handler(req, res) {
 
   let response;
   try {
-    const endpoint = SUPABASE_URL + "/rest/v1/merchants?select=id,business_name,display_name,avatar_url,cover_url& id=eq." + encodeURIComponent(id) + "&verification_status=eq.approved&limit=1";
-    response = await fetch(endpoint.replace("& id=", "&id="), {
+    const endpoint = new URL(SUPABASE_URL + "/rest/v1/merchants");
+    endpoint.searchParams.set("select", "id,business_name,display_name,avatar_url,cover_url");
+    endpoint.searchParams.set("id", "eq." + id);
+    endpoint.searchParams.set("verification_status", "eq.approved");
+    endpoint.searchParams.set("limit", "1");
+    response = await fetch(endpoint.toString(), {
       method: "GET",
       headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Accept: "application/json" },
       signal: AbortSignal.timeout(7000)
