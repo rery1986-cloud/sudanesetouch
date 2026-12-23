@@ -81,9 +81,51 @@ function chunk(type, data) {
   out.writeUInt32BE(crc32(Buffer.concat([name,data])),8+data.length);
   return out;
 }
+
+const ARABIC_STROKES = {
+  "ا": { paths:[[[130,68],[130,96],[128,142],[126,190],[126,207]]], dots:[] , width:15 },
+  "ت": { paths:[[[72,144],[92,138],[111,140],[132,154],[150,178],[166,188],[184,182],[195,166]]], dots:[[116,99],[158,99]], width:17 },
+  "م": { paths:[[[72,157],[88,139],[111,128],[139,132],[160,151],[159,173],[141,183],[120,176],[111,158],[117,141],[136,132],[158,139],[175,158],[181,181],[174,202],[158,216]]], dots:[], width:17 }
+};
+function drawArabic(pixels, letter) {
+  const shape=ARABIC_STROKES[letter] || ARABIC_STROKES["م"];
+  const W=256, stride=W*4+1, color=[109,26,54,255];
+  function paint(x,y,r) {
+    const x0=Math.max(0,Math.floor(x-r-1)), x1=Math.min(W-1,Math.ceil(x+r+1));
+    const y0=Math.max(0,Math.floor(y-r-1)), y1=Math.min(W-1,Math.ceil(y+r+1));
+    for(let py=y0;py<=y1;py++) for(let px=x0;px<=x1;px++) {
+      const dx=px-x,dy=py-y, d=Math.sqrt(dx*dx+dy*dy);
+      if(d<=r+0.65) { const p=py*stride+1+px*4; pixels[p]=color[0];pixels[p+1]=color[1];pixels[p+2]=color[2];pixels[p+3]=255; }
+    }
+  }
+  function cubic(a,b,c,d,t) {
+    const mt=1-t;
+    return {x:mt*mt*mt*a[0]+3*mt*mt*t*b[0]+3*mt*t*t*c[0]+t*t*t*d[0],
+            y:mt*mt*mt*a[1]+3*mt*mt*t*b[1]+3*mt*t*t*c[1]+t*t*t*d[1]};
+  }
+  for(const path of shape.paths) {
+    for(let i=0;i<path.length-1;i++) {
+      const a=path[i],d=path[i+1];
+      const prev=path[Math.max(0,i-1)],next=path[Math.min(path.length-1,i+2)];
+      const b=[a[0]+(d[0]-prev[0])/3,a[1]+(d[1]-prev[1])/3];
+      const c=[d[0]-(next[0]-a[0])/3,d[1]-(next[1]-a[1])/3];
+      let last=null;
+      for(let s=0;s<=28;s++) {
+        const q=cubic(a,b,c,d,s/28);
+        if(last) {
+          const dx=q.x-last.x,dy=q.y-last.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)*1.5));
+          for(let k=0;k<=n;k++) paint(last.x+dx*k/n,last.y+dy*k/n,shape.width/2);
+        } else paint(q.x,q.y,shape.width/2);
+        last=q;
+      }
+    }
+  }
+  for(const [x,y] of shape.dots) paint(x,y,9);
+}
+
 function makePng(letter) {
   const size=256, pixels=Buffer.alloc((size*4+1)*size);
-  const bg=[250,247,242,255], fg=[109,26,54,255];
+  const bg=[250,247,242,255];
   for(let y=0;y<size;y++) {
     const row=y*(size*4+1); pixels[row]=0;
     for(let x=0;x<size;x++) {
@@ -94,13 +136,16 @@ function makePng(letter) {
       pixels[p]=color[0]; pixels[p+1]=color[1]; pixels[p+2]=color[2]; pixels[p+3]=color[3];
     }
   }
-  const glyph=GLYPHS[letter] || GLYPHS["م"];
-  const glyphWidth=Math.max(...glyph.map(row=>row.length));
-  const scale=glyphWidth===5?18:12, gw=glyphWidth*scale, gh=glyph.length*scale, left=Math.floor((size-gw)/2), top=Math.floor((size-gh)/2);
-  for(let gy=0;gy<glyph.length;gy++) for(let gx=0;gx<glyph[gy].length;gx++) if(glyph[gy][gx]==="1") {
-    for(let yy=0;yy<scale;yy++) for(let xx=0;xx<scale;xx++) {
-      const x=left+gx*scale+xx,y=top+gy*scale+yy, p=y*(size*4+1)+1+x*4;
-      pixels[p]=fg[0];pixels[p+1]=fg[1];pixels[p+2]=fg[2];pixels[p+3]=fg[3];
+  if(ARABIC_STROKES[letter]) drawArabic(pixels,letter);
+  else {
+    const glyph=GLYPHS[letter] || GLYPHS["M"];
+    const glyphWidth=Math.max(...glyph.map(row=>row.length));
+    const scale=18, gw=glyphWidth*scale, gh=glyph.length*scale, left=Math.floor((size-gw)/2), top=Math.floor((size-gh)/2);
+    for(let gy=0;gy<glyph.length;gy++) for(let gx=0;gx<glyph[gy].length;gx++) if(glyph[gy][gx]==="1") {
+      for(let yy=0;yy<scale;yy++) for(let xx=0;xx<scale;xx++) {
+        const x=left+gx*scale+xx,y=top+gy*scale+yy, p=y*(size*4+1)+1+x*4;
+        pixels[p]=109;pixels[p+1]=26;pixels[p+2]=54;pixels[p+3]=255;
+      }
     }
   }
   const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(size,0);ihdr.writeUInt32BE(size,4);ihdr[8]=8;ihdr[9]=6;
