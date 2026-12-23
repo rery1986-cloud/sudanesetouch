@@ -34,7 +34,7 @@
   }
   async function share(url, name, button) {
     const safeUrl = String(url || "");
-    if (!/^https:\/\/www\\.sudanesetouch\\.com\/#store=.+/.test(safeUrl)) return;
+    if (!/^https:\/\/www\.sudanesetouch\.com\/#store=.+/.test(safeUrl)) return;
     const title = String(name || "متجر سودانيز تاتش");
     const payload = { title: title, text: title, url: safeUrl };
     if (root.navigator && typeof root.navigator.share === "function") {
