@@ -1329,7 +1329,7 @@
       if (view === "store" && prof.verification_status === "approved") {
         const shareButton = document.getElementById("shareOwnedStoreBtn");
         if (shareButton) shareButton.onclick = () => {
-          if (window.StoreShare) void window.StoreShare.share(storeLink(m.id), prof.business_name || m.business_name || "متجري", shareButton);
+          if (window.StoreShare) void window.StoreShare.share(storeLink(m.id), prof.business_name || m.business_name || "متجري", shareButton, showToast);
         };
       }
       const setInlineImageError = (scope, message) => { const el = scope && scope.querySelector("[data-image-error]"); if (el) { el.textContent = message || ""; el.classList.toggle("hidden", !message); } };
@@ -1412,7 +1412,7 @@
         h.querySelectorAll("[data-shop-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.shopStore }); window.scrollTo(0, 0); }; });
         h.querySelectorAll("[data-shop-all]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: null }); window.scrollTo(0, 0); }; });
         h.querySelectorAll(".shop-head-contact").forEach(b => { b.onclick = () => showMerchantContact(b.dataset.shopMid, b.dataset.shopName); });
-        h.querySelectorAll("[data-store-share]").forEach(b => { b.onclick = () => { const mid = b.dataset.storeShareId; const m = merchantRecord(mid); if (m && window.StoreShare) void window.StoreShare.share(storeLink(mid), m.business_name || m.display_name || "متجر سودانيز تاتش", b); }; });
+        h.querySelectorAll("[data-store-share]").forEach(b => { b.onclick = () => { const mid = b.dataset.storeShareId; const m = merchantRecord(mid); if (m && window.StoreShare) void window.StoreShare.share(storeLink(mid), m.business_name || m.display_name || "متجر سودانيز تاتش", b, showToast); }; });
         h.querySelectorAll("[data-my-store]").forEach(b => { b.onclick = () => navigate("dashboard", { merchantView: "store" }); });
         h.querySelectorAll("[data-my-store-add]").forEach(b => { b.onclick = () => navigate("dashboard", { merchantView: "add" }); });
       };
