@@ -30,21 +30,17 @@ function send(res,status,body,method,contentType) {
   return res.end(method==="HEAD"?"":body);
 }
 function page(name,image,url,id,origin,enabled) {
-  const safeName=escapeHtml(name),safeImage=escapeHtml(image),safeUrl=escapeHtml(url);
-  const target=escapeHtml(origin+"/#store="+id);
-  const fallbackLink="<a href=\\""+target+"\\" style=\\"display:inline-block;margin:16px;padding:10px 18px;border-radius:10px;background:#4A332A;color:#FBF7F2;text-decoration:none;font:700 16px Cairo,sans-serif\\">افتح المتجر</a>";
-  const redirect="<script>location.replace("+JSON.stringify(target)+");</script>";
-  if(!enabled) return "<!doctype html><html lang=\\"ar\\" dir=\\"rtl\\"><head><meta charset=\\"utf-8\\"><meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1\\"></head><body>"+fallbackLink+redirect+"</body></html>";
-  return "<!doctype html><html lang=\\"ar\\" dir=\\"rtl\\"><head><meta charset=\\"utf-8\\">"+
-    "<meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1\\">"+
-    "<meta property=\\"og:type\\" content=\\"website\\">"+
-    "<meta property=\\"og:title\\" content=\\""+safeName+"\\">"+
-    "<meta property=\\"og:url\\" content=\\""+safeUrl+"\\">"+
-    "<meta property=\\"og:image\\" content=\\""+safeImage+"\\">"+
-    "<meta name=\\"twitter:card\\" content=\\"summary\\">"+
-    "<meta name=\\"twitter:title\\" content=\\""+safeName+"\\">"+
-    "<meta name=\\"twitter:image\\" content=\\""+safeImage+"\\">"+
-    "</head><body>"+fallbackLink+redirect+"</body></html>";
+  const safeName=escapeHtml(name);
+  const safeImage=escapeHtml(image);
+  const safeUrl=escapeHtml(url);
+  const target=origin+"/#store="+id;
+  const safeTarget=escapeHtml(target);
+  const fallbackLink=`<a href="${safeTarget}" style="display:inline-block;margin:16px;padding:10px 18px;border-radius:10px;background:#4A332A;color:#FBF7F2;text-decoration:none;font:700 16px Cairo,sans-serif">افتح المتجر</a>`;
+  const redirect=`<script>location.replace(${JSON.stringify(target)});</script>`;
+  if(!enabled) {
+    return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${fallbackLink}${redirect}</body></html>`;
+  }
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta property="og:type" content="website"><meta property="og:title" content="${safeName}"><meta property="og:url" content="${safeUrl}"><meta property="og:image" content="${safeImage}"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${safeName}"><meta name="twitter:image" content="${safeImage}"></head><body>${fallbackLink}${redirect}</body></html>`;
 }
 function isBadLogo(value) {
   try {
