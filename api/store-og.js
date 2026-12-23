@@ -78,8 +78,7 @@ module.exports = async function handler(req,res) {
   if(!Array.isArray(rows)||!rows.length||String(rows[0].id).toLowerCase()!==id.toLowerCase()) return send(res,404,"<!doctype html><title>غير موجود</title><p>المتجر غير موجود.</p>",method);
   const store=rows[0];
   const name=String(store.business_name||store.display_name||"متجر سودانيز تاتش").trim().slice(0,120);
-  const initial=Array.from(name)[0]||"م";
-  const image=publicLogo(store.avatar_url)||origin+"/api/store-initial?letter="+encodeURIComponent(initial);
+  const image=publicLogo(store.avatar_url)||origin+"/api/store-placeholder";
   const url=origin+"/s/"+id;
   return send(res,200,page(name,image,url,id,origin,richCardsEnabled),method);
 };
