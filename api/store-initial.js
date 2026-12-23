@@ -1,166 +1,74 @@
 "use strict";
 
-const zlib = require("zlib");
-const GLYPHS = {
-  A:["01110","10001","10001","11111","10001","10001","10001"],
-  B:["11110","10001","10001","11110","10001","10001","11110"],
-  C:["01111","10000","10000","10000","10000","10000","01111"],
-  D:["11110","10001","10001","10001","10001","10001","11110"],
-  E:["11111","10000","10000","11110","10000","10000","11111"],
-  F:["11111","10000","10000","11110","10000","10000","10000"],
-  G:["01111","10000","10000","10111","10001","10001","01111"],
-  H:["10001","10001","10001","11111","10001","10001","10001"],
-  I:["11111","00100","00100","00100","00100","00100","11111"],
-  J:["00111","00010","00010","00010","10010","10010","01100"],
-  K:["10001","10010","10100","11000","10100","10010","10001"],
-  L:["10000","10000","10000","10000","10000","10000","11111"],
-  M:["10001","11011","10101","10101","10001","10001","10001"],
-  N:["10001","11001","10101","10011","10001","10001","10001"],
-  O:["01110","10001","10001","10001","10001","10001","01110"],
-  P:["11110","10001","10001","11110","10000","10000","10000"],
-  Q:["01110","10001","10001","10001","10101","10010","01101"],
-  R:["11110","10001","10001","11110","10100","10010","10001"],
-  S:["01111","10000","10000","01110","00001","00001","11110"],
-  T:["11111","00100","00100","00100","00100","00100","00100"],
-  U:["10001","10001","10001","10001","10001","10001","01110"],
-  V:["10001","10001","10001","10001","10001","01010","00100"],
-  W:["10001","10001","10001","10101","10101","10101","01010"],
-  X:["10001","10001","01010","00100","01010","10001","10001"],
-  Y:["10001","10001","01010","00100","00100","00100","00100"],
-  Z:["11111","00001","00010","00100","01000","10000","11111"],
-  "ا":["000010000","000010000","000010000","000010000","000010000","000010000","000010000","000010000","000111000"],
-  "أ":["000010000","000001000","000010000","000010000","000010000","000010000","000010000","000010000","000111000"],
-  "إ":["000010000","000010000","000010000","000010000","000010000","000010000","000010000","000001000","000111000"],
-  "آ":["000101000","000010000","000010000","000010000","000010000","000010000","000010000","000010000","000111000"],
-  "ب":["000000000","000000000","000000000","011111110","110000011","100000001","011111110","000010000","000000000"],
-  "ت":["001000100","000000000","000000000","011111110","110000011","100000001","011111110","000010000","000000000"],
-  "ث":["010001000","000000000","000000000","011111110","110000011","100000001","011111110","000010000","000000000"],
-  "ج":["000000000","000111100","001000010","001000000","001000000","001000000","000111100","000010000","000001100"],
-  "ح":["000000000","000111100","001000010","001000000","001000000","001000000","000111100","000000000","000000000"],
-  "خ":["000001000","000111100","001000010","001000000","001000000","001000000","000111100","000000000","000000000"],
-  "د":["000000000","000000000","000000000","000000000","000111100","001000010","000000110","000000000","000000000"],
-  "ذ":["000001000","000000000","000000000","000000000","000111100","001000010","000000110","000000000","000000000"],
-  "ر":["000000000","000000000","000000000","000000000","000111000","001000100","000001100","000011000","000110000"],
-  "ز":["000001000","000000000","000000000","000000000","000111000","001000100","000001100","000011000","000110000"],
-  "س":["000000000","000000000","000000000","010010010","010010010","010010010","001101100","000000000","000000000"],
-  "ش":["001000100","000000000","000000000","010010010","010010010","010010010","001101100","000000000","000000000"],
-  "ص":["000000000","001111100","010000010","010000000","011111100","010000010","001111100","000000000","000000000"],
-  "ض":["000001000","001111100","010000010","010000000","011111100","010000010","001111100","000000000","000000000"],
-  "ط":["000000000","000111110","000010010","000010010","000010010","000010010","000111110","000000000","000000000"],
-  "ظ":["000001000","000111110","000010010","000010010","000010010","000010010","000111110","000000000","000000000"],
-  "ع":["000000000","000011100","000100010","001000000","001000000","000100010","000011100","000000000","000000000"],
-  "غ":["000001000","000011100","000100010","001000000","001000000","000100010","000011100","000000000","000000000"],
-  "ف":["000010000","001111100","010000010","010000010","001111100","000000000","000111000","000000000","000000000"],
-  "ق":["000101000","001111100","010000010","010000010","001111100","000000000","000111000","000000000","000000000"],
-  "ك":["000000000","010000010","010000100","010001000","011110000","010001000","010000100","010000010","000000000"],
-  "ل":["000000000","000000000","000010000","000010000","000010000","000010000","000010000","000010000","000111110"],
-  "م":["000000000","000111000","001000100","010000010","010000010","010000010","001000100","000111000","000000000"],
-  "ن":["000010000","000000000","000000000","011111110","010000010","010000010","001111100","000000000","000000000"],
-  "ه":["000000000","000111000","001000100","010000010","010000010","001000100","000111000","000000000","000000000"],
-  "و":["000000000","000000000","000111000","001000100","000000100","000001000","000110000","000000000","000000000"],
-  "ي":["000000000","000000000","000000000","010000010","010000010","010000010","001111100","000010000","000010000"],
-  "ى":["000000000","000000000","000000000","010000010","010000010","010000010","001111100","000000000","000000000"],
-  "ة":["001000100","000000000","000111000","001000100","010000010","010000010","001000100","000111000","000000000"],
-  "ء":["000000000","000000000","000000000","000110000","001001000","010000000","000000000","000000000","000000000"],
-  "ؤ":["000000000","000111000","001000100","000000100","000001000","000110000","000000000","000000000","000000000"],
-  "ئ":["000000000","001000100","000000000","010000010","010000010","010000010","001111100","000010000","000010000"],
-  "ٱ":["000101000","000010000","000010000","000010000","000010000","000010000","000010000","000010000","000111000"]
-};
-function crc32(buf) {
-  let c = 0xffffffff;
-  for (const byte of buf) {
-    c ^= byte;
-    for (let k=0;k<8;k++) c = (c >>> 1) ^ ((c & 1) ? 0xedb88320 : 0);
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
-function chunk(type, data) {
-  const name = Buffer.from(type);
-  const out = Buffer.alloc(12 + data.length);
-  out.writeUInt32BE(data.length,0); name.copy(out,4); data.copy(out,8);
-  out.writeUInt32BE(crc32(Buffer.concat([name,data])),8+data.length);
-  return out;
+const path = require("path");
+const { Resvg } = require("@resvg/resvg-js");
+
+const FONT_DIR = path.join(process.cwd(), "node_modules", "@fontsource", "cairo", "files");
+const FONT_FILES = [
+  path.join(FONT_DIR, "cairo-arabic-700-normal.woff2"),
+  path.join(FONT_DIR, "cairo-latin-700-normal.woff2")
+];
+
+const FONT_OPTIONS = Object.freeze({
+  fontFiles: FONT_FILES,
+  loadSystemFonts: false,
+  defaultFontFamily: "Cairo"
+});
+
+function escapeXml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&apos;"
+  })[char]);
 }
 
-const ARABIC_STROKES = {
-  "ا": { paths:[[[130,68],[130,96],[128,142],[126,190],[126,207]]], dots:[] , width:15 },
-  "ت": { paths:[[[72,144],[92,138],[111,140],[132,154],[150,178],[166,188],[184,182],[195,166]]], dots:[[116,99],[158,99]], width:17 },
-  "م": { paths:[[[72,157],[88,139],[111,128],[139,132],[160,151],[159,173],[141,183],[120,176],[111,158],[117,141],[136,132],[158,139],[175,158],[181,181],[174,202],[158,216]]], dots:[], width:17 }
-};
-function drawArabic(pixels, letter) {
-  const shape=ARABIC_STROKES[letter] || ARABIC_STROKES["م"];
-  const W=256, stride=W*4+1, color=[109,26,54,255];
-  function paint(x,y,r) {
-    const x0=Math.max(0,Math.floor(x-r-1)), x1=Math.min(W-1,Math.ceil(x+r+1));
-    const y0=Math.max(0,Math.floor(y-r-1)), y1=Math.min(W-1,Math.ceil(y+r+1));
-    for(let py=y0;py<=y1;py++) for(let px=x0;px<=x1;px++) {
-      const dx=px-x,dy=py-y, d=Math.sqrt(dx*dx+dy*dy);
-      if(d<=r+0.65) { const p=py*stride+1+px*4; pixels[p]=color[0];pixels[p+1]=color[1];pixels[p+2]=color[2];pixels[p+3]=255; }
-    }
-  }
-  function cubic(a,b,c,d,t) {
-    const mt=1-t;
-    return {x:mt*mt*mt*a[0]+3*mt*mt*t*b[0]+3*mt*t*t*c[0]+t*t*t*d[0],
-            y:mt*mt*mt*a[1]+3*mt*mt*t*b[1]+3*mt*t*t*c[1]+t*t*t*d[1]};
-  }
-  for(const path of shape.paths) {
-    for(let i=0;i<path.length-1;i++) {
-      const a=path[i],d=path[i+1];
-      const prev=path[Math.max(0,i-1)],next=path[Math.min(path.length-1,i+2)];
-      const b=[a[0]+(d[0]-prev[0])/3,a[1]+(d[1]-prev[1])/3];
-      const c=[d[0]-(next[0]-a[0])/3,d[1]-(next[1]-a[1])/3];
-      let last=null;
-      for(let s=0;s<=28;s++) {
-        const q=cubic(a,b,c,d,s/28);
-        if(last) {
-          const dx=q.x-last.x,dy=q.y-last.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)*1.5));
-          for(let k=0;k<=n;k++) paint(last.x+dx*k/n,last.y+dy*k/n,shape.width/2);
-        } else paint(q.x,q.y,shape.width/2);
-        last=q;
-      }
-    }
-  }
-  for(const [x,y] of shape.dots) paint(x,y,9);
+function makeSvg(letter) {
+  const safeLetter = escapeXml(letter.normalize("NFC"));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+    <circle cx="128" cy="128" r="122" fill="#FAF7F2"/>
+    <text x="128" y="130" text-anchor="middle" dominant-baseline="central"
+      direction="rtl" unicode-bidi="plaintext"
+      font-family="Cairo" font-size="142" font-weight="700"
+      fill="#6D1A36">${safeLetter}</text>
+  </svg>`;
 }
 
 function makePng(letter) {
-  const size=256, pixels=Buffer.alloc((size*4+1)*size);
-  const bg=[250,247,242,255];
-  for(let y=0;y<size;y++) {
-    const row=y*(size*4+1); pixels[row]=0;
-    for(let x=0;x<size;x++) {
-      const dx=x-127.5, dy=y-127.5;
-      const inside=dx*dx+dy*dy<=122*122;
-      const color=inside?bg:[255,255,255,0];
-      const p=row+1+x*4;
-      pixels[p]=color[0]; pixels[p+1]=color[1]; pixels[p+2]=color[2]; pixels[p+3]=color[3];
-    }
-  }
-  if(ARABIC_STROKES[letter]) drawArabic(pixels,letter);
-  else {
-    const glyph=GLYPHS[letter] || GLYPHS["M"];
-    const glyphWidth=Math.max(...glyph.map(row=>row.length));
-    const scale=18, gw=glyphWidth*scale, gh=glyph.length*scale, left=Math.floor((size-gw)/2), top=Math.floor((size-gh)/2);
-    for(let gy=0;gy<glyph.length;gy++) for(let gx=0;gx<glyph[gy].length;gx++) if(glyph[gy][gx]==="1") {
-      for(let yy=0;yy<scale;yy++) for(let xx=0;xx<scale;xx++) {
-        const x=left+gx*scale+xx,y=top+gy*scale+yy, p=y*(size*4+1)+1+x*4;
-        pixels[p]=109;pixels[p+1]=26;pixels[p+2]=54;pixels[p+3]=255;
-      }
-    }
-  }
-  const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(size,0);ihdr.writeUInt32BE(size,4);ihdr[8]=8;ihdr[9]=6;
-  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",ihdr),chunk("IDAT",zlib.deflateSync(pixels)),chunk("IEND",Buffer.alloc(0))]);
+  const svg = makeSvg(letter);
+  return new Resvg(svg, {
+    fitTo: { mode: "original" },
+    font: FONT_OPTIONS
+  }).render().asPng();
 }
-module.exports = function handler(req,res) {
-  const method=String(req.method||"").toUpperCase();
-  if(method!=="GET"&&method!=="HEAD"){res.setHeader("Allow","GET, HEAD");res.statusCode=405;return res.end();}
-  const raw=String((req.query&&req.query.letter)||"").trim();
-  const letter=Array.from(raw)[0]||"م";
-  const png=makePng(GLYPHS[letter] ? letter : letter.toUpperCase());
-  res.statusCode=200;
-  res.setHeader("Content-Type","image/png");
-  res.setHeader("Content-Length",String(png.length));
-  res.setHeader("Cache-Control","public, max-age=300, s-maxage=300");
-  res.setHeader("X-Content-Type-Options","nosniff");
-  return res.end(method==="HEAD"?undefined:png);
+
+module.exports = function handler(req, res) {
+  const method = String(req.method || "").toUpperCase();
+  if (method !== "GET" && method !== "HEAD") {
+    res.setHeader("Allow", "GET, HEAD");
+    res.statusCode = 405;
+    return res.end();
+  }
+
+  const raw = String((req.query && req.query.letter) || "").trim();
+  const firstCharacter = Array.from(raw.normalize("NFC"))[0] || "م";
+  const letter = /^[a-z]$/i.test(firstCharacter) ? firstCharacter.toUpperCase() : firstCharacter;
+
+  let png;
+  try {
+    png = makePng(letter);
+  } catch (error) {
+    console.error("store-initial render failed:", error && error.message ? error.message : "unknown error");
+    res.statusCode = 500;
+    return res.end("Image rendering failed");
+  }
+
+  res.statusCode = 200;
+  res.setHeader("Content-Type", "image/png");
+  res.setHeader("Content-Length", String(png.length));
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=300");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  return res.end(method === "HEAD" ? undefined : png);
 };
