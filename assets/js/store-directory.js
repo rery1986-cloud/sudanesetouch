@@ -74,17 +74,27 @@
     const media = element("span", "std-store-media");
     const fallback = element("span", "std-store-fallback", core.firstInitial(store));
     fallback.setAttribute("aria-hidden", "true");
-    const imageUrl = store.cover_url || store.avatar_url || "";
-    if (imageUrl) {
+    // Prefer the merchant's logo/avatar; use the cover only if the logo is absent or fails.
+    const imageCandidates = [store.avatar_url, store.cover_url]
+      .filter(function (url, index, list) {
+        return typeof url === "string" && url.trim() && list.indexOf(url) === index;
+      });
+    if (imageCandidates.length) {
       const image = element("img");
-      image.src = imageUrl;
+      let imageIndex = 0;
       image.alt = "";
       image.loading = "lazy";
       image.decoding = "async";
       image.addEventListener("error", function () {
+        imageIndex += 1;
+        if (imageIndex < imageCandidates.length) {
+          image.src = imageCandidates[imageIndex];
+          return;
+        }
         image.remove();
         if (!media.contains(fallback)) media.appendChild(fallback);
-      }, { once: true });
+      });
+      image.src = imageCandidates[imageIndex];
       media.appendChild(image);
     } else {
       media.appendChild(fallback);
