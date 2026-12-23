@@ -95,8 +95,8 @@
       if (toast) toast("تم حفظ شرائح خصم الإحالات");
     };
   }
-  function init() {
-    const client = window.supabaseClient;
+  function init(clientOverride) {
+    const client = clientOverride || window.supabaseClient;
     if (!client || !document.body) return;
     const observer = new MutationObserver(function (records) {
       records.forEach(function (record) {
