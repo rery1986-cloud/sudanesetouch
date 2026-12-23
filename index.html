@@ -1502,14 +1502,28 @@ const rtDate = d => { try { return new Date(d).toLocaleDateString("ar-SA-u-nu-la
 const rtDrawShop0 = drawShop;
 drawShop = function () { rtDrawShop0.apply(this, arguments); void rtDecorate(); };
 async function rtDecorate() {
-  const grid = document.getElementById("shopGrid"); if (!grid || !supabaseClient) return;
+  const grid = document.getElementById("shopGrid"); if (!grid) return;
   const sel = appState.shopMerchant;
-  try {
-    const ids = [...new Set(shopData.map(p => p.merchant_id))];
-    const r = await supabaseClient.rpc("stores_rating_summary", { p_merchant_ids: ids });
-    if (r.data) rtSt.sum = r.data;
-  } catch (e) {}
+  let directoryRatingStatus = "loading";
+  if (!supabaseClient) directoryRatingStatus = "error";
+  else {
+    try {
+      const ids = [...new Set(shopMerchants.map(m => m.id))];
+      const r = await supabaseClient.rpc("stores_rating_summary", { p_merchant_ids: ids });
+      if (r.error || !r.data || typeof r.data !== "object") throw (r.error || new Error("rating summary unavailable"));
+      rtSt.sum = r.data;
+      directoryRatingStatus = "loaded";
+    } catch (e) { directoryRatingStatus = "error"; }
+  }
   if (document.getElementById("shopGrid") !== grid) return;
+  window.__storeDirectoryRatingStatus = directoryRatingStatus;
+  window.__storeDirectoryRatingSummary = directoryRatingStatus === "loaded" ? rtSt.sum : null;
+  try {
+    window.dispatchEvent(new CustomEvent("store-directory:ratings", {
+      detail: { status: directoryRatingStatus, summary: window.__storeDirectoryRatingSummary }
+    }));
+  } catch (e) {}
+  if (!supabaseClient) return;
   grid.querySelectorAll("button[data-shop-store]").forEach(b => { const sp = document.createElement("span"); sp.className = "block mt-0.5"; sp.innerHTML = rtChip(rtSt.sum[b.dataset.shopStore]); b.after(sp); });
   if (!sel) { const hd = document.getElementById("shopStoreHead"); if (hd) hd.querySelectorAll("button[data-shop-store]").forEach(b => { b.insertAdjacentHTML("beforeend", " " + rtChip(rtSt.sum[b.dataset.shopStore])); }); return; }
   let psum = {}, my = { store: null, products: {} };
@@ -1841,18 +1855,22 @@ function purgeDemoProv() {
     }
     async function loadShop() {
       const search = document.getElementById("shopSearch"); if (search) { search.oninput = drawShop; search.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); drawShop(); search.blur(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); } }; } const shopBtn = document.getElementById("shopSearchBtn"); if (shopBtn) shopBtn.onclick = () => { drawShop(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); }; const shopSel = document.getElementById("shopCountry"); const shopCountryIcon = document.getElementById("shopCountryTrigger"); if (shopSel) { shopSel.onchange = () => { const c = COUNTRY_LIST.find(x => x.code === shopSel.value); if (shopCountryIcon) shopCountryIcon.textContent = c ? c.flag : "🌍"; drawShop(); }; if (shopCountryIcon) shopCountryIcon.onclick = () => { if (shopSel.showPicker) shopSel.showPicker(); else shopSel.click(); }; }
-      if (!supabaseClient) return;
+      if (!supabaseClient) { window.__storeDirectoryMerchants = []; window.__storeDirectoryMerchantError = true; window.dispatchEvent(new CustomEvent("store-directory:merchants")); return; }
       const [pr, mr] = await Promise.all([
         supabaseClient.from("products").select("id, merchant_id, name, description, category, audience, price, currency, image_url, status").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(200),
         supabaseClient.from("merchants").select("id, business_name, display_name, city, district, description, avatar_url, cover_url").eq("verification_status", "approved").order("is_featured", { ascending: false }).order("created_at", { ascending: false }).limit(200)
       ]);
       const grid = document.getElementById("shopGrid");
-      if (pr.error) { if (grid) grid.textContent = "تعذر تحميل المتجر: " + pr.error.message; return; }
+      if (pr.error && grid) grid.textContent = "تعذر تحميل المنتجات: " + pr.error.message;
       shopMerchants = mr.data || [];
+      window.__storeDirectoryMerchants = shopMerchants;
+      window.__storeDirectoryMerchantError = !!mr.error;
+      window.dispatchEvent(new CustomEvent("store-directory:merchants"));
       const names = {};
       shopMerchants.forEach(x => { names[x.id] = x; shopFeat[x.id] = isFeat(x); });
-      shopData = pr.data.map(p => ({ ...p, merchantName: names[p.merchant_id]?.business_name || names[p.merchant_id]?.display_name || "", merchantCity: names[p.merchant_id]?.city || "", merchantDesc: names[p.merchant_id]?.description || "", merchantAvatar: names[p.merchant_id]?.avatar_url || "", merchantCover: names[p.merchant_id]?.cover_url || "", merchantDistrict: names[p.merchant_id]?.district || "", merchantEmail: "", merchantLinks: {}, merchantQr: "" }));
+      shopData = (pr.data || []).map(p => ({ ...p, merchantName: names[p.merchant_id]?.business_name || names[p.merchant_id]?.display_name || "", merchantCity: names[p.merchant_id]?.city || "", merchantDesc: names[p.merchant_id]?.description || "", merchantAvatar: names[p.merchant_id]?.avatar_url || "", merchantCover: names[p.merchant_id]?.cover_url || "", merchantDistrict: names[p.merchant_id]?.district || "", merchantEmail: "", merchantLinks: {}, merchantQr: "" }));
       drawShop();
+      if (pr.error && grid) grid.textContent = "تعذر تحميل المنتجات: " + pr.error.message;
       if (window.productPageDataReady) window.productPageDataReady();
     }
     const storeViewed = new Set();
@@ -4307,6 +4325,10 @@ async function showDisputeDetail(id, box) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       navPush();
     }
+    window.__storeDirectoryNavigate = function (merchantId) {
+      navigate("shop", { shopMerchant: String(merchantId) });
+      window.scrollTo(0, 0);
+    };
 
     // =========================================================================
     // 3. HOME VIEW
@@ -8861,11 +8883,13 @@ function merchantDashboardView() {
 <script src="assets/js/product-page.js"></script>
 <script src="assets/js/audience.js"></script>
   <link rel="stylesheet" href="assets/css/bottom-nav.css" />
+  <link rel="stylesheet" href="assets/css/store-directory.css" />
   <script src="assets/js/legal-text.js"></script>
   <script src="assets/js/terms-consent.js"></script>
   <script src="assets/js/support-tickets.js"></script>
   <script src="assets/js/private-section.js"></script>
   <script src="assets/js/bottom-nav.js"></script>
   <script src="assets/js/sales-management.js"></script>
+  <script src="assets/js/store-directory.js"></script>
 </body>
 </html>
