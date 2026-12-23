@@ -59,23 +59,21 @@ ALTER TABLE public.subscription_payments
 
 CREATE OR REPLACE FUNCTION private.merchant_referral_discount(p_user_id uuid)
 RETURNS TABLE(referral_count integer, discount_percent numeric)
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $$
-  SELECT
-    count(r.referred_user_id)::integer,
-    coalesce((
-      SELECT t.discount_percent
-      FROM public.merchant_referral_discount_tiers t
-      WHERE t.is_active AND t.min_referrals <= count(r.referred_user_id)
-      ORDER BY t.min_referrals DESC
-      LIMIT 1
-    ), 0)::numeric
-  FROM public.merchant_referrals r
-  WHERE r.merchant_user_id = p_user_id;
-$$;
+AS $
+DECLARE n integer; pct numeric;
+BEGIN
+  SELECT count(*)::integer INTO n FROM public.merchant_referrals WHERE merchant_user_id = p_user_id;
+  SELECT t.discount_percent INTO pct
+  FROM public.merchant_referral_discount_tiers t
+  WHERE t.is_active AND t.min_referrals <= n
+  ORDER BY t.min_referrals DESC LIMIT 1;
+  RETURN QUERY SELECT coalesce(n,0), coalesce(pct,0)::numeric;
+END;
+$;
 REVOKE ALL ON FUNCTION private.merchant_referral_discount(uuid) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.my_merchant_referral_stats()
@@ -107,15 +105,18 @@ AS $$
 BEGIN
   IF NOT private.is_platform_admin() THEN RAISE EXCEPTION 'not allowed'; END IF;
   RETURN QUERY
-  SELECT m.id, m.user_id, coalesce(m.business_name, m.display_name, 'متجر'),
-         count(r.referred_user_id),
+  WITH counts AS (
+    SELECT m.id, m.user_id, coalesce(m.business_name, m.display_name, 'متجر') AS label,
+           count(r.referred_user_id)::bigint AS n
+    FROM public.merchants m
+    LEFT JOIN public.merchant_referrals r ON r.merchant_user_id = m.user_id
+    GROUP BY m.id, m.user_id, m.business_name, m.display_name
+  )
+  SELECT c.id, c.user_id, c.label, c.n,
          coalesce((SELECT t.discount_percent FROM public.merchant_referral_discount_tiers t
-                   WHERE t.is_active AND t.min_referrals <= count(r.referred_user_id)
+                   WHERE t.is_active AND t.min_referrals <= c.n
                    ORDER BY t.min_referrals DESC LIMIT 1), 0)::numeric
-  FROM public.merchants m
-  LEFT JOIN public.merchant_referrals r ON r.merchant_user_id = m.user_id
-  GROUP BY m.id, m.user_id, m.business_name, m.display_name
-  ORDER BY count(r.referred_user_id) DESC, coalesce(m.business_name, m.display_name);
+  FROM counts c ORDER BY c.n DESC, c.label;
 END;
 $$;
 
