@@ -3130,11 +3130,16 @@ async function showDisputeDetail(id, box) {
         if (p && !p.is_demo) p.reviews_count = db.reviews.filter(r => r.provider_id === id && !r.is_hidden).length;
       });
     }
-    const VISITOR_PROVIDER_COLUMNS = "id, user_id, display_name, bio, service_categories, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, created_at";
+    const VISITOR_PROVIDER_COLUMNS = "id, display_name, bio, service_categories, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, created_at";
     const VISITOR_SERVICE_COLUMNS = "id, provider_id, title, description, category, price, currency, duration_minutes, image_url, discount_percent, ends_at, status, audience";
     async function selProv(cols) {
+      const { data: authState, error: authStateError } = await supabaseClient.auth.getSession();
+      const hasSignedInSession = !authStateError && !!authState?.session?.user?.id;
+      if (!hasSignedInSession) {
+        return await supabaseClient.from("service_providers").select(VISITOR_PROVIDER_COLUMNS);
+      }
       let r = await supabaseClient.from("service_providers").select(cols);
-      if (r.error && /permission denied/i.test(r.error.message || "")) {
+      if (r.error) {
         r = await supabaseClient.from("service_providers").select(VISITOR_PROVIDER_COLUMNS);
       }
       return r;
