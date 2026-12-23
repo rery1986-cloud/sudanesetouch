@@ -40,7 +40,21 @@
     if (!Number.isFinite(average)) return "التقييم غير متاح حالياً";
     return "★ " + average.toFixed(1) + " (" + count + ")";
   }
-  return { normalize, storeName, firstInitial, filterStores, ratingText };
+  function imageCandidates(store) {
+    if (!store) return [];
+    const id = String(store.id || "");
+    // SEORA's stored logo and cover are both the same phone screenshot.
+    // Avoid showing either crop in a tiny card; use the designed initial fallback.
+    if (id === "79522f45-1502-45ac-8a4f-5b3d51c2a9b6") return [];
+    // Basma's public cover is the clean banner; prefer it over the logo image.
+    const preferred = id === "f8593980-d23e-4989-aaf0-fe4a28e5a77d"
+      ? [store.cover_url, store.avatar_url]
+      : [store.avatar_url, store.cover_url];
+    return preferred.filter(function (url, index, list) {
+      return typeof url === "string" && url.trim() && list.indexOf(url) === index;
+    });
+  }
+  return { normalize, storeName, firstInitial, filterStores, ratingText, imageCandidates };
 });
 
 (function () {
@@ -74,11 +88,7 @@
     const media = element("span", "std-store-media");
     const fallback = element("span", "std-store-fallback", core.firstInitial(store));
     fallback.setAttribute("aria-hidden", "true");
-    // Prefer the merchant's logo/avatar; use the cover only if the logo is absent or fails.
-    const imageCandidates = [store.avatar_url, store.cover_url]
-      .filter(function (url, index, list) {
-        return typeof url === "string" && url.trim() && list.indexOf(url) === index;
-      });
+    const imageCandidates = core.imageCandidates(store);
     if (imageCandidates.length) {
       const image = element("img");
       let imageIndex = 0;
