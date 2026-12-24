@@ -5060,7 +5060,11 @@ async function showDisputeDetail(id, box) {
     function renderProviderDetail() {
       const p = db.providerProfiles.find(x => x.id === appState.selectedProviderId);
       if (!p) return `<div class="p-8 text-center">لم يتم العثور على مقدم الخدمة.</div>`;
-      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
+      if (providerIsWomenOnly(p) && appState.serviceTab !== "women") {
+        return `<section class="max-w-3xl mx-auto px-4 py-12"><div class="glass-card rounded-3xl p-8 text-center space-y-4"><div class="text-4xl">🌸</div><h1 class="text-xl font-extrabold text-[#4A332A]">هذا الملف متاح داخل قسم خدمات النساء</h1><p class="text-sm text-[#735447]">للوصول إلى مقدمات الخدمة النسائية، افتحي قسم خدمات نساء أولاً.</p><button type="button" data-service-tab="women" class="btn-primary px-5 py-3 rounded-xl text-sm font-bold">الدخول إلى خدمات النساء</button></div></section>`;
+      }
+      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id &&
+        (providerIsWomenOnly(p) ? s.audience !== "men" : appState.serviceTab === "women" ? serviceIsWomenOnly(s) : !serviceIsWomenOnly(s)));
       const works = db.portfolio.filter(w => w.provider_id === p.id);
       const revs = db.reviews.filter(r => r.provider_id === p.id && !r.is_hidden);
       const isOwner = !!(currentUser() && currentUser().auth_user_id && p.auth_user_id === currentUser().auth_user_id);
