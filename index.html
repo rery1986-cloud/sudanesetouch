@@ -5039,7 +5039,8 @@ async function showDisputeDetail(id, box) {
               </div>
               <div class="pt-2 flex flex-wrap gap-3">
                 ${svcs.length ? '<button type="button" id="provBookScroll" class="btn-rose px-4 py-2 rounded-xl text-sm font-bold">🗓️ احجزي الآن</button>' : '<span class="px-4 py-2 rounded-xl bg-[#F3EAE0] text-[#735447] text-sm font-bold">الحجز متاح بعد إضافة الخدمات</span>'}
-                ${isOwner ? '<a href="/dashboard" data-nav="dashboard" class="px-4 py-2 rounded-xl border border-[#C89D54] text-[#4A332A] text-sm font-bold">إكمال/تعديل ملفي</a>' : ''}
+                ${p.supabase_id ? '<button type="button" data-provider-copy-link="' + esc(p.supabase_id) + '" class="px-4 py-2 rounded-xl border border-[#C89D54] text-[#4A332A] text-sm font-bold">🔗 نسخ رابط الملف</button><button type="button" data-provider-wa-link="' + esc(p.supabase_id) + '" class="px-4 py-2 rounded-xl bg-green-600 text-white text-sm font-bold">واتساب</button>' : ''}
+                                ${isOwner ? '<a href="/dashboard" data-nav="dashboard" class="px-4 py-2 rounded-xl border border-[#C89D54] text-[#4A332A] text-sm font-bold">إكمال/تعديل ملفي</a>' : ''}
                 <button id="msgProviderBtn" data-sbid="${p.supabase_id || ""}" data-uid="${p.auth_user_id || ""}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-sm font-bold hover:bg-[#F3EAE0]">💬 مراسلة مقدم الخدمة</button>
                 <button data-waitlist-prov="${p.id}" class="waitlist-prov-btn px-4 py-2 rounded-xl bg-[#EFE0C3] text-sm font-bold text-[#4A332A] hover:bg-[#E6C98A]">🔔 قائمة الانتظار الذكية</button>
                 <span class="text-xs text-[#735447] self-center">🔒 رقم الهاتف محمي ولا يُعرض للعامة</span>
@@ -6218,7 +6219,8 @@ function merchantDashboardView() {
                           <div class="text-[11px] text-[#735447]">الحالة: <strong>${p.approval_status}</strong> • الحساب: <strong ${!u && p.auth_user_id ? 'data-prov-auth="' + esc(p.auth_user_id) + '"' : ""}>${u ? (u.is_active ? "نشط" : "معطل") : (p.auth_user_id ? "..." : "غير مربوط")}</strong></div>
                         </div>
                       </div>
-                      <div class="flex flex-wrap gap-1.5">
+                      <div class="flex flex-wrap gap-1.5">${p.supabase_id ? '<button type="button" data-provider-copy-link="' + esc(p.supabase_id) + '" class="px-3 py-1 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">نسخ رابط الملف</button>' : ''}
+
                         <button data-edit-prov-toggle="${p.id}" class="edit-prov-toggle-btn px-3 py-1 rounded-xl bg-[#C89D54] text-white text-xs font-bold">✏️ تعديل الاسم والصورة</button>
                         <button data-adm-prov="${p.id}" data-adm-st="approved" class="adm-prov-btn px-3 py-1 rounded-xl bg-emerald-600 text-white text-xs font-bold">اعتماد</button>
                         <button data-adm-prov="${p.id}" data-adm-st="rejected" class="adm-prov-btn px-3 py-1 rounded-xl bg-amber-600 text-white text-xs font-bold">رفض</button>
@@ -7664,7 +7666,17 @@ function merchantDashboardView() {
     }
 
     function bindEvents() {
-      document.querySelectorAll("#editMyProfileBtn").forEach(b => { b.onclick = () => { void openMyProfileEditor(); }; });
+      document.querySelectorAll("#editMyProfileBtn").forEach(b => { b.onclick = () => { void openMyProfileEditor(); }; });      const providerShareUrl = id => "https://www.sudanesetouch.com/p/" + encodeURIComponent(String(id || ""));
+      async function copyProviderShare(id) {
+        const url = providerShareUrl(id);
+        try { await navigator.clipboard.writeText(url); }
+        catch (e) { const field = document.createElement("textarea"); field.value = url; field.style.position = "fixed"; field.style.opacity = "0"; document.body.appendChild(field); field.select(); document.execCommand("copy"); field.remove(); }
+        showToast("تم نسخ رابط الملف العام");
+      }
+      document.querySelectorAll("[data-provider-copy-link]").forEach(b => { b.onclick = () => { if (b.dataset.providerCopyLink) void copyProviderShare(b.dataset.providerCopyLink); }; });
+      document.querySelectorAll("[data-provider-wa-link]").forEach(b => { b.onclick = () => { const url = providerShareUrl(b.dataset.providerWaLink); window.open("https://wa.me/?text=" + encodeURIComponent("تعرفي على ملفي في سودانيز تاتش: " + url), "_blank", "noopener"); }; });
+      document.querySelectorAll("[data-provider-dashboard-share]").forEach(b => { b.onclick = () => { if (b.dataset.providerDashboardShare) void copyProviderShare(b.dataset.providerDashboardShare); }; });
+
       const referralInput = document.getElementById("referralLinkInput");
       const copyReferralBtn = document.getElementById("copyReferralBtn");
       const waReferralBtn = document.getElementById("waReferralBtn");
@@ -8734,7 +8746,15 @@ function merchantDashboardView() {
     renderHeader();
     renderMain();
     if (window.__routeLoginPending) { window.__routeLoginPending = false; setTimeout(() => showLoginModal(), 0); }
-    void syncCoreDataFromSupabase().then(changed => { if (changed) { renderHeader(); renderMain(); } });
+    void syncCoreDataFromSupabase().then(changed => {
+      if (changed) { renderHeader(); renderMain(); }
+      const sharedProviderMatch = /^#provider=([0-9a-f-]{36})$/i.exec(window.location.hash || "");
+      if (sharedProviderMatch) {
+        const provider = db.providerProfiles.find(p => String(p.supabase_id || "").toLowerCase() === sharedProviderMatch[1].toLowerCase() && p.approval_status === "approved" && !p.subscription_paused);
+        if (provider) { navigate("provider", { selectedProviderId: provider.id }); history.replaceState(history.state, "", window.location.pathname + window.location.search); }
+        else { showToast("ملف مقدمة الخدمة غير متاح حالياً", "error"); }
+      }
+    });
     initializeAdminAuth();
     (function openInviteFromHash() {
       const h = window.location.hash || "";
