@@ -4407,7 +4407,7 @@ async function showDisputeDetail(id, box) {
         const services = db.services.filter(s => s.provider_id === w.provider_id && s.supabase_id);
         return !!pv && pv.approval_status === "approved" && !providerIsWomenOnly(pv, services);
       }).reverse().slice(0, 4);
-      const activeCats = db.categories.filter(c => c.is_active);
+      const activeCats = db.categories.filter(c => c.is_active && serviceTabForSlug(c.slug) !== "women");
       const activePromos = db.promotions.filter(p => {
         if (!p.is_active || !p.provider_id) return !!p.is_active;
         const provider = db.providerProfiles.find(x => x.id === p.provider_id);
@@ -7855,6 +7855,8 @@ function merchantDashboardView() {
           db.selectedCountry = document.getElementById("heroCountrySelect").value;
           db.selectedCity = document.getElementById("heroCitySelect").value;
           appState.filters.categoryId = document.getElementById("heroTypeSelect").value;
+          const heroCategory = db.categories.find(c => String(c.id) === String(appState.filters.categoryId));
+          appState.serviceTab = heroCategory ? serviceTabForSlug(heroCategory.slug) : "general";
           appState.filters.country = db.selectedCountry;
           appState.filters.city = db.selectedCity;
           appState.filters.q = document.getElementById("heroSearchInput").value.trim();
@@ -7942,7 +7944,12 @@ function merchantDashboardView() {
       });
 
       document.querySelectorAll(".cat-card").forEach(c => {
-        c.onclick = () => { appState.filters.categoryId = c.dataset.cat; navigate("explore"); };
+        c.onclick = () => {
+          appState.filters.categoryId = c.dataset.cat;
+          const category = db.categories.find(x => String(x.id) === String(c.dataset.cat));
+          appState.serviceTab = category ? serviceTabForSlug(category.slug) : "general";
+          navigate("explore");
+        };
       });
       document.querySelectorAll(".view-provider-btn").forEach(b => {
         b.onclick = () => {
