@@ -1202,23 +1202,22 @@
     function serviceIsWomenOnly(service) {
       return !!service && (service.audience === "women" || serviceTabForService(service) === "women");
     }
-    function providerIsWomenOnly(provider, services) {
+    function providerIsWomenOnly(provider) {
       if (!provider) return false;
       if (provider.audience === "women" || provider.service_audience === "women") return true;
       const specialties = Array.isArray(provider.specialties) ? provider.specialties : [];
-      const hasWomenSpecialty = specialties.some(name => {
+      return specialties.some(name => {
         const value = String(name || "").trim();
         const cat = db.categories.find(c => String(c.name_ar || "") === value);
         return SERVICE_TAB_CATEGORIES.women.has(value) || (!!cat && serviceTabForSlug(cat.slug) === "women");
       });
-      return hasWomenSpecialty || (services || []).some(serviceIsWomenOnly);
     }
     function servicesVisibleInExploreTab(provider, services, tab) {
       const owned = (services || []).filter(s => s.provider_id === provider.id && s.supabase_id);
-      const womenProvider = providerIsWomenOnly(provider, owned);
+      const womenProvider = providerIsWomenOnly(provider);
       if (womenProvider && tab !== "women") return [];
       return owned.filter(s => {
-        if (tab === "women") return womenProvider && serviceIsWomenOnly(s);
+        if (tab === "women") return womenProvider || serviceIsWomenOnly(s);
         if (serviceIsWomenOnly(s)) return false;
         return serviceTabForService(s) === tab;
       });
@@ -4398,14 +4397,14 @@ async function showDisputeDetail(id, box) {
         const u = db.users.find(x => x.id === p.user_id);
         const services = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
         return p.approval_status === "approved" && (p.is_demo || (u ? u.is_active : !!p.supabase_id)) &&
-          !p.subscription_paused && !providerIsWomenOnly(p, services);
+          !p.subscription_paused && !providerIsWomenOnly(p);
       });
       const HIDE_DEMO = [2, 4, 7, 8, 10]; const topProviders = [...approvedProviders].filter(p => !(p.is_demo && HIDE_DEMO.includes(p.id))).sort((a, b) => ((b.supabase_id ? 1 : 0) - (a.supabase_id ? 1 : 0)) || (b.is_promoted - a.is_promoted) || (b.avg_rating - a.avg_rating)).slice(0, 8);
       const nearbyProviders = approvedProviders.filter(p => p.city === db.selectedCity);
       const latestWorks = [...db.portfolio].filter(w => {
         const pv = db.providerProfiles.find(p => p.id === w.provider_id);
         const services = db.services.filter(s => s.provider_id === w.provider_id && s.supabase_id);
-        return !!pv && pv.approval_status === "approved" && !providerIsWomenOnly(pv, services);
+        return !!pv && pv.approval_status === "approved" && !providerIsWomenOnly(pv);
       }).reverse().slice(0, 4);
       const activeCats = db.categories.filter(c => c.is_active && serviceTabForSlug(c.slug) !== "women");
       const activePromos = db.promotions.filter(p => {
@@ -4606,8 +4605,9 @@ async function showDisputeDetail(id, box) {
     }
     function renderProviderCard(p) {
       const providerServices = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
-      const womenProvider = providerIsWomenOnly(p, providerServices);
-      const svcs = providerServices.filter(s => womenProvider ? serviceIsWomenOnly(s) : !serviceIsWomenOnly(s))
+      const womenProvider = providerIsWomenOnly(p);
+      const inWomenSection = appState.route === "explore" && appState.serviceTab === "women";
+      const svcs = providerServices.filter(s => womenProvider || (inWomenSection ? serviceIsWomenOnly(s) : !serviceIsWomenOnly(s)))
         .filter(s => !window.audienceMatches || window.audienceMatches(s));
       const minPrice = svcs.length ? Math.min(...svcs.map(s => s.price_sar)) : null;
       const isFav = db.favorites.includes(p.id);
@@ -4654,7 +4654,7 @@ async function showDisputeDetail(id, box) {
         if (sv.offer_ends_at && new Date(sv.offer_ends_at).getTime() < now) return false;
         const p = db.providerProfiles.find(function (x) { return x.id === sv.provider_id; });
         return !!p && p.approval_status === "approved" && !p.is_demo && !p.subscription_paused &&
-          !serviceIsWomenOnly(sv) && !providerIsWomenOnly(p, db.services.filter(x => x.provider_id === p.id && x.supabase_id));
+          !serviceIsWomenOnly(sv) && !providerIsWomenOnly(p);
       });
     }
     function renderOffersPage() {
