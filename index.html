@@ -4194,13 +4194,15 @@ async function showDisputeDetail(id, box) {
     function applyInitialPathRoute() {
       const h = window.location.hash || "";
       const protectedHash = h.startsWith("#invite=") || h.startsWith("#open_invite=") || h.startsWith("#ref=") || hasAuthRecoveryHash();
-      const route = !protectedHash ? routeFromPath(window.location.pathname) : null;
+      const providerPathMatch = !protectedHash && window.location.pathname.match(/^\/p\/([0-9a-f-]{36})\/?$/i);
+      window.__PROVIDER_PUBLIC_ID = providerPathMatch ? providerPathMatch[1] : null;
+      const route = providerPathMatch ? "provider" : (!protectedHash ? routeFromPath(window.location.pathname) : null);
       appState.route = route || "home";
       const initialView = new URLSearchParams(window.location.search).get("view") || "home";
       appState.clientView = route === "dashboard" ? initialView : "home";
       appState.merchantView = route === "dashboard" ? initialView : "home";
       if (route === "dashboard" && !currentUser()) { appState.route = "home"; window.__routeLoginPending = true; }
-      const path = ROUTE_PATHS[appState.route] || "/";
+      const path = window.__PROVIDER_PUBLIC_ID ? "/p/" + window.__PROVIDER_PUBLIC_ID : (ROUTE_PATHS[appState.route] || "/");
       try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, "", path + window.location.search + window.location.hash); } catch (e) {}
     }
     var navDepth = 0, navRestoring = false;
@@ -5040,6 +5042,7 @@ async function showDisputeDetail(id, box) {
               <div class="pt-2 flex flex-wrap gap-3">
                 ${svcs.length ? '<button type="button" id="provBookScroll" class="btn-rose px-4 py-2 rounded-xl text-sm font-bold">🗓️ احجزي الآن</button>' : '<span class="px-4 py-2 rounded-xl bg-[#F3EAE0] text-[#735447] text-sm font-bold">الحجز متاح بعد إضافة الخدمات</span>'}
                 ${isOwner ? '<a href="/dashboard" data-nav="dashboard" class="px-4 py-2 rounded-xl border border-[#C89D54] text-[#4A332A] text-sm font-bold">إكمال/تعديل ملفي</a>' : ''}
+                <button type="button" data-share-provider-profile="${p.supabase_id || ""}" class="px-4 py-2 rounded-xl bg-[#6D1A36] text-white text-sm font-bold">مشاركة</button>
                 <button id="msgProviderBtn" data-sbid="${p.supabase_id || ""}" data-uid="${p.auth_user_id || ""}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-sm font-bold hover:bg-[#F3EAE0]">💬 مراسلة مقدم الخدمة</button>
                 <button data-waitlist-prov="${p.id}" class="waitlist-prov-btn px-4 py-2 rounded-xl bg-[#EFE0C3] text-sm font-bold text-[#4A332A] hover:bg-[#E6C98A]">🔔 قائمة الانتظار الذكية</button>
                 <span class="text-xs text-[#735447] self-center">🔒 رقم الهاتف محمي ولا يُعرض للعامة</span>
@@ -5642,6 +5645,7 @@ async function showDisputeDetail(id, box) {
             <div class="space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-2xl font-extrabold text-[#4A332A]">📋 ملفي</h2>
+                ${p.supabase_id ? '<button type="button" data-copy-provider-link="'+esc(p.supabase_id)+'" class="px-3 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">🔗 شاركي ملفك</button>' : ''}
                 <span class="text-sm font-bold text-[#735447]">ملفك مكتمل بنسبة <strong>${providerProfileCompletion(p, mySvcs, myWorks)}%</strong></span>
               </div>
               <div class="h-3 w-full rounded-full bg-[#F3EAE0] overflow-hidden" role="progressbar" aria-label="اكتمال الملف" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${providerProfileCompletion(p, mySvcs, myWorks)}">
@@ -6214,6 +6218,7 @@ function merchantDashboardView() {
                         <img src="${esc(thumb)}" alt="${esc(p.display_name)}" class="w-14 h-14 rounded-2xl object-cover border border-[#C89D54]/50 bg-white shrink-0" />
                         <div class="min-w-0">
                           <div class="font-bold text-sm text-[#4A332A]">${esc(p.display_name)} <span class="text-xs font-normal text-[#735447]">(${esc(p.city)})</span></div>
+                          ${p.supabase_id ? '<button type="button" data-copy-provider-link="'+esc(p.supabase_id)+'" class="mt-1 px-2 py-1 rounded-lg bg-[#6D1A36] text-white text-[11px] font-bold">نسخ رابط الملف</button>' : ''}
                           <div class="text-xs text-[#735447]">${esc(p.specialty_title || '')} ${u ? `• ${esc(u.email)}` : ""}</div>
                           <div class="text-[11px] text-[#735447]">الحالة: <strong>${p.approval_status}</strong> • الحساب: <strong ${!u && p.auth_user_id ? 'data-prov-auth="' + esc(p.auth_user_id) + '"' : ""}>${u ? (u.is_active ? "نشط" : "معطل") : (p.auth_user_id ? "..." : "غير مربوط")}</strong></div>
                         </div>
@@ -7664,6 +7669,16 @@ function merchantDashboardView() {
     }
 
     function bindEvents() {
+      document.querySelectorAll("[data-copy-provider-link]").forEach(b => { b.onclick = async () => {
+        const url = "https://www.sudanesetouch.com/p/" + b.dataset.copyProviderLink;
+        try { await navigator.clipboard.writeText(url); showToast("تم نسخ رابط الملف"); }
+        catch (e) { const t=document.createElement("textarea"); t.value=url; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); showToast("تم نسخ رابط الملف"); }
+      }; });
+      document.querySelectorAll("[data-share-provider-profile]").forEach(b => { b.onclick = () => {
+        const url = "https://www.sudanesetouch.com/p/" + b.dataset.shareProviderProfile;
+        const text = "تعرفي على ملفي وخدماتي في سودانيز تاتش: " + url;
+        window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+      }; });
       document.querySelectorAll("#editMyProfileBtn").forEach(b => { b.onclick = () => { void openMyProfileEditor(); }; });
       const referralInput = document.getElementById("referralLinkInput");
       const copyReferralBtn = document.getElementById("copyReferralBtn");
@@ -8734,7 +8749,14 @@ function merchantDashboardView() {
     renderHeader();
     renderMain();
     if (window.__routeLoginPending) { window.__routeLoginPending = false; setTimeout(() => showLoginModal(), 0); }
-    void syncCoreDataFromSupabase().then(changed => { if (changed) { renderHeader(); renderMain(); } });
+    void syncCoreDataFromSupabase().then(changed => {
+      if (window.__PROVIDER_PUBLIC_ID) {
+        const publicProvider = db.providerProfiles.find(p => String(p.supabase_id || "").toLowerCase() === String(window.__PROVIDER_PUBLIC_ID).toLowerCase());
+        if (publicProvider) { appState.route = "provider"; appState.selectedProviderId = publicProvider.id; }
+        else { appState.route = "explore"; }
+      }
+      if (changed || window.__PROVIDER_PUBLIC_ID) { renderHeader(); renderMain(); }
+    });
     initializeAdminAuth();
     (function openInviteFromHash() {
       const h = window.location.hash || "";
