@@ -1,4 +1,6 @@
 "use strict";
+const fs = require("fs");
+const path = require("path");
 const SUPABASE_URL="https://gjoybqpjmiobsoskzlgf.supabase.co";
 const SUPABASE_KEY="sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R";
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -16,7 +18,9 @@ module.exports=async function(req,res){
   let image="";try{const x=new URL(String(p.avatar_url||""));if(x.protocol==="https:"&&!x.username&&!x.password)image=x.href;}catch(_){}
   if(!image)image=origin+"/api/provider-placeholder-card?name="+encodeURIComponent(name);
   const pageUrl=origin+"/p/"+id;
-  const root=await fetch(origin+"/",{headers:{Accept:"text/html"},signal:AbortSignal.timeout(7000)});if(!root.ok)throw new Error("app shell unavailable");let html=await root.text();
+  const shellPath=path.join(process.cwd(),"index.html");let html=fs.readFileSync(shellPath,"utf8");
+  html=html.replace(/<head\b[^>]*>/i,m=>m+'\n<base href="/">');
+  html=html.replace(/((?:src|href)=["'])(?![a-z][a-z0-9+.-]*:|\/|#|data:)([^"']+)(["'])/gi,(m,a1,p,a3)=>a1+"/"+p.replace(/^\.\//,"")+a3);
   html=html.replace(/<title>[^<]*<\/title>/i,"<title>"+esc(name)+" | سودانيز تاتش</title>");
   html=setMeta(html,'property="og:title"',"meta",'property="og:title"',name);
   html=setMeta(html,'property="og:description"',"meta",'property="og:description"',desc);
