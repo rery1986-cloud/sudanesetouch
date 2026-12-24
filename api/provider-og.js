@@ -18,14 +18,14 @@ module.exports=async function(req,res){
   const pageUrl=origin+"/p/"+id;
   const root=await fetch(origin+"/",{headers:{Accept:"text/html"},signal:AbortSignal.timeout(7000)});if(!root.ok)throw new Error("app shell unavailable");let html=await root.text();
   html=html.replace(/<title>[^<]*<\/title>/i,"<title>"+esc(name)+" | سودانيز تاتش</title>");
-  html=setMeta(html,'property=["\\']og:title["\\']',"meta",'property="og:title"',name);
-  html=setMeta(html,'property=["\\']og:description["\\']',"meta",'property="og:description"',desc);
-  html=setMeta(html,'property=["\\']og:url["\\']',"meta",'property="og:url"',pageUrl);
-  html=setMeta(html,'property=["\\']og:image["\\']',"meta",'property="og:image"',image);
-  html=setMeta(html,'name=["\\']description["\\']',"meta",'name="description"',desc);
-  html=setMeta(html,'name=["\\']twitter:title["\\']',"meta",'name="twitter:title"',name);
-  html=setMeta(html,'name=["\\']twitter:description["\\']',"meta",'name="twitter:description"',desc);
-  html=setMeta(html,'name=["\\']twitter:image["\\']',"meta",'name="twitter:image"',image);
+  html=setMeta(html,'property="og:title"',"meta",'property="og:title"',name);
+  html=setMeta(html,'property="og:description"',"meta",'property="og:description"',desc);
+  html=setMeta(html,'property="og:url"',"meta",'property="og:url"',pageUrl);
+  html=setMeta(html,'property="og:image"',"meta",'property="og:image"',image);
+  html=setMeta(html,'name="description"',"meta",'name="description"',desc);
+  html=setMeta(html,'name="twitter:title"',"meta",'name="twitter:title"',name);
+  html=setMeta(html,'name="twitter:description"',"meta",'name="twitter:description"',desc);
+  html=setMeta(html,'name="twitter:image"',"meta",'name="twitter:image"',image);
   html=html.replace("</head>",'<link rel="canonical" href="'+esc(pageUrl)+'"><script>window.__PROVIDER_PUBLIC_ID='+JSON.stringify(id)+'</script></head>');
   res.statusCode=200;res.setHeader("Content-Type","text/html; charset=utf-8");res.setHeader("Cache-Control","public, s-maxage=300, stale-while-revalidate=600");res.setHeader("X-Content-Type-Options","nosniff");return res.end(method==="HEAD"?undefined:html);
  }catch(e){res.statusCode=503;res.setHeader("Cache-Control","no-store");return res.end("Temporarily unavailable");}
