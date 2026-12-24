@@ -26,7 +26,7 @@ module.exports=async function(req,res){
   html=setMeta(html,'name="twitter:title"',"meta",'name="twitter:title"',name);
   html=setMeta(html,'name="twitter:description"',"meta",'name="twitter:description"',desc);
   html=setMeta(html,'name="twitter:image"',"meta",'name="twitter:image"',image);
-  html=html.replace(/<link\\b(?=[^>]*rel="canonical")[^>]*>/i,'<link rel="canonical" href="'+esc(pageUrl)+'">');
+  html=html.replace(/<link\b(?=[^>]*rel="canonical")[^>]*>/i,'<link rel="canonical" href="'+esc(pageUrl)+'">');
   html=html.replace("</head>",'<script>window.__PROVIDER_PUBLIC_ID='+JSON.stringify(id)+'</script></head>');
   res.statusCode=200;res.setHeader("Content-Type","text/html; charset=utf-8");res.setHeader("Cache-Control","public, s-maxage=300, stale-while-revalidate=600");res.setHeader("X-Content-Type-Options","nosniff");return res.end(method==="HEAD"?undefined:html);
  }catch(e){res.statusCode=503;res.setHeader("Cache-Control","no-store");return res.end("Temporarily unavailable");}
