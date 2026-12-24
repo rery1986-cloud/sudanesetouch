@@ -3156,7 +3156,7 @@ async function showDisputeDetail(id, box) {
         if (p && !p.is_demo) p.reviews_count = db.reviews.filter(r => r.provider_id === id && !r.is_hidden).length;
       });
     }
-    const VISITOR_PROVIDER_COLUMNS = "id, display_name, bio, service_categories, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, created_at";
+    const VISITOR_PROVIDER_COLUMNS = "id, display_name, bio, service_categories, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, audience, created_at";
     const VISITOR_SERVICE_COLUMNS = "id, provider_id, title, description, category, price, currency, duration_minutes, image_url, discount_percent, ends_at, status, audience";
     async function selProv(cols) {
       const { data: authState, error: authStateError } = await supabaseClient.auth.getSession();
@@ -3181,7 +3181,7 @@ async function showDisputeDetail(id, box) {
       coreSyncInFlight = (async () => {
         try {
           const [{ data: remoteProviders, error: pe }, { data: remoteServices, error: se }, { data: remoteWorks }, { data: merchantRows }, { data: merchantProducts }] = await Promise.all([
-            selProv("id, user_id, display_name, bio, service_categories, contact_phone, working_hours, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused"),
+            selProv("id, user_id, display_name, bio, service_categories, contact_phone, working_hours, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, audience"),
             selPublishedServices(),
             supabaseClient.from("portfolio_items").select("id, provider_id, image_url, caption, created_at"),
             supabaseClient.from("merchants").select("id, business_name, display_name"),
@@ -3206,7 +3206,7 @@ async function showDisputeDetail(id, box) {
             const cityName = row.city || local.city || "";
             const normalizedName = normalizeProviderName(row.display_name);
             const isStoreProvider = explicitStoreProviderIds.has(String(row.id).slice(0, 8)) || merchantNames.has(normalizedName);
-            Object.assign(local, { subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", contact_phone: row.user_id === currentAuthId ? (ownerPrivate.contact_phone || local.contact_phone || "") : (local.contact_phone || ""), working_hours: row.user_id === currentAuthId ? (ownerPrivate.working_hours || local.working_hours || "") : (local.working_hours || ""), specialties: Array.isArray(row.service_categories) ? row.service_categories : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ""), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false, is_store_provider: isStoreProvider });
+            Object.assign(local, { audience: row.audience || "all", subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", contact_phone: row.user_id === currentAuthId ? (ownerPrivate.contact_phone || local.contact_phone || "") : (local.contact_phone || ""), working_hours: row.user_id === currentAuthId ? (ownerPrivate.working_hours || local.working_hours || "") : (local.working_hours || ""), specialties: Array.isArray(row.service_categories) ? row.service_categories : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ""), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false, is_store_provider: isStoreProvider });
           });
           if (Array.isArray(remoteProviders)) {
             const remoteIds = new Set(remoteProviders.map(r => r.id));
