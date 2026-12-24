@@ -17,7 +17,7 @@ module.exports=async function(req,res){
   if(!image)image=origin+"/api/provider-placeholder-card?name="+encodeURIComponent(name);
   const pageUrl=origin+"/p/"+id;
   const root=await fetch(origin+"/",{headers:{Accept:"text/html"},signal:AbortSignal.timeout(7000)});if(!root.ok)throw new Error("app shell unavailable");let html=await root.text();
-  html=html.replace(/<title>[^<]*<\\/title>/i,"<title>"+esc(name)+" | سودانيز تاتش</title>");
+  html=html.replace(/<title>[^<]*<\/title>/i,"<title>"+esc(name)+" | سودانيز تاتش</title>");
   html=setMeta(html,'property=["\\']og:title["\\']',"meta",'property="og:title"',name);
   html=setMeta(html,'property=["\\']og:description["\\']',"meta",'property="og:description"',desc);
   html=setMeta(html,'property=["\\']og:url["\\']',"meta",'property="og:url"',pageUrl);
