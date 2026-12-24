@@ -5649,6 +5649,7 @@ async function showDisputeDetail(id, box) {
                 <div class="h-full rounded-full bg-[#6D1A36] transition-all" style="width:${providerProfileCompletion(p, mySvcs, myWorks)}%"></div>
               </div>
               <p class="text-xs text-[#735447]">أكمل الخطوات الثلاث ليظهر ملفك بصورة أوضح للعميلات.</p>
+                ${p.supabase_id && p.approval_status === "approved" && !p.subscription_paused ? '<button type="button" data-provider-dashboard-share="' + esc(p.supabase_id) + '" class="btn-rose px-4 py-2 rounded-xl text-sm font-bold">🔗 شاركي ملفك</button>' : '<p class="text-xs text-amber-800">سيظهر رابط المشاركة بعد اعتماد الملف وتفعيله للعامة.</p>'}
             </div>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form id="provProfileForm" class="glass-card p-5 rounded-3xl space-y-3">
@@ -6219,7 +6220,7 @@ function merchantDashboardView() {
                           <div class="text-[11px] text-[#735447]">الحالة: <strong>${p.approval_status}</strong> • الحساب: <strong ${!u && p.auth_user_id ? 'data-prov-auth="' + esc(p.auth_user_id) + '"' : ""}>${u ? (u.is_active ? "نشط" : "معطل") : (p.auth_user_id ? "..." : "غير مربوط")}</strong></div>
                         </div>
                       </div>
-                      <div class="flex flex-wrap gap-1.5">${p.supabase_id ? '<button type="button" data-provider-copy-link="' + esc(p.supabase_id) + '" class="px-3 py-1 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">نسخ رابط الملف</button>' : ''}
+                      <div class="flex flex-wrap gap-1.5">${p.supabase_id && p.approval_status === "approved" && !p.subscription_paused ? '<button type="button" data-provider-copy-link="' + esc(p.supabase_id) + '" class="px-3 py-1 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">نسخ رابط الملف</button>' : ''}
 
                         <button data-edit-prov-toggle="${p.id}" class="edit-prov-toggle-btn px-3 py-1 rounded-xl bg-[#C89D54] text-white text-xs font-bold">✏️ تعديل الاسم والصورة</button>
                         <button data-adm-prov="${p.id}" data-adm-st="approved" class="adm-prov-btn px-3 py-1 rounded-xl bg-emerald-600 text-white text-xs font-bold">اعتماد</button>
