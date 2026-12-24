@@ -4605,7 +4605,10 @@ async function showDisputeDetail(id, box) {
       return `<div class="${classes} bg-gradient-to-br from-[#6D1A36] via-[#B3746E] to-[#E6C98A] flex items-center justify-center text-white text-5xl font-extrabold" aria-label="${esc(p.display_name)}">${esc(initial)}</div>`;
     }
     function renderProviderCard(p) {
-      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && (!window.audienceMatches || window.audienceMatches(s)));
+      const providerServices = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
+      const womenProvider = providerIsWomenOnly(p, providerServices);
+      const svcs = providerServices.filter(s => womenProvider ? serviceIsWomenOnly(s) : !serviceIsWomenOnly(s))
+        .filter(s => !window.audienceMatches || window.audienceMatches(s));
       const minPrice = svcs.length ? Math.min(...svcs.map(s => s.price_sar)) : null;
       const isFav = db.favorites.includes(p.id);
       const isOwner = !!(currentUser() && currentUser().auth_user_id && p.auth_user_id === currentUser().auth_user_id);
@@ -4722,7 +4725,6 @@ async function showDisputeDetail(id, box) {
         const allProviderServices = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
         const liveSvcs = servicesVisibleInExploreTab(p, allProviderServices, appState.serviceTab)
           .filter(s => !window.audienceMatches || window.audienceMatches(s));
-        if (!liveSvcs.length) return false;
         const { tabs, categoryIds } = providerTabsAndCategories(p, liveSvcs);
         if (!tabs.has(appState.serviceTab)) return false;
         if (f.categoryId && !categoryIds.has(Number(f.categoryId))) return false;
