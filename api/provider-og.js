@@ -38,7 +38,8 @@ module.exports = async function handler(req,res) {
   if(!response.ok) return send(res,503,"<!doctype html><title>تعذر مؤقت</title>",method);
   let rows; try { rows=await response.json(); } catch (_) { return send(res,503,"",method); }
   if(!Array.isArray(rows)||!rows.length||String(rows[0].id).toLowerCase()!==id.toLowerCase()) return send(res,404,"<!doctype html><title>غير موجود</title>",method);
-  const p=rows[0]; if(p.subscription_paused===true) return send(res,404,"<!doctype html><title>غير موجود</title>",method);\n  const name=String(p.display_name||"مقدمة خدمة سودانيز تاتش").trim().slice(0,120);
+  const p=rows[0]; if(p.subscription_paused===true) return send(res,404,"<!doctype html><title>غير موجود</title>",method);
+  const name=String(p.display_name||"مقدمة خدمة سودانيز تاتش").trim().slice(0,120);
   const cats=Array.isArray(p.service_categories)?p.service_categories.join("، "):String(p.service_categories||"");
   const desc=[cats, String(p.city||"").trim()].filter(Boolean).join(" • ").slice(0,180) || "ملف مقدمة خدمة على سودانيز تاتش";
   const image=safeImage(p.avatar_url) || (origin+"/api/provider-placeholder-card?name="+encodeURIComponent(name));
