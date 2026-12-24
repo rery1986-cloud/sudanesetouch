@@ -33,7 +33,7 @@ module.exports = async function handler(req,res) {
     url.searchParams.set("select","id,display_name,service_categories,city,avatar_url,verification_status,subscription_paused");
     url.searchParams.set("id","eq."+id); url.searchParams.set("verification_status","eq.approved");
     url.searchParams.set("limit","1");
-    response=await fetch(url.toString(),{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:"application/json"},signal:AbortSignal.timeout(7000)});
+    response=await fetch(url.toString(),{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+SUPABASE_PUBLISHABLE_KEY,Accept:"application/json"},signal:AbortSignal.timeout(7000)});
   } catch (_) { return send(res,503,"<!doctype html><title>تعذر مؤقت</title>",method); }
   if(!response.ok) return send(res,503,"<!doctype html><title>تعذر مؤقت</title>",method);
   let rows; try { rows=await response.json(); } catch (_) { return send(res,503,"",method); }
