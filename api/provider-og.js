@@ -32,13 +32,13 @@ module.exports = async function handler(req,res) {
     const url=new URL(SUPABASE_URL+"/rest/v1/service_providers");
     url.searchParams.set("select","id,display_name,service_categories,city,avatar_url,verification_status,subscription_paused");
     url.searchParams.set("id","eq."+id); url.searchParams.set("verification_status","eq.approved");
-    url.searchParams.set("subscription_paused","eq.false"); url.searchParams.set("limit","1");
+    url.searchParams.set("limit","1");
     response=await fetch(url.toString(),{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:"application/json"},signal:AbortSignal.timeout(7000)});
   } catch (_) { return send(res,503,"<!doctype html><title>تعذر مؤقت</title>",method); }
   if(!response.ok) return send(res,503,"<!doctype html><title>تعذر مؤقت</title>",method);
   let rows; try { rows=await response.json(); } catch (_) { return send(res,503,"",method); }
   if(!Array.isArray(rows)||!rows.length||String(rows[0].id).toLowerCase()!==id.toLowerCase()) return send(res,404,"<!doctype html><title>غير موجود</title>",method);
-  const p=rows[0], name=String(p.display_name||"مقدمة خدمة سودانيز تاتش").trim().slice(0,120);
+  const p=rows[0]; if(p.subscription_paused===true) return send(res,404,"<!doctype html><title>غير موجود</title>",method);\n  const name=String(p.display_name||"مقدمة خدمة سودانيز تاتش").trim().slice(0,120);
   const cats=Array.isArray(p.service_categories)?p.service_categories.join("، "):String(p.service_categories||"");
   const desc=[cats, String(p.city||"").trim()].filter(Boolean).join(" • ").slice(0,180) || "ملف مقدمة خدمة على سودانيز تاتش";
   const image=safeImage(p.avatar_url) || (origin+"/api/provider-placeholder-card?name="+encodeURIComponent(name));
