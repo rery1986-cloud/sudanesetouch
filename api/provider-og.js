@@ -32,7 +32,7 @@ function safeImage(value) {
   if (typeof value !== "string" || !value.trim()) return "";
   try {
     const u = new URL(value.trim());
-    if (u.protocol !== "https:" || u.username || u.password) return "";
+    if (u.protocol !== "https:" || u.username || u.password || /\/assets\/hero\.jpg$/i.test(u.pathname)) return "";
     return u.href;
   } catch (_) { return ""; }
 }
