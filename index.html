@@ -7666,7 +7666,7 @@ function merchantDashboardView() {
     }
 
     function bindEvents() {
-      document.querySelectorAll("#editMyProfileBtn").forEach(b => { b.onclick = () => { void openMyProfileEditor(); }; });      const providerShareUrl = id => "https://www.sudanesetouch.com/p/" + encodeURIComponent(String(id || ""));
+      document.querySelectorAll("#editMyProfileBtn").forEach(b => { b.onclick = () => { void openMyProfileEditor(); }; });      const providerShareUrl = id => window.location.origin + "/p/" + encodeURIComponent(String(id || ""));
       async function copyProviderShare(id) {
         const url = providerShareUrl(id);
         try { await navigator.clipboard.writeText(url); }
