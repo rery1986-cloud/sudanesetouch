@@ -20,7 +20,6 @@ module.exports=async function(req,res){
   const pageUrl=origin+"/p/"+id;
   const shellPath=path.join(process.cwd(),"index.html");let html=fs.readFileSync(shellPath,"utf8");
   html=html.replace(/<head\b[^>]*>/i,m=>m+'\n<base href="/">');
-  html=html.replace(/((?:src|href)=["'])(?![a-z][a-z0-9+.-]*:|\/|#|data:)([^"']+)(["'])/gi,(m,a1,p,a3)=>a1+"/"+p.replace(/^\.\//,"")+a3);
   html=html.replace(/<title>[^<]*<\/title>/i,"<title>"+esc(name)+" | سودانيز تاتش</title>");
   html=setMeta(html,'property="og:title"',"meta",'property="og:title"',name);
   html=setMeta(html,'property="og:description"',"meta",'property="og:description"',desc);
