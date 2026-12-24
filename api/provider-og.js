@@ -31,7 +31,7 @@ module.exports = async function handler(req,res) {
   try {
     const url=new URL(SUPABASE_URL+"/rest/v1/service_providers");
     url.searchParams.set("select","id,display_name,service_categories,city,avatar_url,verification_status,subscription_paused");
-    url.searchParams.set("id","eq."+id); url.searchParams.set("verification_status","eq.approved"); url.searchParams.set("is_available","eq.true"); url.searchParams.set("visibility","eq.public");
+    url.searchParams.set("id","eq."+id); url.searchParams.set("verification_status","eq.approved"); url.searchParams.set("is_available","eq.true");
     url.searchParams.set("limit","1");
     response=await fetch(url.toString(),{headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:"Bearer "+SUPABASE_PUBLISHABLE_KEY,Accept:"application/json"},signal:AbortSignal.timeout(7000)});
   } catch (_) { return send(res,503,"<!doctype html><title>تعذر مؤقت</title>",method); }
