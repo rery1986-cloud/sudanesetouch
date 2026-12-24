@@ -1175,7 +1175,7 @@
       filters: { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
       dashboardTab: "overview",
       chatWithUserId: null,
-      serviceTab: "women",
+      serviceTab: "general",
       merchantView: "home"
     };
 
@@ -1192,6 +1192,8 @@
       return "general";
     }
     function serviceTabForService(service) {
+      if (service && service.audience === "women") return "women";
+      if (service && service.audience === "men") return "men";
       const cat = db.categories.find(c => Number(c.id) === Number(service && service.category_id));
       const rawSlug = service && service.category ? String(service.category).trim() : "";
       const knownSlug = SERVICE_TAB_CATEGORIES.women.has(rawSlug) || SERVICE_TAB_CATEGORIES.men.has(rawSlug) || SERVICE_TAB_CATEGORIES.general.has(rawSlug);
@@ -1205,8 +1207,9 @@
       if (provider.audience === "women" || provider.service_audience === "women") return true;
       const specialties = Array.isArray(provider.specialties) ? provider.specialties : [];
       const hasWomenSpecialty = specialties.some(name => {
-        const cat = db.categories.find(c => String(c.name_ar || "") === String(name || ""));
-        return !!cat && serviceTabForSlug(cat.slug) === "women";
+        const value = String(name || "").trim();
+        const cat = db.categories.find(c => String(c.name_ar || "") === value);
+        return SERVICE_TAB_CATEGORIES.women.has(value) || (!!cat && serviceTabForSlug(cat.slug) === "women");
       });
       return hasWomenSpecialty || (services || []).some(serviceIsWomenOnly);
     }
@@ -4405,7 +4408,12 @@ async function showDisputeDetail(id, box) {
         return !!pv && pv.approval_status === "approved" && !providerIsWomenOnly(pv, services);
       }).reverse().slice(0, 4);
       const activeCats = db.categories.filter(c => c.is_active);
-      const activePromos = db.promotions.filter(p => p.is_active);
+      const activePromos = db.promotions.filter(p => {
+        if (!p.is_active || !p.provider_id) return !!p.is_active;
+        const provider = db.providerProfiles.find(x => x.id === p.provider_id);
+        const services = db.services.filter(x => x.provider_id === p.provider_id && x.supabase_id);
+        return !provider || !providerIsWomenOnly(provider, services);
+      });
 
       return `
         <!-- G128: Community hero, search, audience and entry cards -->
