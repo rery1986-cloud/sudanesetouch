@@ -3,11 +3,34 @@
   "outputDirectory": "_site",
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/s/:id", "destination": "/api/store-og?id=:id" },
-    { "source": "/p/:id", "destination": "/api/provider-og?id=:id" },
-    { "source": "/experts", "destination": "/" },
-    { "source": "/offers", "destination": "/" },
-    { "source": "/store", "destination": "/" },
-    { "source": "/dashboard", "destination": "/" }
-  ]
+    {
+      "source": "/s/:id",
+      "destination": "/api/store-og?id=:id"
+    },
+    {
+      "source": "/p/:id",
+      "destination": "/api/provider-og?id=:id"
+    },
+    {
+      "source": "/experts",
+      "destination": "/"
+    },
+    {
+      "source": "/offers",
+      "destination": "/"
+    },
+    {
+      "source": "/store",
+      "destination": "/"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/"
+    }
+  ],
+  "functions": {
+    "api/provider-og.js": {
+      "includeFiles": "index.html"
+    }
+  }
 }
