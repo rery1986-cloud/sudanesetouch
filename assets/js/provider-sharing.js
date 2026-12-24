@@ -36,7 +36,7 @@
           navigate("provider", { selectedProviderId: profile.id });
           return;
         }
-        if (attempts === 2 && typeof syncCoreFromSupabase === "function") void syncCoreFromSupabase();
+        if (attempts === 2 && typeof syncCoreDataFromSupabase === "function") void syncCoreDataFromSupabase();
       } catch (_) {}
       if (attempts >= 120) { clearInterval(timer); if (typeof showToast === "function") showToast("تعذر تحميل الملف العام، حاولي تحديث الصفحة", "error"); }
     }, 500);
