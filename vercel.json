@@ -8,6 +8,10 @@
       "destination": "/api/store-og?id=:id"
     },
     {
+      "source": "/p/:id",
+      "destination": "/api/provider-og?id=:id"
+    },
+    {
       "source": "/experts",
       "destination": "/"
     },
