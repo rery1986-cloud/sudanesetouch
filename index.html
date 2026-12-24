@@ -5040,6 +5040,8 @@ async function showDisputeDetail(id, box) {
               <div class="pt-2 flex flex-wrap gap-3">
                 ${svcs.length ? '<button type="button" id="provBookScroll" class="btn-rose px-4 py-2 rounded-xl text-sm font-bold">🗓️ احجزي الآن</button>' : '<span class="px-4 py-2 rounded-xl bg-[#F3EAE0] text-[#735447] text-sm font-bold">الحجز متاح بعد إضافة الخدمات</span>'}
                 ${isOwner ? '<a href="/dashboard" data-nav="dashboard" class="px-4 py-2 rounded-xl border border-[#C89D54] text-[#4A332A] text-sm font-bold">إكمال/تعديل ملفي</a>' : ''}
+                <button type="button" data-provider-copy="${p.supabase_id || ""}" class="px-4 py-2 rounded-xl border border-[#C89D54] text-sm font-bold">🔗 نسخ رابط الملف</button>
+                <button type="button" data-provider-wa="${p.supabase_id || ""}" data-provider-name="${esc(p.display_name)}" class="px-4 py-2 rounded-xl bg-green-100 text-green-900 text-sm font-bold">مشاركة واتساب</button>
                 <button id="msgProviderBtn" data-sbid="${p.supabase_id || ""}" data-uid="${p.auth_user_id || ""}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-sm font-bold hover:bg-[#F3EAE0]">💬 مراسلة مقدم الخدمة</button>
                 <button data-waitlist-prov="${p.id}" class="waitlist-prov-btn px-4 py-2 rounded-xl bg-[#EFE0C3] text-sm font-bold text-[#4A332A] hover:bg-[#E6C98A]">🔔 قائمة الانتظار الذكية</button>
                 <span class="text-xs text-[#735447] self-center">🔒 رقم الهاتف محمي ولا يُعرض للعامة</span>
@@ -5648,6 +5650,7 @@ async function showDisputeDetail(id, box) {
                 <div class="h-full rounded-full bg-[#6D1A36] transition-all" style="width:${providerProfileCompletion(p, mySvcs, myWorks)}%"></div>
               </div>
               <p class="text-xs text-[#735447]">أكمل الخطوات الثلاث ليظهر ملفك بصورة أوضح للعميلات.</p>
+              ${p.supabase_id ? '<button type="button" data-provider-dashboard-share="' + p.supabase_id + '" class="btn-rose px-4 py-2 rounded-xl text-sm font-bold">🔗 شاركي ملفك</button>' : '<p class="text-xs text-amber-800">سيظهر رابط المشاركة بعد حفظ الملف على المنصة.</p>'}
             </div>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form id="provProfileForm" class="glass-card p-5 rounded-3xl space-y-3">
@@ -6219,6 +6222,7 @@ function merchantDashboardView() {
                         </div>
                       </div>
                       <div class="flex flex-wrap gap-1.5">
+                        ${p.supabase_id ? '<button type="button" data-provider-admin-copy="' + p.supabase_id + '" class="px-3 py-1 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">🔗 نسخ الرابط</button>' : ''}
                         <button data-edit-prov-toggle="${p.id}" class="edit-prov-toggle-btn px-3 py-1 rounded-xl bg-[#C89D54] text-white text-xs font-bold">✏️ تعديل الاسم والصورة</button>
                         <button data-adm-prov="${p.id}" data-adm-st="approved" class="adm-prov-btn px-3 py-1 rounded-xl bg-emerald-600 text-white text-xs font-bold">اعتماد</button>
                         <button data-adm-prov="${p.id}" data-adm-st="rejected" class="adm-prov-btn px-3 py-1 rounded-xl bg-amber-600 text-white text-xs font-bold">رفض</button>
@@ -8911,5 +8915,6 @@ function merchantDashboardView() {
   <script src="assets/js/store-directory.js"></script>
   <script src="assets/js/store-rich-cards-config.js"></script>
   <script src="assets/js/store-sharing.js"></script>
+  <script src="assets/js/provider-sharing.js"></script>
 </body>
 </html>
