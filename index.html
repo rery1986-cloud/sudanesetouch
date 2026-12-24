@@ -1232,6 +1232,7 @@
     function providerTabsAndCategories(p, services) {
       const tabs = new Set();
       const categoryIds = new Set();
+      if (providerIsWomenOnly(p)) tabs.add("women");
       (services || []).forEach(s => {
         const tab = serviceTabForService(s);
         tabs.add(tab);
