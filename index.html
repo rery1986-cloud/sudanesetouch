@@ -5650,7 +5650,7 @@ async function showDisputeDetail(id, box) {
             <div class="space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-2xl font-extrabold text-[#4A332A]">📋 ملفي</h2>
-                ${p.approval_status === "approved" && p.supabase_id ? '<button type="button" data-copy-provider-link="'+esc(p.supabase_id)+'" class="mt-1 px-2 py-1 rounded-lg bg-[#6D1A36] text-white text-[11px] font-bold">نسخ رابط الملف</button>' : '<span class="mt-1 inline-block text-[11px] text-[#735447]">غير متاح بعد</span>'}
+                ${p.supabase_id ? '<button type="button" data-copy-provider-link="'+esc(p.supabase_id)+'" class="px-3 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">🔗 شاركي ملفك</button>' : ''}
                 <span class="text-sm font-bold text-[#735447]">ملفك مكتمل بنسبة <strong>${providerProfileCompletion(p, mySvcs, myWorks)}%</strong></span>
               </div>
               <div class="h-3 w-full rounded-full bg-[#F3EAE0] overflow-hidden" role="progressbar" aria-label="اكتمال الملف" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${providerProfileCompletion(p, mySvcs, myWorks)}">
@@ -6223,7 +6223,7 @@ function merchantDashboardView() {
                         <img src="${esc(thumb)}" alt="${esc(p.display_name)}" class="w-14 h-14 rounded-2xl object-cover border border-[#C89D54]/50 bg-white shrink-0" />
                         <div class="min-w-0">
                           <div class="font-bold text-sm text-[#4A332A]">${esc(p.display_name)} <span class="text-xs font-normal text-[#735447]">(${esc(p.city)})</span></div>
-                          ${p.supabase_id ? '<button type="button" data-copy-provider-link="'+esc(p.supabase_id)+'" class="mt-1 px-2 py-1 rounded-lg bg-[#6D1A36] text-white text-[11px] font-bold">نسخ رابط الملف</button>' : ''}
+                          ${p.approval_status === "approved" && p.supabase_id ? '<button type="button" data-copy-provider-link="'+esc(p.supabase_id)+'" class="mt-1 px-2 py-1 rounded-lg bg-[#6D1A36] text-white text-[11px] font-bold">نسخ رابط الملف</button>' : '<span class="mt-1 inline-block text-[11px] text-[#735447]">غير متاح بعد</span>'}
                           <div class="text-xs text-[#735447]">${esc(p.specialty_title || '')} ${u ? `• ${esc(u.email)}` : ""}</div>
                           <div class="text-[11px] text-[#735447]">الحالة: <strong>${p.approval_status}</strong> • الحساب: <strong ${!u && p.auth_user_id ? 'data-prov-auth="' + esc(p.auth_user_id) + '"' : ""}>${u ? (u.is_active ? "نشط" : "معطل") : (p.auth_user_id ? "..." : "غير مربوط")}</strong></div>
                         </div>
