@@ -4,6 +4,10 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/p/:id",
+      "destination": "/api/provider-og?id=:id"
+    },
+    {
       "source": "/s/:id",
       "destination": "/api/store-og?id=:id"
     },
