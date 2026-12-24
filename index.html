@@ -4173,11 +4173,15 @@ async function showDisputeDetail(id, box) {
     }
     function setRouteMeta(route) {
       const meta = ROUTE_META[route] || ROUTE_META.home;
-      const path = ROUTE_PATHS[route] || "/";
+      const publicProvider = route === "provider" && window.__PROVIDER_PUBLIC_ID ? db.providerProfiles.find(p => String(p.supabase_id || "").toLowerCase() === String(window.__PROVIDER_PUBLIC_ID).toLowerCase()) : null;
+      const path = publicProvider ? "/p/" + window.__PROVIDER_PUBLIC_ID : (ROUTE_PATHS[route] || "/");
       const url = "https://www.sudanesetouch.com" + path;
-      document.title = meta.title;
-      routeMetaEl('meta[name="description"]', "meta", { name: "description" }).content = meta.description;
-      routeMetaEl('meta[property="og:title"]', "meta", { property: "og:title" }).content = meta.title;
+      const title = publicProvider ? (publicProvider.display_name + " | سودانيز تاتش") : meta.title;
+      const description = publicProvider ? ([...(Array.isArray(publicProvider.specialties) ? publicProvider.specialties : []), publicProvider.city || ""].filter(Boolean).slice(0, 3).join(" · ") || meta.description) : meta.description;
+      document.title = title;
+      routeMetaEl('meta[name="description"]', "meta", { name: "description" }).content = description;
+      routeMetaEl('meta[property="og:title"]', "meta", { property: "og:title" }).content = title;
+      routeMetaEl('meta[property="og:description"]', "meta", { property: "og:description" }).content = description;
       routeMetaEl('meta[property="og:url"]', "meta", { property: "og:url" }).content = url;
       routeMetaEl('link[rel="canonical"]', "link", { rel: "canonical" }).href = url;
       const robots = route === "dashboard" || route === "messages" || route === "provider" ? "noindex,nofollow" : "index,follow";
