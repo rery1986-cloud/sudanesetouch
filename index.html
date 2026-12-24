@@ -1217,7 +1217,7 @@
       const womenProvider = providerIsWomenOnly(provider);
       if (womenProvider && tab !== "women") return [];
       return owned.filter(s => {
-        if (tab === "women") return womenProvider || serviceIsWomenOnly(s);
+        if (tab === "women") return womenProvider ? s.audience !== "men" : serviceIsWomenOnly(s);
         if (serviceIsWomenOnly(s)) return false;
         return serviceTabForService(s) === tab;
       });
