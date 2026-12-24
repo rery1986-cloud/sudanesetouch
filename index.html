@@ -1214,11 +1214,14 @@
       if (!provider) return false;
       if (provider.audience === "women" || provider.service_audience === "women") return true;
       const specialties = Array.isArray(provider.specialties) ? provider.specialties : [];
-      return specialties.some(name => {
+      const womenSpecialty = specialties.some(name => {
         const value = String(name || "").trim();
         const cat = db.categories.find(c => String(c.name_ar || "") === value);
         return isWomenSpecialtyName(value) || SERVICE_TAB_CATEGORIES.women.has(value) || (!!cat && serviceTabForSlug(cat.slug) === "women");
       });
+      if (womenSpecialty) return true;
+      const ownServices = db.services.filter(s => s.provider_id === provider.id && s.supabase_id);
+      return ownServices.length > 0 && ownServices.every(serviceIsWomenOnly);
     }
     function servicesVisibleInExploreTab(provider, services, tab) {
       const owned = (services || []).filter(s => s.provider_id === provider.id && s.supabase_id);
@@ -1250,7 +1253,7 @@
         const cat = db.categories.find(c => String(c.name_ar || "") === String(name || ""));
         if (cat) { tabs.add(serviceTabForSlug(cat.slug)); categoryIds.add(Number(cat.id)); }
       });
-      if (!tabs.size) tabs.add("women");
+      if (!tabs.size) tabs.add("general");
       return { tabs, categoryIds };
     }
     function bindServiceCategoryGroups() {
