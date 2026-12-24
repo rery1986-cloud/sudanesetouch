@@ -1197,6 +1197,29 @@
       const knownSlug = SERVICE_TAB_CATEGORIES.women.has(rawSlug) || SERVICE_TAB_CATEGORIES.men.has(rawSlug) || SERVICE_TAB_CATEGORIES.general.has(rawSlug);
       return serviceTabForSlug(knownSlug ? rawSlug : ((cat && cat.slug) || rawSlug));
     }
+    function serviceIsWomenOnly(service) {
+      return !!service && (service.audience === "women" || serviceTabForService(service) === "women");
+    }
+    function providerIsWomenOnly(provider, services) {
+      if (!provider) return false;
+      if (provider.audience === "women" || provider.service_audience === "women") return true;
+      const specialties = Array.isArray(provider.specialties) ? provider.specialties : [];
+      const hasWomenSpecialty = specialties.some(name => {
+        const cat = db.categories.find(c => String(c.name_ar || "") === String(name || ""));
+        return !!cat && serviceTabForSlug(cat.slug) === "women";
+      });
+      return hasWomenSpecialty || (services || []).some(serviceIsWomenOnly);
+    }
+    function servicesVisibleInExploreTab(provider, services, tab) {
+      const owned = (services || []).filter(s => s.provider_id === provider.id && s.supabase_id);
+      const womenProvider = providerIsWomenOnly(provider, owned);
+      if (womenProvider && tab !== "women") return [];
+      return owned.filter(s => {
+        if (tab === "women") return womenProvider && serviceIsWomenOnly(s);
+        if (serviceIsWomenOnly(s)) return false;
+        return serviceTabForService(s) === tab;
+      });
+    }
     function normalizeProviderName(value) {
       return String(value || "").trim().toLowerCase().replace(/[أإآٱ]/g, "ا").replace(/[ؤ]/g, "و").replace(/[ئ]/g, "ي").replace(/\s+/g, " ");
     }
@@ -4370,11 +4393,17 @@ async function showDisputeDetail(id, box) {
     function renderHome() {
       const approvedProviders = db.providerProfiles.filter(p => {
         const u = db.users.find(x => x.id === p.user_id);
-        return p.approval_status === "approved" && (p.is_demo || (u ? u.is_active : !!p.supabase_id)) && !p.subscription_paused;
+        const services = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
+        return p.approval_status === "approved" && (p.is_demo || (u ? u.is_active : !!p.supabase_id)) &&
+          !p.subscription_paused && !providerIsWomenOnly(p, services);
       });
       const HIDE_DEMO = [2, 4, 7, 8, 10]; const topProviders = [...approvedProviders].filter(p => !(p.is_demo && HIDE_DEMO.includes(p.id))).sort((a, b) => ((b.supabase_id ? 1 : 0) - (a.supabase_id ? 1 : 0)) || (b.is_promoted - a.is_promoted) || (b.avg_rating - a.avg_rating)).slice(0, 8);
       const nearbyProviders = approvedProviders.filter(p => p.city === db.selectedCity);
-      const latestWorks = [...db.portfolio].filter(w => { const pv = db.providerProfiles.find(p => p.id === w.provider_id); return !!pv && pv.approval_status === "approved"; }).reverse().slice(0, 4);
+      const latestWorks = [...db.portfolio].filter(w => {
+        const pv = db.providerProfiles.find(p => p.id === w.provider_id);
+        const services = db.services.filter(s => s.provider_id === w.provider_id && s.supabase_id);
+        return !!pv && pv.approval_status === "approved" && !providerIsWomenOnly(pv, services);
+      }).reverse().slice(0, 4);
       const activeCats = db.categories.filter(c => c.is_active);
       const activePromos = db.promotions.filter(p => p.is_active);
 
@@ -4613,7 +4642,8 @@ async function showDisputeDetail(id, box) {
         if (!(Number(sv.discount_percent) > 0) || sv.is_demo) return false;
         if (sv.offer_ends_at && new Date(sv.offer_ends_at).getTime() < now) return false;
         const p = db.providerProfiles.find(function (x) { return x.id === sv.provider_id; });
-        return !!p && p.approval_status === "approved" && !p.is_demo && !p.subscription_paused;
+        return !!p && p.approval_status === "approved" && !p.is_demo && !p.subscription_paused &&
+          !serviceIsWomenOnly(sv) && !providerIsWomenOnly(p, db.services.filter(x => x.provider_id === p.id && x.supabase_id));
       });
     }
     function renderOffersPage() {
@@ -4681,7 +4711,10 @@ async function showDisputeDetail(id, box) {
         if (f.city && p.city !== f.city) return false;
         if (f.district && normDistrict(p.district) !== f.district) return false;
         if (f.minRating && p.avg_rating < Number(f.minRating)) return false;
-        const liveSvcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && (!window.audienceMatches || window.audienceMatches(s)));
+        const allProviderServices = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
+        const liveSvcs = servicesVisibleInExploreTab(p, allProviderServices, appState.serviceTab)
+          .filter(s => !window.audienceMatches || window.audienceMatches(s));
+        if (!liveSvcs.length) return false;
         const { tabs, categoryIds } = providerTabsAndCategories(p, liveSvcs);
         if (!tabs.has(appState.serviceTab)) return false;
         if (f.categoryId && !categoryIds.has(Number(f.categoryId))) return false;
@@ -4735,7 +4768,7 @@ async function showDisputeDetail(id, box) {
           </select>
           <select id="fltCat" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs">
                 <option value="">كل التصنيفات</option>
-                ${db.categories.filter(c => c.is_active).map(c => `<option value="${c.id}" ${Number(dr.categoryId) === c.id ? "selected" : ""}>${c.name_ar}</option>`).join("")}
+                ${db.categories.filter(c => c.is_active && serviceTabForSlug(c.slug) === appState.serviceTab).map(c => `<option value="${c.id}" ${Number(dr.categoryId) === c.id ? "selected" : ""}>${c.name_ar}</option>`).join("")}
               </select>
               <select id="fltRating" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs">
                 <option value="">كل التقييمات</option>
