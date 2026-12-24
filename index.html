@@ -1175,7 +1175,7 @@
       filters: { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
       dashboardTab: "overview",
       chatWithUserId: null,
-      serviceTab: "general",
+      serviceTab: "all",
       womenSectionEntered: false,
       merchantView: "home"
     };
@@ -1230,6 +1230,7 @@
       return owned.filter(s => {
         if (tab === "women") return womenProvider ? s.audience !== "men" : serviceIsWomenOnly(s);
         if (serviceIsWomenOnly(s)) return false;
+        if (tab === "all") return serviceTabForService(s) === "men" || serviceTabForService(s) === "general";
         return serviceTabForService(s) === tab;
       });
     }
@@ -4739,7 +4740,7 @@ async function showDisputeDetail(id, box) {
         const liveSvcs = servicesVisibleInExploreTab(p, allProviderServices, appState.serviceTab)
           .filter(s => !window.audienceMatches || window.audienceMatches(s));
         const { tabs, categoryIds } = providerTabsAndCategories(p, liveSvcs);
-        if (!tabs.has(appState.serviceTab)) return false;
+        if (appState.serviceTab === "all" ? !(tabs.has("men") || tabs.has("general")) : !tabs.has(appState.serviceTab)) return false;
         if (f.categoryId && !categoryIds.has(Number(f.categoryId))) return false;
         if (f.maxPrice && !liveSvcs.some(s => s.price_sar <= Number(f.maxPrice))) return false;
         if (f.q) {
@@ -4750,7 +4751,7 @@ async function showDisputeDetail(id, box) {
         }
         return true;
       }).sort((a, b) => (b.is_promoted ? 1 : 0) - (a.is_promoted ? 1 : 0));
-      const activeServiceCategories = db.categories.filter(c => c.is_active && serviceTabForSlug(c.slug) === appState.serviceTab);
+      const activeServiceCategories = db.categories.filter(c => c.is_active && (appState.serviceTab === "all" ? serviceTabForSlug(c.slug) !== "women" : serviceTabForSlug(c.slug) === appState.serviceTab));
 
       return `
         <style>
@@ -4766,8 +4767,9 @@ async function showDisputeDetail(id, box) {
         </style>
         <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
           <div class="glass-card p-5 rounded-3xl space-y-4">
-            <div class="grid grid-cols-3 gap-2 sm:gap-3" role="tablist" aria-label="تبويبات الخدمات">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3" role="tablist" aria-label="تبويبات الخدمات">
               ${[
+                { key: "all", icon: "🌍", title: "الكل", desc: "الخدمات الرجالية والعامة" },
                 { key: "women", icon: "🌸", title: "خدمات نساء", desc: "حناء ونقش وشعر ومكياج وعناية بالبشرة" },
                 { key: "men", icon: "💈", title: "خدمات رجال", desc: "حلاقة ومساج وتجهيز عريس" },
                 { key: "general", icon: "🌍", title: "خدمات عامة", desc: "توصيل وشحن وتصوير وتجهيز مناسبات وطب وتجميل" }
@@ -4791,7 +4793,7 @@ async function showDisputeDetail(id, box) {
           </select>
           <select id="fltCat" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs">
                 <option value="">كل التصنيفات</option>
-                ${db.categories.filter(c => c.is_active && serviceTabForSlug(c.slug) === appState.serviceTab).map(c => `<option value="${c.id}" ${Number(dr.categoryId) === c.id ? "selected" : ""}>${c.name_ar}</option>`).join("")}
+                ${db.categories.filter(c => c.is_active && (appState.serviceTab === "all" ? serviceTabForSlug(c.slug) !== "women" : serviceTabForSlug(c.slug) === appState.serviceTab)).map(c => `<option value="${c.id}" ${Number(dr.categoryId) === c.id ? "selected" : ""}>${c.name_ar}</option>`).join("")}
               </select>
               <select id="fltRating" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs">
                 <option value="">كل التقييمات</option>
@@ -7875,7 +7877,7 @@ function merchantDashboardView() {
           db.selectedCity = document.getElementById("heroCitySelect").value;
           appState.filters.categoryId = document.getElementById("heroTypeSelect").value;
           const heroCategory = db.categories.find(c => String(c.id) === String(appState.filters.categoryId));
-          appState.serviceTab = heroCategory ? serviceTabForSlug(heroCategory.slug) : "general";
+          appState.serviceTab = heroCategory ? serviceTabForSlug(heroCategory.slug) : "all";
           appState.filters.country = db.selectedCountry;
           appState.filters.city = db.selectedCity;
           appState.filters.q = document.getElementById("heroSearchInput").value.trim();
