@@ -11,7 +11,7 @@
     previewQuery: "season-preview",
     previewValue: "new-year-2027",
     mountSelector: "#appMain",
-    routes: Object.freeze(["/", "/offers"]),
+    routes: Object.freeze(["/", "/offers", "/store"]),
     assets: Object.freeze({
       santa: "assets/seasons/new-year-2027/santa.png",
       sleigh: "assets/seasons/new-year-2027/sleigh-gifts.png"
