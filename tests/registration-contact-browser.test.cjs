@@ -18,7 +18,7 @@ async function fixture(viewport) {
     const page = await browser.newPage({ viewport });
     await page.setContent(`
       <html lang="ar" dir="rtl"><head><style>
-        body{font-family:Arial;margin:0;padding:24px}
+        body{font-family:Arial;margin:0;padding:24px}#fixture{margin-top:900px}
         form{min-height:1200px;display:block}.space-y-3>*+*{margin-top:12px}
         input,select{padding:12px;border:1px solid #aaa;width:100%;box-sizing:border-box}
         .grid{display:grid}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -129,6 +129,15 @@ test("browser: mobile real registration grid keeps field errors in their own col
     assert.equal(await page.locator("#regForm .st-contact-error").count(), 3);
     assert.equal(await page.evaluate(() => window.__originalSubmit), 0, "invalid submission must not reach original submit handler");
     await page.waitForFunction(() => document.activeElement.name === "phone");
+    const firstInvalidView = await page.locator('[name="phone"]').evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom, height: window.innerHeight, scrollY: window.scrollY };
+    });
+    assert.ok(firstInvalidView.top >= 0 && firstInvalidView.bottom <= firstInvalidView.height, "first invalid field must be scrolled into view");
+    assert.ok(firstInvalidView.scrollY > 0, "validation must scroll the long registration page to the first invalid field");
+    for (const selector of ['[name="phone"]', "#regCountrySelect", "#regCityInput"]) {
+      assert.equal(await page.locator(selector).evaluate(el => el.classList.contains("st-contact-invalid")), true);
+    }
     await page.screenshot({ path: path.join(resultsDir, "registration-mobile.png"), fullPage: true });
 
     await page.locator('[name="phone"]').fill("+12025550123");
@@ -183,6 +192,9 @@ test("browser: Google completion UI positions country/city errors and simulates 
       assert.deepEqual(geometry, { contained: true, labelAbove: true, errorBelow: true });
     }
     assert.equal(await page.locator("#stGoogleCompletionForm .st-contact-error:not([hidden])").count(), 3);
+    await page.waitForFunction(() => document.activeElement.id === "stGooglePhone");
+    const googleFirstRect = await page.locator("#stGooglePhone").evaluate(el => el.getBoundingClientRect().toJSON());
+    assert.ok(googleFirstRect.top >= 0 && googleFirstRect.bottom <= window.innerHeight, "Google completion must scroll the first invalid field into view");
     await page.screenshot({ path: path.join(resultsDir, "registration-google-mobile.png"), fullPage: true });
     await page.locator("#stGooglePhone").fill("+12025550123");
     await page.locator("#stGoogleCountry").selectOption("US");
