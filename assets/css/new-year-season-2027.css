@@ -540,7 +540,7 @@
     radial-gradient(ellipse 20% 34% at 27% 19%, rgba(255,255,255,.96) 0%, rgba(255,255,255,.62) 24%, rgba(255,255,255,0) 78%),
     radial-gradient(ellipse 13% 25% at 69% 35%, rgba(255,255,255,.34) 0%, rgba(255,255,255,0) 82%),
     radial-gradient(ellipse 60% 70% at 34% 26%, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 72%),
-    linear-gradient(112deg, color-mix(in srgb, var(--balloon-color) 72%, #fff 28%) 0%, var(--balloon-color) 42%, color-mix(in srgb, var(--balloon-color) 68%, #53243d 32%) 100%);
+    linear-gradient(112deg, rgba(255,255,255,.28) 0%, var(--balloon-color) 42%, rgba(48,18,37,.32) 100%);
   border: 1px solid rgba(255,255,255,.42);
   box-shadow:
     inset 3px 2px 5px rgba(255,255,255,.42),
@@ -571,7 +571,7 @@
   width: 6px;
   height: 7px;
   border-radius: 1px 1px 3px 3px;
-  background: linear-gradient(135deg, rgba(255,255,255,.34), var(--balloon-color) 45%, color-mix(in srgb, var(--balloon-color) 60%, #442038 40%));
+  background: linear-gradient(135deg, rgba(255,255,255,.34), var(--balloon-color) 45%, rgba(48,18,37,.48));
   clip-path: polygon(0 0, 100% 0, 76% 65%, 50% 100%, 24% 65%);
   filter: drop-shadow(0 1px 1px rgba(0,0,0,.18));
 }
