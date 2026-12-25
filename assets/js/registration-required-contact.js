@@ -63,10 +63,11 @@
     if (!field || field.dataset.stContactPrepared) return;
     field.dataset.stContactPrepared = "1";
     if (labelText) {
+      if (!field.id) field.id = "st-contact-field-" + Math.random().toString(36).slice(2);
       const label = document.createElement("label");
       label.className = "st-contact-label";
       label.textContent = labelText;
-      label.htmlFor = field.id || "";
+      label.htmlFor = field.id;
       field.insertAdjacentElement("beforebegin", label);
     }
   }
@@ -168,9 +169,6 @@
       if (!field) return;
       field.addEventListener(field.type === "checkbox" || field.tagName === "SELECT" ? "change" : "input", () => clearError(field));
     });
-    form.addEventListener("submit", async event => {
-      // The capture-phase validator below runs before the existing registration handler.
-    }, true);
     form.dataset.stContactFields = "1";
   }
   function visibleRequiredFields(form) {
@@ -254,13 +252,20 @@
       if (form) prepareRegisterForm(form);
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    document.addEventListener("submit", async event => {
+    document.addEventListener("submit", event => {
       const form = event.target;
-      if (!form || form.id !== "regForm") return;
-      if (!(await validateForm(form))) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
+      if (!form || form.id !== "regForm" || form.dataset.stContactResubmit === "1") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      validateForm(form).then(valid => {
+        if (!valid) return;
+        form.dataset.stContactResubmit = "1";
+        form.requestSubmit();
+        form.dataset.stContactResubmit = "";
+      }).catch(() => {
+        const phone = form.querySelector('[name="phone"]');
+        if (phone) fieldError(phone, "تعذر التحقق من رقم الجوال الآن. حاول مجدداً");
+      });
     }, true);
   }
   function renderGoogleCompletion({ countries, appUser, allowRoleSelection, openModal, closeModal, supabaseClient, onComplete }) {
