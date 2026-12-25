@@ -240,6 +240,8 @@
     } catch (e) { toast("تعذر فتح الدعم حالياً", "error"); }
   }
 
+  window.openSupportTickets = openSupport;
+
   document.addEventListener("click", function (event) {
     var button = event.target && event.target.closest ? event.target.closest('[data-action="support"]') : null;
     if (!button) return;
