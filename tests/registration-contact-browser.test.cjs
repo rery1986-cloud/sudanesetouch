@@ -80,8 +80,8 @@ async function fixture(viewport) {
 async function assertFieldErrorIsContainedAndBelow(page, fieldSelector) {
   const result = await page.locator(fieldSelector).evaluate(field => {
     const wrapper = field.closest(".st-contact-field") || field.parentElement;
-    const error = wrapper.querySelector(".st-contact-error:not([hidden])");
-    const label = wrapper.querySelector("label.st-contact-label");
+    const error = document.getElementById(field.dataset.stErrorId);
+    const label = Array.from(wrapper.querySelectorAll("label.st-contact-label")).find(item => item.htmlFor === field.id);
     if (!error || !label) return { contained: false };
     const fieldRect = field.getBoundingClientRect();
     const labelRect = label.getBoundingClientRect();
