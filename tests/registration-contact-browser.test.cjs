@@ -133,7 +133,7 @@ test("browser: mobile real registration grid keeps field errors in their own col
 
     await page.locator('[name="phone"]').fill("+12025550123");
     assert.equal(await page.locator('[name="phone"]').getAttribute("aria-invalid"), null);
-    assert.equal(await page.locator("[name="phone"] + .st-contact-note").count(), 1);
+    assert.equal(await page.locator('[name="phone"] + .st-contact-note').count(), 1);
     await page.locator("#regCountrySelect").selectOption("US");
     assert.equal(await page.locator("#regCountrySelect").getAttribute("aria-invalid"), null);
     assert.equal(await page.locator("#regCityInput").getAttribute("aria-invalid"), null);
