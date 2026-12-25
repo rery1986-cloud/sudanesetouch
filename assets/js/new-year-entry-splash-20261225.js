@@ -60,6 +60,15 @@
     }
     function apply(){
       if(done||location.pathname!=="/dashboard")return false;
+      // A successful auth/claim flow can land on the dashboard home or store view.
+      // Route to the requested dashboard view first; keep the intent until its form is ready.
+      var targetView=a==="offer"?"add-ad":"add";
+      var currentUrl=new URL(location.href);
+      if(currentUrl.searchParams.get("view")!==targetView){
+        currentUrl.searchParams.set("view",targetView);
+        location.replace(currentUrl.pathname+currentUrl.search+currentUrl.hash);
+        return false;
+      }
       var ad=document.getElementById("merchantAddAdForm"),type=document.getElementById("mAdType"),product=document.getElementById("prodAddForm");
       if(a==="offer"&&ad&&type){type.value="general";type.dispatchEvent(new Event("change",{bubbles:true}));}
       else if(a==="product"&&product){var name=product.querySelector('input[name="name"]');if(name)name.focus({preventScroll:true});}
