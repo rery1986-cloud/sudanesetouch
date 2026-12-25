@@ -110,10 +110,19 @@
         '</div>';
     } else if (isOffers) {
       banner.innerHTML =
-        '<div class="st-season-compact-inner">' +
-          '<div class="st-season-art st-season-art-santa"><img src="' + config.assets.santa + '" alt="بابا نويل" loading="lazy" decoding="async"></div>' +
-          '<h2 class="st-season-compact-title">عروض نهاية السنة</h2>' +
-          '<div class="st-season-art st-season-art-sleigh"><img src="' + config.assets.sleigh + '" alt="عربة بابا نويل والهدايا" loading="lazy" decoding="async"></div>' +
+        '<div class="st-season-offers-balloons" aria-hidden="true">' +
+          '<span class="st-season-store-balloon b1"></span><span class="st-season-store-balloon b2"></span>' +
+          '<span class="st-season-store-balloon b3"></span><span class="st-season-store-balloon b4"></span>' +
+          '<span class="st-season-store-balloon b5"></span><span class="st-season-store-balloon b6"></span>' +
+          '<span class="st-season-store-balloon b7"></span><span class="st-season-store-balloon b8"></span>' +
+          '<span class="st-season-store-balloon b9"></span>' +
+        '</div>' +
+        '<div class="st-season-offers-inner">' +
+          '<h2 class="st-season-compact-title">رأس سنة سعيدة ٢٠٢٧</h2>' +
+          '<div class="st-season-offers-art">' +
+            '<div class="st-season-offers-santa"><img src="' + config.assets.santa + '" alt="بابا نويل" loading="lazy" decoding="async"></div>' +
+            '<div class="st-season-offers-sleigh"><img src="' + config.assets.sleigh + '" alt="زلاجة سانتا والهدايا" loading="lazy" decoding="async"></div>' +
+          '</div>' +
         '</div>';
     } else {
       banner.innerHTML =
