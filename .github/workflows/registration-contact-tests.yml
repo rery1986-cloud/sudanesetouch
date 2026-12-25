@@ -1,0 +1,20 @@
+name: Registration contact safeguards
+on:
+  push:
+    branches:
+      - feat/registration-required-contact-20261225
+  pull_request:
+    branches:
+      - main
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check registration module syntax
+        run: node --check assets/js/registration-required-contact.js
+      - name: Run repository tests
+        run: node --test tests/*.test.cjs
