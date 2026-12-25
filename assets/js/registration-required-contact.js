@@ -92,10 +92,15 @@
     if (!role || !phone || !country || !citySelect) return;
 
     country.required = true;
-    country.insertAdjacentHTML("afterbegin", '<option value="">اختر الدولة</option>');
+    if (!country.querySelector('option[value=""]')) country.insertAdjacentHTML("afterbegin", '<option value="">اختر الدولة</option>');
     country.value = "";
     country.setAttribute("aria-label", "الدولة");
+
+    // Preserve the original visual classes before hiding the legacy select.
+    // The old select receives hidden only after its classes have been captured.
+    const cityVisualClass = Array.from(citySelect.classList).filter(name => name !== "hidden").join(" ");
     citySelect.removeAttribute("name");
+    citySelect.required = false;
     citySelect.classList.add("hidden");
     citySelect.setAttribute("aria-hidden", "true");
     citySelect.tabIndex = -1;
@@ -109,7 +114,11 @@
     cityInput.placeholder = "اكتب اسم المدينة";
     cityInput.setAttribute("aria-label", "المدينة");
     cityInput.setAttribute("list", "regCitySuggestions");
-    cityInput.className = citySelect.className;
+    cityInput.className = cityVisualClass;
+    cityInput.classList.remove("hidden");
+    cityInput.removeAttribute("hidden");
+    cityInput.removeAttribute("aria-hidden");
+    cityInput.tabIndex = 0;
     citySelect.insertAdjacentElement("beforebegin", cityInput);
     const datalist = document.createElement("datalist");
     datalist.id = "regCitySuggestions";
@@ -166,6 +175,7 @@
       syncCityList();
     });
     cityInput.addEventListener("input", () => clearError(cityInput));
+    cityInput.addEventListener("change", () => clearError(cityInput));
     [role, fullName, email, phone, password, confirm, terms, merchantTerms].forEach(field => {
       if (!field) return;
       field.addEventListener(field.type === "checkbox" || field.tagName === "SELECT" ? "change" : "input", () => clearError(field));
