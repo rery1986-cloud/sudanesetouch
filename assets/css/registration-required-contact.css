@@ -1,0 +1,7 @@
+.st-contact-label{display:block;margin:0 0 .3rem;color:#4A332A;font-size:.78rem;font-weight:800}
+.st-contact-note{margin:.35rem 0 0;color:#735447;font-size:.7rem;line-height:1.6}
+.st-contact-invalid{border-color:#dc2626!important;outline:2px solid rgba(220,38,38,.14)!important;outline-offset:1px}
+.st-contact-error{margin:.3rem 0 0;color:#b91c1c;font-size:.72rem;font-weight:700;line-height:1.55}
+.st-contact-invalid:focus{border-color:#b91c1c!important;box-shadow:0 0 0 3px rgba(220,38,38,.12)!important}
+#modalRoot{scroll-padding-block:1.5rem}
+#regCityInput,#stGoogleCity{scroll-margin-block:2rem}
