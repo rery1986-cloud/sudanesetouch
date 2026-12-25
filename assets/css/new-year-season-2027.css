@@ -590,3 +590,33 @@
     height: 40px;
   }
 }
+
+/* Gentle greeting motion — store seasonal banner only; no new image assets. */
+.st-season-banner.st-season-store-touch .st-season-store-santa img {
+  transform-origin: 48% 82%;
+  animation: st-season-store-santa-greet 3.8s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes st-season-store-santa-greet {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  18% { transform: translate3d(0, -2px, 0) rotate(-1.15deg) scale(1.006); }
+  36% { transform: translate3d(0, 0, 0) rotate(1.25deg) scale(1); }
+  54% { transform: translate3d(0, -1px, 0) rotate(-.85deg) scale(1.004); }
+  72% { transform: translate3d(0, 0, 0) rotate(.65deg) scale(1); }
+}
+.st-season-banner.st-season-store-touch .st-season-store-sleigh img {
+  animation: st-season-store-sleigh-drift 6.4s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes st-season-store-sleigh-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(0, -3px, 0) rotate(.45deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-season-banner.st-season-store-touch .st-season-store-santa img,
+  .st-season-banner.st-season-store-touch .st-season-store-sleigh img {
+    animation: none;
+    will-change: auto;
+  }
+}
+
