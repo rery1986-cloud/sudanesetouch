@@ -55,10 +55,10 @@ test("browser: mobile city is visible, keyboard reachable, required errors focus
       legacyName: document.querySelector("#regCitySelect").name
     }));
     assert.deepEqual(initial, { visible: true, hidden: false, name: "city", labels: 1, required: true, legacyName: "" });
+    await page.locator("#phone").focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    assert.equal(await page.evaluate(() => document.activeElement.id), "phone");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "regCityInput");
     await page.locator("form button[type=submit]").click();
     await page.waitForSelector("#phone[aria-invalid=true]");
     await page.waitForSelector("#country[aria-invalid=true]");
@@ -105,7 +105,7 @@ test("browser: Google completion UI validates city and simulates save without OA
     await page.waitForSelector("#stGooglePhone[aria-invalid=true]");
     await page.waitForSelector("#stGoogleCountry[aria-invalid=true]");
     await page.waitForSelector("#stGoogleCity[aria-invalid=true]");
-    assert.equal(await page.locator("#stGoogleCompletionForm .st-contact-error").count(), 3);
+    assert.equal(await page.locator("#stGoogleCompletionForm .st-contact-error:not([hidden])").count(), 3);
     await page.locator("#stGooglePhone").fill("+12025550123");
     await page.locator("#stGoogleCountry").selectOption("US");
     await page.locator("#stGoogleCity").fill("Boston");
