@@ -37,8 +37,13 @@
     }
   }
 
+  function isStoreRoute() {
+    var path = window.location.pathname;
+    return path === "/store" || path === "/s" || path.indexOf("/s/") === 0;
+  }
+
   function isSupportedRoute() {
-    return config.routes.indexOf(window.location.pathname) !== -1;
+    return config.routes.indexOf(window.location.pathname) !== -1 || isStoreRoute();
   }
 
   function stopTimer(name) {
@@ -104,13 +109,22 @@
   function createBanner(now) {
     var banner = document.createElement("section");
     var isOffers = window.location.pathname === "/offers";
+    var isStore = isStoreRoute();
     banner.id = "st-new-year-season-2027";
-    banner.className = "st-season-banner" + (isOffers ? " st-season-banner-compact" : "");
+    banner.className = "st-season-banner" + (isOffers ? " st-season-banner-compact" : "") + (isStore ? " st-season-store-touch" : "");
     banner.setAttribute("dir", "rtl");
     banner.setAttribute("lang", "ar");
-    banner.setAttribute("aria-label", isOffers ? "عروض نهاية السنة" : "احتفال ليلة رأس السنة ٢٠٢٧");
+    banner.setAttribute("aria-label", isStore ? "لمسة موسمية للمتجر" : (isOffers ? "عروض نهاية السنة" : "احتفال ليلة رأس السنة ٢٠٢٧"));
 
-    if (isOffers) {
+    if (isStore) {
+      banner.innerHTML =
+        '<div class="st-season-store-balloons" aria-hidden="true">' +
+          '<span class="st-season-balloon st-season-balloon-one"></span>' +
+          '<span class="st-season-balloon st-season-balloon-two"></span>' +
+          '<span class="st-season-balloon st-season-balloon-three"></span>' +
+        '</div>' +
+        '<div class="st-season-store-santa st-season-art"><img src="' + config.assets.santa + '" alt="" aria-hidden="true" loading="lazy" decoding="async"></div>';
+    } else if (isOffers) {
       banner.innerHTML =
         '<div class="st-season-compact-inner">' +
           '<div class="st-season-art st-season-art-santa"><img src="' + config.assets.santa + '" alt="بابا نويل" loading="lazy" decoding="async"></div>' +
