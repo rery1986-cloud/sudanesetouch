@@ -768,8 +768,8 @@
   .st-season-banner-compact .st-season-compact-title { font-size: clamp(25px, 7vw, 32px); }
   .st-season-offers-art { width: 100%; height: 104px; gap: 0; }
   /* Scale the inward shift with viewport width so narrow phones keep a visible gap. */
-  .st-season-offers-santa { flex-basis: 36%; transform: translateX(clamp(15px, calc(21.43vw - 53.6px), 30px)); }
-  .st-season-offers-sleigh { flex-basis: 64%; transform: translateX(clamp(-30px, calc(53.6px - 21.43vw), -15px)); }
+  .st-season-offers-santa { flex-basis: 36%; transform: translateX(clamp(15px, calc(25vw - 65px), 55px)); }
+  .st-season-offers-sleigh { flex-basis: 64%; transform: translateX(clamp(-55px, calc(65px - 25vw), -15px)); }
   .st-season-offers-santa img { max-width: 112px; }
   .st-season-offers-sleigh img { max-width: 210px; }
 }
