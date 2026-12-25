@@ -42,7 +42,8 @@
       error.id = id;
       error.className = "st-contact-error";
       error.setAttribute("role", "alert");
-      field.insertAdjacentElement("afterend", error);
+      if (field.type === "checkbox" && field.closest("label")) field.closest("label").insertAdjacentElement("afterend", error);
+      else field.insertAdjacentElement("afterend", error);
     }
     error.textContent = message;
     const ids = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean).filter(x => x !== id);
