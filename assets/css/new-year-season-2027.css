@@ -591,33 +591,44 @@
   }
 }
 
-/* Cheerful Santa dance — store seasonal banner only; no additional image assets. */
-.st-season-banner.st-season-store-touch .st-season-store-santa img {
-  transform-origin: 50% 82%;
-  animation: st-season-store-santa-dance 9.2s cubic-bezier(.42, 0, .24, 1) infinite;
-  will-change: transform;
+/* Animated 3D Santa greeting — store banner only; keep his footprint anchored on the left. */
+.st-season-banner.st-season-store-touch .st-season-store-santa {
+  perspective: 900px;
+  transform: none;
 }
-@keyframes st-season-store-santa-dance {
-  /* Energetic side-to-side greeting / waving gesture. */
-  0%, 5%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  8% { transform: translate3d(5px, -3px, 0) rotate(-8deg) scale(1.015); }
-  12% { transform: translate3d(-4px, -1px, 0) rotate(8deg) scale(1.01); }
-  16% { transform: translate3d(5px, -2px, 0) rotate(-7deg) scale(1.015); }
-  20% { transform: translate3d(-3px, 0, 0) rotate(6deg) scale(1.008); }
-  /* A small, soft jump with a cushioned landing. */
-  27% { transform: translate3d(0, -17px, 0) rotate(-2deg) scale(1.035, 1.045); }
-  31% { transform: translate3d(0, 2px, 0) rotate(1deg) scale(1.035, .965); }
-  35% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  /* One smooth full turn, spaced well apart from the greeting. */
-  43% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  49% { transform: translate3d(0, -3px, 0) rotate(90deg) scale(1.015); }
-  55% { transform: translate3d(0, -5px, 0) rotate(180deg) scale(1.02); }
-  61% { transform: translate3d(0, -3px, 0) rotate(270deg) scale(1.015); }
-  67% { transform: translate3d(0, 0, 0) rotate(360deg) scale(1); }
-  /* Finish with a light dance sway before repeating. */
-  75% { transform: translate3d(-5px, -2px, 0) rotate(5deg) scale(1.01); }
-  83% { transform: translate3d(4px, 0, 0) rotate(-5deg) scale(1.01); }
-  91% { transform: translate3d(-2px, -2px, 0) rotate(2deg) scale(1.005); }
+.st-season-banner.st-season-store-touch .st-season-store-santa img {
+  transform-origin: 50% 84%;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  animation: st-season-store-santa-welcome 8.8s cubic-bezier(.45, 0, .22, 1) infinite;
+  will-change: transform, opacity;
+}
+@keyframes st-season-store-santa-welcome {
+  /* Gentle hand-greeting impression through a restrained body tilt; anchor never travels. */
+  0%, 4%, 100% { transform: rotateY(0deg) rotateZ(0deg) scale(1); opacity: 1; }
+  7% { transform: rotateY(0deg) rotateZ(-3deg) scale(1.012, 1.018); }
+  10% { transform: rotateY(0deg) rotateZ(3deg) scale(1.008, 1.012); }
+  13% { transform: rotateY(0deg) rotateZ(-2.8deg) scale(1.012, 1.018); }
+  16% { transform: rotateY(0deg) rotateZ(2.4deg) scale(1.008, 1.01); }
+  20%, 28% { transform: rotateY(0deg) rotateZ(0deg) scale(1); opacity: 1; }
+
+  /* Tiny buoyant hop: contained in place, with no horizontal drift or layout movement. */
+  31% { transform: rotateY(0deg) rotateZ(-1deg) scale(.985, 1.025); }
+  34% { transform: rotateY(0deg) rotateZ(1deg) scale(1.025, .975); }
+  38%, 43% { transform: rotateY(0deg) rotateZ(0deg) scale(1); }
+
+  /* A complete, smooth 3D turn around the vertical axis. */
+  49% { transform: rotateY(90deg) rotateZ(0deg) scale(1); opacity: 1; }
+  49.8% { opacity: .08; }
+  50.2% { opacity: .08; }
+  51% { transform: rotateY(180deg) rotateZ(0deg) scale(1); opacity: 1; }
+  59% { transform: rotateY(270deg) rotateZ(0deg) scale(1); opacity: 1; }
+  67% { transform: rotateY(360deg) rotateZ(0deg) scale(1); opacity: 1; }
+
+  /* Settle and offer one final small greeting before the next cycle. */
+  75% { transform: rotateY(360deg) rotateZ(-2deg) scale(1.008); }
+  82% { transform: rotateY(360deg) rotateZ(2deg) scale(1.008); }
+  90% { transform: rotateY(360deg) rotateZ(0deg) scale(1); }
 }
 .st-season-banner.st-season-store-touch .st-season-store-sleigh img {
   animation: st-season-store-sleigh-drift 6.4s cubic-bezier(.42, 0, .24, 1) infinite;
@@ -629,7 +640,7 @@
 }
 @media (max-width: 680px) {
   .st-season-banner.st-season-store-touch .st-season-store-santa img {
-    animation-duration: 10.4s;
+    animation-duration: 9.6s;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -639,4 +650,3 @@
     will-change: auto;
   }
 }
-
