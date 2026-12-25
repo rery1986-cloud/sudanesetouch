@@ -13,12 +13,14 @@ const resultsDir = path.join(root, "test-results");
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
 function actualRegistrationFormMarkup() {
   const modalSource = indexHtml.slice(indexHtml.indexOf("function showRegisterModal("));
-  const template = modalSource.match(/openModal\\(\\s*`([\\s\\S]*?)`\\s*\\);/);
-  assert.ok(template, "real registration modal template must exist in index.html");
-  const start = template[1].indexOf('<form id="regForm"');
-  const end = template[1].indexOf("</form>", start);
+  const templateStart = modalSource.indexOf("openModal(`");
+  const templateEnd = modalSource.indexOf("`);", templateStart);
+  assert.ok(templateStart >= 0 && templateEnd > templateStart, "real registration modal template must exist in index.html");
+  const template = modalSource.slice(templateStart + "openModal(`".length, templateEnd);
+  const start = template.indexOf('<form id="regForm"');
+  const end = template.indexOf("</form>", start);
   assert.ok(start >= 0 && end > start, "real registration form markup must exist");
-  return template[1].slice(start, end + "</form>".length)
+  return template.slice(start, end + "</form>".length)
     .replace('${renderCountryOptions(db.selectedCountry || "SA", false)}',
       '<option value="">اختر الدولة</option><option value="US">أمريكا</option><option value="SD">السودان</option>')
     .replace('${renderCityOptions(db.selectedCountry || "SA", db.selectedCity, false)}',
@@ -108,7 +110,7 @@ test("browser: mobile real registration grid keeps field errors in their own col
       labels: el.labels.length,
       required: el.required,
       legacyName: document.querySelector("#regCitySelect").name,
-      gridColumns: getComputedStyle(document.querySelector("#regLocationGrid")).gridTemplateColumns
+      gridColumns: getComputedStyle(document.querySelector("#regCountrySelect").parentElement).gridTemplateColumns
     }));
     assert.equal(initial.visible, true);
     assert.equal(initial.hidden, false);
