@@ -1,0 +1,218 @@
+/* New Year 2027 full-screen entry — isolated seasonal presentation. */
+.st-ny-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100svh;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  isolation: isolate;
+  direction: rtl;
+  color: #fff7eb;
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(128, 34, 65, .72), transparent 52%),
+    radial-gradient(ellipse at 50% 100%, rgba(104, 24, 53, .42), transparent 54%),
+    linear-gradient(145deg, #210817 0%, #4b102b 52%, #210817 100%);
+  opacity: 1;
+  transition: opacity .42s ease, visibility .42s ease;
+}
+.st-ny-fullscreen::before,
+.st-ny-fullscreen::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(58vw, 560px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, rgba(255,224,164,.78) 0 1px, transparent 2px),
+    radial-gradient(circle, rgba(255,255,255,.55) 0 1px, transparent 2px);
+  background-size: 39px 39px, 67px 67px;
+  opacity: .25;
+}
+.st-ny-fullscreen::before { top: -34%; right: -15%; }
+.st-ny-fullscreen::after { bottom: -42%; left: -18%; opacity: .18; }
+.st-ny-fullscreen__close {
+  position: absolute;
+  z-index: 3;
+  top: max(14px, env(safe-area-inset-top));
+  inset-inline-start: max(14px, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid rgba(241,211,154,.55);
+  border-radius: 50%;
+  color: #fff5e3;
+  background: rgba(25,6,17,.42);
+  font: 400 28px/1 "Cairo", sans-serif;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.st-ny-fullscreen__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 980px);
+  max-height: 100%;
+  padding: max(14px, env(safe-area-inset-top)) 18px max(14px, env(safe-area-inset-bottom));
+  text-align: center;
+  animation: st-ny-entry-arrive .72s cubic-bezier(.2,.8,.2,1) both;
+}
+.st-ny-fullscreen__logo {
+  display: block;
+  width: clamp(58px, 9vh, 94px);
+  height: clamp(58px, 9vh, 94px);
+  margin: 0 auto clamp(8px, 1.5vh, 15px);
+  border: 1px solid rgba(242,211,151,.62);
+  border-radius: 22px;
+  object-fit: cover;
+  box-shadow: 0 8px 28px rgba(0,0,0,.24), 0 0 24px rgba(242,211,151,.12);
+}
+.st-ny-fullscreen__eyebrow {
+  margin: 0 0 clamp(5px, 1vh, 10px);
+  padding: 6px 16px;
+  border: 1px solid rgba(239,211,158,.62);
+  border-radius: 999px;
+  color: #f7dfb3;
+  background: rgba(255,239,210,.07);
+  font: 800 clamp(11px, 1.65vh, 15px)/1.4 "Cairo", sans-serif;
+  letter-spacing: .025em;
+}
+.st-ny-fullscreen__title {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  color: #f6d58c;
+  font: 900 clamp(31px, 5.2vw, 66px)/1.22 "Cairo", "Amiri", serif;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  text-shadow:
+    0 0 9px rgba(255,215,132,.34),
+    0 0 26px rgba(255,196,91,.25),
+    0 5px 24px rgba(0,0,0,.26);
+}
+.st-ny-fullscreen__title::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  background: linear-gradient(108deg, transparent 0 43%, rgba(255,255,255,.08) 47%, #fff7d9 50%, rgba(255,255,255,.12) 53%, transparent 59% 100%);
+  background-size: 260% 100%;
+  background-position: 145% 0;
+  background-clip: text;
+  -webkit-background-clip: text;
+  pointer-events: none;
+  animation: st-ny-title-glint 1.35s ease-out .68s 1 both;
+}
+.st-ny-fullscreen__art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2px, 3vw, 30px);
+  width: min(100%, 700px);
+  height: clamp(132px, 28vh, 285px);
+  margin: clamp(2px, .7vh, 8px) auto clamp(4px, 1vh, 12px);
+  overflow: visible;
+}
+.st-ny-fullscreen__art img {
+  display: block;
+  width: 48%;
+  height: 100%;
+  max-width: 330px;
+  object-fit: contain;
+  filter: drop-shadow(0 13px 22px rgba(0,0,0,.3));
+}
+.st-ny-fullscreen__art .st-ny-fullscreen__sleigh {
+  width: 54%;
+  max-width: 370px;
+  transform: translateY(5%);
+}
+.st-ny-fullscreen__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 540px);
+  margin: 0 auto;
+}
+.st-ny-fullscreen__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  font: 900 clamp(13px, 1.8vh, 17px)/1.35 "Cairo", sans-serif;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.st-ny-fullscreen__button:active { transform: scale(.98); }
+.st-ny-fullscreen__button--gold {
+  border: 1px solid #f8dfaa;
+  color: #351021;
+  background: linear-gradient(135deg, #ffe8ad 0%, #d7a64e 100%);
+  box-shadow: 0 8px 24px rgba(224,177,91,.22), inset 0 1px 0 rgba(255,255,255,.72);
+}
+.st-ny-fullscreen__button--outline {
+  border: 1.5px solid #e8c77e;
+  color: #f8dfaa;
+  background: rgba(255,255,255,.035);
+}
+.st-ny-fullscreen__login {
+  margin: clamp(7px, 1.2vh, 13px) 0 0;
+  padding: 7px 18px;
+  border: 0;
+  color: #f8e6c6;
+  background: transparent;
+  font: 700 13px/1.5 "Cairo", sans-serif;
+  text-decoration: underline;
+  text-decoration-color: rgba(248,230,198,.55);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.st-ny-fullscreen__closing { opacity: 0; visibility: hidden; }
+@keyframes st-ny-entry-arrive {
+  from { opacity: 0; transform: translateY(14px) scale(.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes st-ny-title-glint {
+  0% { background-position: 145% 0; }
+  100% { background-position: -145% 0; }
+}
+@media (min-width: 900px) and (min-height: 700px) {
+  .st-ny-fullscreen__content { padding-top: 26px; padding-bottom: 26px; }
+  .st-ny-fullscreen__logo { width: 92px; height: 92px; }
+  .st-ny-fullscreen__art { height: min(31vh, 310px); }
+}
+@media (max-width: 380px) {
+  .st-ny-fullscreen__content { padding-inline: 13px; }
+  .st-ny-fullscreen__logo { width: 54px; height: 54px; border-radius: 17px; }
+  .st-ny-fullscreen__title { font-size: clamp(28px, 9vw, 36px); }
+  .st-ny-fullscreen__art { height: clamp(116px, 23vh, 160px); margin-block: 4px 8px; }
+  .st-ny-fullscreen__actions { gap: 7px; }
+  .st-ny-fullscreen__button { min-height: 46px; padding-inline: 7px; font-size: 12px; }
+}
+@media (max-height: 620px) {
+  .st-ny-fullscreen__content { padding-top: 8px; padding-bottom: 8px; }
+  .st-ny-fullscreen__logo { width: 48px; height: 48px; margin-bottom: 5px; }
+  .st-ny-fullscreen__eyebrow { margin-bottom: 4px; padding-block: 4px; }
+  .st-ny-fullscreen__title { font-size: clamp(27px, 5vw, 42px); }
+  .st-ny-fullscreen__art { height: 20vh; min-height: 96px; margin-block: 2px 5px; }
+  .st-ny-fullscreen__button { min-height: 43px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-ny-fullscreen,
+  .st-ny-fullscreen__content,
+  .st-ny-fullscreen__button { transition: none !important; animation: none !important; }
+  .st-ny-fullscreen__title::after { display: none; animation: none !important; }
+}
