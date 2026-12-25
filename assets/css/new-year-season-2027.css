@@ -227,3 +227,118 @@
   .st-season-banner-compact .st-season-art img { max-width: 52px; max-height: 48px; }
   .st-season-banner-compact .st-season-art-sleigh img { max-width: 72px; max-height: 50px; }
 }
+
+/* A tiny, non-interactive seasonal accent on public store pages. */
+.st-season-store-touch {
+  position: fixed;
+  top: 126px;
+  right: 12px;
+  z-index: 2;
+  width: 68px;
+  height: 82px;
+  margin: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  isolation: auto;
+  pointer-events: none;
+}
+.st-season-store-touch::before,
+.st-season-store-touch::after { display: none; }
+.st-season-store-santa {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 48px;
+  height: 54px;
+  min-height: 0;
+  opacity: .88;
+  filter: drop-shadow(0 2px 4px rgba(48, 18, 30, .14));
+}
+.st-season-store-santa img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 48px;
+  max-height: 54px;
+  object-fit: contain;
+}
+.st-season-store-balloons {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+}
+.st-season-balloon {
+  position: absolute;
+  display: block;
+  width: 10px;
+  height: 14px;
+  border-radius: 55% 55% 48% 48%;
+  opacity: .78;
+  transform-origin: 50% 100%;
+  animation: st-season-balloon-drift 4.8s ease-in-out infinite;
+}
+.st-season-balloon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 13px;
+  background: rgba(130, 93, 92, .42);
+}
+.st-season-balloon-one {
+  left: 4px;
+  top: 8px;
+  background: #d98caa;
+  transform: rotate(-13deg);
+}
+.st-season-balloon-two {
+  left: 18px;
+  top: 1px;
+  width: 11px;
+  height: 16px;
+  background: #e8c477;
+  animation-delay: -1.5s;
+}
+.st-season-balloon-three {
+  left: 31px;
+  top: 10px;
+  width: 9px;
+  height: 13px;
+  background: #8eb9ad;
+  transform: rotate(12deg);
+  animation-delay: -2.7s;
+}
+@keyframes st-season-balloon-drift {
+  0%, 100% { translate: 0 2px; rotate: -3deg; }
+  50% { translate: 1px -5px; rotate: 5deg; }
+}
+@media (max-width: 680px) {
+  .st-season-store-touch {
+    top: 138px;
+    right: 7px;
+    width: 54px;
+    height: 66px;
+    opacity: .82;
+  }
+  .st-season-store-santa {
+    width: 38px;
+    height: 43px;
+  }
+  .st-season-store-santa img {
+    max-width: 38px;
+    max-height: 43px;
+  }
+  .st-season-store-balloons {
+    transform: scale(.82);
+    transform-origin: top left;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-season-balloon { animation: none; }
+}
