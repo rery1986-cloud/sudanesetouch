@@ -6986,8 +6986,10 @@ function merchantDashboardView() {
     }
     function chatAppend(box, m, me) {
       const mine = m.sender_id === me;
+      const adminSender = m.sender_is_admin === true;
       const d = document.createElement("div");
-      d.className = "p-2.5 rounded-xl text-xs " + (mine ? "bg-[#EFE0C3] mr-8" : "bg-[#F3EAE0] ml-8");
+      d.className = "p-2.5 rounded-xl text-xs " + (adminSender ? "bg-[#E8E8F8] border border-[#8B83C7] " + (mine ? "mr-8" : "ml-8") : (mine ? "bg-[#EFE0C3] mr-8" : "bg-[#F3EAE0] ml-8"));
+      if (adminSender) { const badge = document.createElement("span"); badge.className = "inline-flex items-center rounded-full px-2 py-0.5 mb-1 text-[10px] font-extrabold bg-[#514A8A] text-white"; badge.textContent = "الإدارة"; d.appendChild(badge); }
       const t = document.createElement("div"); t.style.whiteSpace = "pre-wrap"; t.textContent = m.body;
       const tm = document.createElement("div"); tm.className = "text-[10px] text-[#735447] mt-1"; tm.textContent = chatTime(m.created_at);
       if (m.image_path) {
@@ -7216,7 +7218,7 @@ function merchantDashboardView() {
         </form>
       `);
       const box = document.getElementById("chatMsgs");
-      const r = await supabaseClient.from("messages").select("id, conversation_id, sender_id, body, created_at").eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
+      const r = await supabaseClient.from("messages").select("id, conversation_id, sender_id, body, sender_is_admin, created_at").eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
       if (r.error) { box.textContent = "تعذر تحميل الرسائل: " + r.error.message; return; }
       box.innerHTML = "";
       if (!r.data.length) box.innerHTML = '<p class="text-xs text-[#735447] text-center">ابدئي المحادثة الآن</p>';
@@ -7242,7 +7244,7 @@ function merchantDashboardView() {
       root.innerHTML = '<div class="glass-card rounded-3xl p-5 space-y-3"><h2 class="text-xl font-extrabold text-[#4A332A]">💬 رسائلي</h2><div id="msgList" class="space-y-2"><p class="text-sm text-[#735447]">جارٍ التحميل...</p></div></div>';
       const [cv, ms, nm, sc] = await Promise.all([
         supabaseClient.from("conversations").select("id, customer_user_id, provider_user_id, provider_id, last_message_at, kind").order("last_message_at", { ascending: false }).limit(50),
-        supabaseClient.from("messages").select("id, conversation_id, sender_id, body, created_at, read_at").order("created_at", { ascending: false }).limit(300),
+        supabaseClient.from("messages").select("id, conversation_id, sender_id, body, sender_is_admin, created_at, read_at").order("created_at", { ascending: false }).limit(300),
         supabaseClient.rpc("my_chat_names"), supabaseClient.rpc("my_staff_chats")
       ]);
       if (document.getElementById("msgPage") !== root || appState.msgCid) return;
@@ -7296,7 +7298,7 @@ function merchantDashboardView() {
         el.innerHTML = av + '<div class="min-w-0"><div class="font-extrabold text-[#4A332A] text-sm truncate">' + esc(row.other_name || "") + '</div><div class="text-xs text-[#735447]">' + (bits.length ? esc(bits.join(" · ")) : "") + '</div>' + (row.other_phone ? "" : '<div class="text-[11px] text-[#735447]">الجوال يظهر بعد تأكيد الحجز</div>') + '</div>';
       });
       const box = document.getElementById("chatMsgs");
-      const r = await supabaseClient.from("messages").select("id, conversation_id, sender_id, body, image_path, created_at").eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
+      const r = await supabaseClient.from("messages").select("id, conversation_id, sender_id, body, sender_is_admin, image_path, created_at").eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
       if (document.getElementById("chatMsgs") !== box) return;
       if (r.error) { box.textContent = "تعذر تحميل الرسائل: " + r.error.message; return; }
       box.innerHTML = "";
@@ -7308,9 +7310,12 @@ function merchantDashboardView() {
         chatAppend(box, m, me);
       });
       box.scrollTop = box.scrollHeight;
-      supabaseClient.rpc("mark_conversation_read", { p_conversation_id: cid }).then(refreshChatUnread);
       const cvr = await supabaseClient.from("conversations").select("customer_user_id, provider_user_id").eq("id", cid).maybeSingle();
-      if (cvr.data && cvr.data.customer_user_id !== me && cvr.data.provider_user_id !== me) {
+      const isParticipant = !!(cvr.data && (cvr.data.customer_user_id === me || cvr.data.provider_user_id === me));
+      const adminResult = verifiedAdminUserId === me ? { data: { user_id: me } } : await supabaseClient.from("platform_admins").select("user_id").eq("user_id", me).maybeSingle();
+      const isPlatformAdmin = !!(adminResult && adminResult.data && adminResult.data.user_id === me);
+      if (isParticipant) supabaseClient.rpc("mark_conversation_read", { p_conversation_id: cid }).then(refreshChatUnread);
+      if (!isParticipant && !isPlatformAdmin) {
         const fm = document.getElementById("msgPageForm"); if (fm) fm.outerHTML = '<p class="p-3 text-xs text-center text-[#735447] border-t border-[#E8DACA]">أنتِ تشاهدين هذه المحادثة فقط، لا يمكنك الإرسال فيها.</p>';
         return;
       }
@@ -7328,7 +7333,7 @@ function merchantDashboardView() {
         const up = await supabaseClient.storage.from("chat-images").upload(path, sh, { contentType: sh.type || file.type, upsert: false });
         if (up.error) { ibtn.disabled = false; ibtn.textContent = "📷"; showToast(/row-level security|not authorized|policy/i.test(String(up.error.message)) ? "لا يمكنك إرسال صور في هذه المحادثة لأنك لست طرفاً فيها" : (/jwt|expired|token/i.test(String(up.error.message)) ? "انتهت الجلسة، سجّل الدخول من جديد ثم أعيدي المحاولة" : "تعذر رفع الصورة: " + up.error.message), "error"); return; }
         const cap = document.querySelector("#msgPageForm input[name=content]"); const cbody = cap ? cap.value.trim() : "";
-        const ins2 = await supabaseClient.from("messages").insert({ conversation_id: cid, body: cbody, image_path: path }).select("id, conversation_id, sender_id, body, image_path, created_at").single();
+        const ins2 = await supabaseClient.from("messages").insert({ conversation_id: cid, body: cbody, image_path: path }).select("id, conversation_id, sender_id, body, sender_is_admin, image_path, created_at").single();
         ibtn.disabled = false; ibtn.textContent = "📷";
         if (ins2.error) { showToast("تعذر إرسال الصورة: " + ins2.error.message, "error"); return; }
         if (box.dataset.empty) { box.innerHTML = ""; delete box.dataset.empty; }
@@ -7338,7 +7343,7 @@ function merchantDashboardView() {
         e.preventDefault();
         const inp = e.target.elements.content; const body = inp.value.trim(); if (!body) return;
         inp.disabled = true;
-        const ins = await supabaseClient.from("messages").insert({ conversation_id: cid, body }).select("id, conversation_id, sender_id, body, image_path, created_at").single();
+        const ins = await supabaseClient.from("messages").insert({ conversation_id: cid, body }).select("id, conversation_id, sender_id, body, sender_is_admin, image_path, created_at").single();
         inp.disabled = false;
         if (ins.error) { showToast("تعذر إرسال الرسالة: " + ins.error.message, "error"); return; }
         if (box.dataset.empty) { box.innerHTML = ""; delete box.dataset.empty; }
@@ -7833,16 +7838,11 @@ function merchantDashboardView() {
             <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">تواصل معنا</h2>
             <p class="text-sm text-[#735447] mb-4">اختر طريقة التواصل المناسبة مع لمسة.</p>
             <div class="space-y-2">
-              <button type="button" id="footerContactSupportBtn" class="w-full px-4 py-3 rounded-xl bg-[#6E4E42] text-white text-sm font-bold underline underline-offset-4">مراسلة الإدارة داخل المنصة</button>
+              <button type="button" id="footerContactSupportBtn" data-action="support" class="w-full px-4 py-3 rounded-xl bg-[#6E4E42] text-white text-sm font-bold underline underline-offset-4">مراسلة الإدارة داخل المنصة</button>
               <a href="https://www.tiktok.com/@sudanesetouch" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-4 py-3 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold underline underline-offset-4">صفحة تيك توك</a>
               ${INSTAGRAM_URL ? `<a href="${INSTAGRAM_URL}" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-4 py-3 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold underline underline-offset-4">صفحة انستقرام</a>` : ""}
             </div>`);
-          document.getElementById("footerContactSupportBtn").onclick = () => {
-            closeModal();
-            const now = currentUser();
-            if (now) navigate("messages");
-            else { showLoginModal(); showToast("الدعم متاح عبر رسائل المنصة بعد تسجيل الدخول.", "warn"); }
-          };
+          /* زر الدعم يحمل data-action=support؛ يتولى assets/js/support-tickets.js فتح نموذج التذكرة. */
         };
       });
       document.getElementById("navLogo").onclick = () => navigate("home");
