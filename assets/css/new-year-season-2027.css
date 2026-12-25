@@ -599,7 +599,8 @@
 .st-season-banner.st-season-store-touch .st-season-store-santa img {
   transform-origin: 50% 84%;
   transform-style: preserve-3d;
-  backface-visibility: hidden;
+  -webkit-backface-visibility: visible;
+  backface-visibility: visible;
   animation: st-season-store-santa-welcome 8.8s cubic-bezier(.45, 0, .22, 1) infinite;
   will-change: transform, opacity;
 }
@@ -619,8 +620,6 @@
 
   /* A complete, smooth 3D turn around the vertical axis. */
   49% { transform: rotateY(90deg) rotateZ(0deg) scale(1); opacity: 1; }
-  49.8% { opacity: .08; }
-  50.2% { opacity: .08; }
   51% { transform: rotateY(180deg) rotateZ(0deg) scale(1); opacity: 1; }
   59% { transform: rotateY(270deg) rotateZ(0deg) scale(1); opacity: 1; }
   67% { transform: rotateY(360deg) rotateZ(0deg) scale(1); opacity: 1; }
@@ -651,4 +650,132 @@
     animation: none;
     will-change: auto;
   }
+}
+
+
+/* Offers-page New Year banner: clear title zone and tightly grouped Santa/sleigh artwork. */
+.st-season-banner-compact {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(226, 190, 120, .58);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(150, 43, 74, .55), transparent 58%),
+    linear-gradient(132deg, #260b1c 0%, #4b102b 48%, #210918 100%);
+}
+/* Keep the ambient dots at the outer corners, well clear of the centered heading. */
+.st-season-banner-compact::before,
+.st-season-banner-compact::after {
+  width: 112px;
+  height: 112px;
+  opacity: .24;
+}
+.st-season-banner-compact::before { top: -82px; right: -34px; }
+.st-season-banner-compact::after { bottom: -86px; left: -34px; }
+.st-season-offers-balloons {
+  position: absolute;
+  z-index: 0;
+  inset: 3px 2% auto;
+  width: 96%;
+  height: 60px;
+  pointer-events: none;
+}
+/* Four balloons frame the banner; the center stays completely decoration-free. */
+.st-season-offers-balloons .b3,
+.st-season-offers-balloons .b4,
+.st-season-offers-balloons .b5,
+.st-season-offers-balloons .b6,
+.st-season-offers-balloons .b7 { display: none; }
+.st-season-offers-balloons .b1 { left: 2%; }
+.st-season-offers-balloons .b2 { left: 11%; }
+.st-season-offers-balloons .b8 { left: auto; right: 11%; }
+.st-season-offers-balloons .b9 { left: auto; right: 2%; }
+.st-season-banner-compact .st-season-store-balloon {
+  --balloon-color: #d98caa;
+  background:
+    radial-gradient(ellipse 20% 34% at 27% 19%, rgba(255,255,255,.96), rgba(255,255,255,0) 78%),
+    radial-gradient(ellipse 60% 70% at 34% 26%, rgba(255,255,255,.22), rgba(255,255,255,0) 72%),
+    linear-gradient(112deg, rgba(255,255,255,.28), var(--balloon-color) 42%, rgba(48,18,37,.32));
+  border: 1px solid rgba(255,255,255,.42);
+  box-shadow: inset 3px 2px 5px rgba(255,255,255,.35), inset -4px -5px 8px rgba(48,18,37,.2), 0 3px 6px rgba(0,0,0,.16);
+}
+/* Short strings end inside the upper decorative band, never entering the title row. */
+.st-season-banner-compact .st-season-store-balloon::before {
+  bottom: -8px;
+  height: 9px;
+}
+.st-season-banner-compact .st-season-store-balloon.b1,
+.st-season-banner-compact .st-season-store-balloon.b4,
+.st-season-banner-compact .st-season-store-balloon.b7 { --balloon-color: #d98caa; }
+.st-season-banner-compact .st-season-store-balloon.b2,
+.st-season-banner-compact .st-season-store-balloon.b5,
+.st-season-banner-compact .st-season-store-balloon.b8 { --balloon-color: #e8c477; }
+.st-season-banner-compact .st-season-store-balloon.b3,
+.st-season-banner-compact .st-season-store-balloon.b6,
+.st-season-banner-compact .st-season-store-balloon.b9 { --balloon-color: #8eb9ad; }
+.st-season-offers-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 226px;
+  padding: 64px 22px 14px;
+}
+.st-season-banner-compact .st-season-compact-title {
+  margin: 0;
+  color: #f6d58c;
+  font-family: "Amiri", "Cairo", serif;
+  font-size: clamp(30px, 4.2vw, 48px);
+  line-height: 1.15;
+  font-weight: 900;
+  text-align: center;
+  text-shadow: 0 3px 0 rgba(103,44,37,.55), 0 0 24px rgba(255,215,132,.24);
+}
+.st-season-offers-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: min(100%, 470px);
+  height: 132px;
+}
+.st-season-offers-santa,
+.st-season-offers-sleigh {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+}
+.st-season-offers-santa { flex: 0 1 38%; transform: translateX(50px); }
+.st-season-offers-sleigh { flex: 0 1 62%; transform: translateX(-50px); }
+.st-season-offers-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 13px rgba(0,0,0,.24));
+}
+.st-season-offers-santa img { max-width: 175px; }
+.st-season-offers-sleigh img { max-width: 295px; }
+@media (max-width: 480px) {
+  .st-season-banner-compact { width: calc(100% - 20px); margin: 10px auto 14px; border-radius: 18px; }
+  .st-season-offers-balloons { height: 54px; }
+  .st-season-offers-inner { min-height: 174px; padding: 64px 10px 10px; gap: 2px; }
+  .st-season-banner-compact .st-season-compact-title { font-size: clamp(25px, 7vw, 32px); }
+  .st-season-offers-art { width: 100%; height: 104px; gap: 0; }
+  /* Scale the inward shift with viewport width so narrow phones keep a visible gap. */
+  .st-season-offers-santa { flex-basis: 36%; transform: translateX(clamp(15px, calc(25vw - 65px), 55px)); }
+  .st-season-offers-sleigh { flex-basis: 64%; transform: translateX(clamp(-55px, calc(65px - 25vw), -15px)); }
+  .st-season-offers-santa img { max-width: 112px; }
+  .st-season-offers-sleigh img { max-width: 210px; }
+}
+@media (max-width: 350px) {
+  .st-season-offers-inner { min-height: 164px; padding: 64px 7px 10px; }
+  .st-season-offers-art { height: 94px; }
+  .st-season-offers-santa img { max-width: 98px; }
+  .st-season-offers-sleigh img { max-width: 184px; }
 }
