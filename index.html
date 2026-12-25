@@ -6984,6 +6984,17 @@ function merchantDashboardView() {
         }).subscribe();
       }
     }
+    async function loadChatMessages(cid, includeImage) {
+      const withFlag = includeImage
+        ? "id, conversation_id, sender_id, body, sender_is_admin, image_path, created_at"
+        : "id, conversation_id, sender_id, body, sender_is_admin, created_at";
+      const withoutFlag = withFlag.replace(", sender_is_admin", "");
+      let result = await supabaseClient.from("messages").select(withFlag).eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
+      if (result.error && /sender_is_admin|column .* does not exist/i.test(String(result.error.message || ""))) {
+        result = await supabaseClient.from("messages").select(withoutFlag).eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
+      }
+      return result;
+    }
     function chatAppend(box, m, me) {
       const mine = m.sender_id === me;
       const adminSender = m.sender_is_admin === true;
@@ -7218,7 +7229,7 @@ function merchantDashboardView() {
         </form>
       `);
       const box = document.getElementById("chatMsgs");
-      const r = await supabaseClient.from("messages").select("id, conversation_id, sender_id, body, sender_is_admin, created_at").eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
+      const r = await loadChatMessages(cid, false);
       if (r.error) { box.textContent = "تعذر تحميل الرسائل: " + r.error.message; return; }
       box.innerHTML = "";
       if (!r.data.length) box.innerHTML = '<p class="text-xs text-[#735447] text-center">ابدئي المحادثة الآن</p>';
@@ -7228,9 +7239,10 @@ function merchantDashboardView() {
         e.preventDefault();
         const inp = e.target.elements.content; const body = inp.value.trim(); if (!body) return;
         inp.disabled = true;
-        const ins = await supabaseClient.from("messages").insert({ conversation_id: cid, body }).select("id, conversation_id, sender_id, body, sender_is_admin, created_at").single();
+        const ins = await supabaseClient.from("messages").insert({ conversation_id: cid, body }).select("id, conversation_id, sender_id, body, created_at").single();
         inp.disabled = false;
         if (ins.error) { showToast("تعذر إرسال الرسالة: " + ins.error.message, "error"); return; }
+        ins.data.sender_is_admin = verifiedAdminUserId === me;
         if (!box.querySelector(".p-2\\.5")) box.innerHTML = "";
         chatAppend(box, ins.data, me); inp.value = ""; inp.focus();
       };
@@ -7244,7 +7256,7 @@ function merchantDashboardView() {
       root.innerHTML = '<div class="glass-card rounded-3xl p-5 space-y-3"><h2 class="text-xl font-extrabold text-[#4A332A]">💬 رسائلي</h2><div id="msgList" class="space-y-2"><p class="text-sm text-[#735447]">جارٍ التحميل...</p></div></div>';
       const [cv, ms, nm, sc] = await Promise.all([
         supabaseClient.from("conversations").select("id, customer_user_id, provider_user_id, provider_id, last_message_at, kind").order("last_message_at", { ascending: false }).limit(50),
-        supabaseClient.from("messages").select("id, conversation_id, sender_id, body, sender_is_admin, created_at, read_at").order("created_at", { ascending: false }).limit(300),
+        supabaseClient.from("messages").select("id, conversation_id, sender_id, body, created_at, read_at").order("created_at", { ascending: false }).limit(300),
         supabaseClient.rpc("my_chat_names"), supabaseClient.rpc("my_staff_chats")
       ]);
       if (document.getElementById("msgPage") !== root || appState.msgCid) return;
@@ -7298,7 +7310,7 @@ function merchantDashboardView() {
         el.innerHTML = av + '<div class="min-w-0"><div class="font-extrabold text-[#4A332A] text-sm truncate">' + esc(row.other_name || "") + '</div><div class="text-xs text-[#735447]">' + (bits.length ? esc(bits.join(" · ")) : "") + '</div>' + (row.other_phone ? "" : '<div class="text-[11px] text-[#735447]">الجوال يظهر بعد تأكيد الحجز</div>') + '</div>';
       });
       const box = document.getElementById("chatMsgs");
-      const r = await supabaseClient.from("messages").select("id, conversation_id, sender_id, body, sender_is_admin, image_path, created_at").eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
+      const r = await loadChatMessages(cid, true);
       if (document.getElementById("chatMsgs") !== box) return;
       if (r.error) { box.textContent = "تعذر تحميل الرسائل: " + r.error.message; return; }
       box.innerHTML = "";
@@ -7333,9 +7345,10 @@ function merchantDashboardView() {
         const up = await supabaseClient.storage.from("chat-images").upload(path, sh, { contentType: sh.type || file.type, upsert: false });
         if (up.error) { ibtn.disabled = false; ibtn.textContent = "📷"; showToast(/row-level security|not authorized|policy/i.test(String(up.error.message)) ? "لا يمكنك إرسال صور في هذه المحادثة لأنك لست طرفاً فيها" : (/jwt|expired|token/i.test(String(up.error.message)) ? "انتهت الجلسة، سجّل الدخول من جديد ثم أعيدي المحاولة" : "تعذر رفع الصورة: " + up.error.message), "error"); return; }
         const cap = document.querySelector("#msgPageForm input[name=content]"); const cbody = cap ? cap.value.trim() : "";
-        const ins2 = await supabaseClient.from("messages").insert({ conversation_id: cid, body: cbody, image_path: path }).select("id, conversation_id, sender_id, body, sender_is_admin, image_path, created_at").single();
+        const ins2 = await supabaseClient.from("messages").insert({ conversation_id: cid, body: cbody, image_path: path }).select("id, conversation_id, sender_id, body, image_path, created_at").single();
         ibtn.disabled = false; ibtn.textContent = "📷";
         if (ins2.error) { showToast("تعذر إرسال الصورة: " + ins2.error.message, "error"); return; }
+        ins2.data.sender_is_admin = verifiedAdminUserId === me;
         if (box.dataset.empty) { box.innerHTML = ""; delete box.dataset.empty; }
         chatAppend(box, ins2.data, me); if (cap) cap.value = "";
       };
@@ -7346,6 +7359,7 @@ function merchantDashboardView() {
         const ins = await supabaseClient.from("messages").insert({ conversation_id: cid, body }).select("id, conversation_id, sender_id, body, sender_is_admin, image_path, created_at").single();
         inp.disabled = false;
         if (ins.error) { showToast("تعذر إرسال الرسالة: " + ins.error.message, "error"); return; }
+        ins.data.sender_is_admin = verifiedAdminUserId === me;
         if (box.dataset.empty) { box.innerHTML = ""; delete box.dataset.empty; }
         chatAppend(box, ins.data, me); inp.value = ""; inp.focus();
       };
