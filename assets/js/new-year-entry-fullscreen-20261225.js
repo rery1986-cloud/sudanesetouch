@@ -265,14 +265,18 @@
   }
 
   function init() {
-    if (getIntent()) watchHandoff();
+    var pending = !!getIntent();
+    if (pending) {
+      // OAuth callbacks can return with ?code or tokens in the hash; keep the
+      // legacy welcome splash deferred on those routes too while handoff is pending.
+      installWelcomeGate();
+      watchHandoff();
+    }
     if (!isHomeRoute()) return;
     var now = Date.now();
     var inSeason = now >= C.start && now < C.end;
-    var pending = !!getIntent();
     var shouldShow = inSeason && !seenToday() && !hasActiveUser() && !authFlowMarked() && !pending;
-    if (shouldShow || pending) installWelcomeGate();
-    if (pending) watchHandoff();
+    if (shouldShow) installWelcomeGate();
     if (!shouldShow) return;
     document.body.style.visibility = "hidden";
     injectStyles(mount);
