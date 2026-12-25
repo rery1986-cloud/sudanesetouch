@@ -19,7 +19,7 @@ async function fixture(viewport) {
     await page.setContent(`
       <html lang="ar" dir="rtl"><head><style>
         body{font-family:Arial;margin:0;padding:24px}
-        form{min-height:1200px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+        form{min-height:1200px;display:block}.space-y-3>*+*{margin-top:12px}
         input,select{padding:12px;border:1px solid #aaa;width:100%;box-sizing:border-box}
         .grid{display:grid}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
         .gap-2{gap:8px}.hidden,[hidden]{display:none!important}
@@ -47,8 +47,8 @@ async function fixture(viewport) {
         <input name="email" type="text" inputmode="email" required placeholder="البريد الإلكتروني" />
         <input name="phone" required placeholder="رقم الجوال" />
         <div class="grid grid-cols-2 gap-2" id="regLocationGrid">
-          <select id="regCountrySelect" name="country" required><option value="">اختر الدولة</option><option value="US">أمريكا</option><option value="SD">السودان</option></select>
-          <select id="regCitySelect" name="city" class="w-full hidden" required><option value="">اختر المدينة</option><option value="New York">New York</option><option value="Khartoum">Khartoum</option><option value="كل المدن">كل المدن</option></select>
+          <select id="regCountrySelect" name="country" required class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm font-semibold"><option value="">اختر الدولة</option><option value="US">أمريكا</option><option value="SD">السودان</option></select>
+          <select id="regCitySelect" name="city" class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm" required><option value="">اختر المدينة</option><option value="New York">New York</option><option value="Khartoum">Khartoum</option><option value="كل المدن">كل المدن</option></select>
         </div>
         <input name="password" type="password" required minlength="6" />
         <input name="confirm_password" type="password" required minlength="6" />
