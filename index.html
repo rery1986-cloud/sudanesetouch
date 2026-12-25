@@ -7356,7 +7356,7 @@ function merchantDashboardView() {
         e.preventDefault();
         const inp = e.target.elements.content; const body = inp.value.trim(); if (!body) return;
         inp.disabled = true;
-        const ins = await supabaseClient.from("messages").insert({ conversation_id: cid, body }).select("id, conversation_id, sender_id, body, sender_is_admin, image_path, created_at").single();
+        const ins = await supabaseClient.from("messages").insert({ conversation_id: cid, body }).select("id, conversation_id, sender_id, body, image_path, created_at").single();
         inp.disabled = false;
         if (ins.error) { showToast("تعذر إرسال الرسالة: " + ins.error.message, "error"); return; }
         ins.data.sender_is_admin = verifiedAdminUserId === me;
