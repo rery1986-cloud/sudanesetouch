@@ -124,7 +124,9 @@
   }
 
   var flowObserver = null;
+  var loginStartPending = false;
   function settleLoginFlow() {
+    if (loginStartPending) return;
     if (routeAndConsumeIntent()) return;
     if (location.pathname !== "/" || dashboardMerchantVisible()) {
       if (location.pathname !== "/") discardWelcome();
@@ -150,12 +152,12 @@
     var attempts = 0;
     function clickLogin() {
       var button = document.getElementById("openLoginBtn");
-      if (button) { button.click(); watchHandoff(); return; }
+      if (button) { button.click(); loginStartPending = false; watchHandoff(); return; }
       var account = document.getElementById("guestAccountBtn");
       if (account && attempts === 0) account.click();
       attempts += 1;
       if (attempts < 30) window.setTimeout(clickLogin, 80);
-      else releaseWelcome();
+      else { loginStartPending = false; releaseWelcome(); }
     }
     clickLogin();
   }
@@ -223,6 +225,7 @@
     });
     function begin(action) {
       var target = action === "product" ? "add" : "add-ad";
+      loginStartPending = true;
       markSeen();
       setIntent(action);
       overlay.classList.add("st-ny-fullscreen__closing");
@@ -249,6 +252,7 @@
   }
 
   function init() {
+    if (getIntent()) watchHandoff();
     if (!isHomeRoute()) return;
     var now = Date.now();
     var inSeason = now >= C.start && now < C.end;
@@ -261,6 +265,10 @@
     injectStyles(mount);
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
-  else init();
+  if (document.readyState === "loading") {
+    if (isHomeRoute() && Date.now() >= C.start && Date.now() < C.end && !seenToday() && !hasActiveUser() && !authFlowMarked() && !getIntent()) {
+      document.body.style.visibility = "hidden";
+    }
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else init();
 })();
