@@ -61,9 +61,10 @@ async function fixture(viewport) {
     await page.evaluate(() => window.__registrationObserverReady);
     await page.addStyleTag({ path: registrationCss });
     await page.evaluate(markup => {
-      const form = document.createElement("form");
-      form.id = "regForm";
-      form.innerHTML = markup;
+      const holder = document.createElement("div");
+      holder.innerHTML = markup;
+      const form = holder.querySelector("#regForm");
+      if (!form) throw new Error("Could not mount the actual registration form markup");
       window.__originalSubmit = 0;
       form.addEventListener("submit", () => { window.__originalSubmit += 1; });
       document.querySelector("#fixture").appendChild(form);
