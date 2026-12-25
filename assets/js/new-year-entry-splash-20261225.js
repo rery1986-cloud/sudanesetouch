@@ -76,9 +76,10 @@
     window.addEventListener("popstate",apply);
     window.addEventListener("hashchange",apply);
     try{
-      if(window.supabaseClient&&supabaseClient.auth&&supabaseClient.auth.onAuthStateChange){
+      if(typeof supabaseClient!=="undefined"&&supabaseClient.auth&&supabaseClient.auth.onAuthStateChange){
         var subscription=supabaseClient.auth.onAuthStateChange(function(){apply();});
         authSubscription=subscription&&subscription.data&&subscription.data.subscription;
+        if(done&&authSubscription&&authSubscription.unsubscribe)authSubscription.unsubscribe();
       }
     }catch(e){}
     // No expiry timer: the session intent remains until its matching form is actually ready.
