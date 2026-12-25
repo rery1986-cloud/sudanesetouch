@@ -28,6 +28,9 @@
   <title>سودانيز تاتش | سوق سوداني للجمال والمتجر والخدمات</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="assets/css/registration-required-contact.css" />
+  <script src="assets/js/registration-required-contact.js"></script>
+  <script src="assets/js/provider-contact-phone.js"></script>
   <script src="assets/js/new-year-entry-fullscreen-20261225.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -875,8 +878,9 @@
     };
 
     const STORAGE_KEY = "lamsa_platform_db_v1";
-    const SUPABASE_URL = "https://gjoybqpjmiobsoskzlgf.supabase.co";
-    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R";
+    const IS_VERCEL_PREVIEW = /\.vercel\.app$/i.test(window.location.hostname);
+    const SUPABASE_URL = IS_VERCEL_PREVIEW ? "https://fdizivsvvvszvaqswfpj.supabase.co" : "https://gjoybqpjmiobsoskzlgf.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = IS_VERCEL_PREVIEW ? "sb_publishable_KshmujC_zLNV7-zqfAsLXg_SjhYNvS5" : "sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R";
     const ADMIN_EMAIL = "rery1986@gmail.com";
     const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -3566,13 +3570,15 @@ async function showDisputeDetail(id, box) {
       if (!authUser || !authUser.email || !supabaseClient) return false;
       const { data: profile, error } = await supabaseClient
         .from("profiles")
-        .select("*")
+        .select("id, email, full_name, account_type, city, district, created_at, updated_at, specialty, approval_status, country_code, country_name, account_status, registration_source, last_login_at, referred_by, profile_completed, years_experience, service_description, documents, role, scope_country, scope_city, is_active, scope_region, permissions, country, region, last_seen_at, registration_contact_required")
         .eq("id", authUser.id)
         .maybeSingle();
       if (error || !profile) {
         console.warn("Public profile load failed:", error?.message || "profile not found");
         return false;
       }
+      const privateContact = await supabaseClient.rpc("get_my_private_contact");
+      profile.phone_private = privateContact.error ? "" : (privateContact.data || "");
       const existing = db.users.find(user => user.auth_user_id === authUser.id || user.email?.toLowerCase() === authUser.email.toLowerCase());
       const nextId = existing?.id || (db.users.reduce((max, user) => Math.max(max, Number(user.id) || 0), 0) + 1);
       const appUser = {
@@ -3583,8 +3589,10 @@ async function showDisputeDetail(id, box) {
         email: authUser.email.toLowerCase(),
         phone_private: profile.phone_private || "",
         role: profile.role, permissions: Array.isArray(profile.permissions) ? profile.permissions : [],
-        country: profile.country || "",
+        country: profile.country_code || profile.country || "",
+        country_name: profile.country_name || "",
         city: profile.city || "",
+        registration_contact_required: profile.registration_contact_required === true && !["admin", "moderator"].includes(profile.role),
         region: profile.region || getRegionByCity(profile.city || ""),
         signup_date: authUser.created_at || (existing && existing.signup_date) || null,
         district: profile.district || (existing && existing.district) || "",
@@ -3643,6 +3651,11 @@ async function showDisputeDetail(id, box) {
       });
     }
     async function routePublicUser(appUser) {
+      if (appUser?.registration_contact_required) {
+        const { data: authData } = await supabaseClient.auth.getUser();
+        await handleGoogleSignedIn(authData?.user, appUser);
+        return;
+      }
       const roles = await getEffectiveRoles(appUser);
       if (roles.length > 1) return showRoleChooser(appUser, roles);
       localStorage.setItem("st_last_role", roles[0] || appUser.role);
@@ -3667,7 +3680,7 @@ async function showDisputeDetail(id, box) {
         await supabaseClient.auth.signOut();
         return { error: new Error("تم تسجيل دخولك لكن ملفك غير مكتمل. تواصل مع الدعم"), code: "profile_missing" };
       }
-      await claimMerchantStoreOnce(appUser);
+      if (!appUser.registration_contact_required) await claimMerchantStoreOnce(appUser);
       if (!appUser.is_active) {
         await supabaseClient.auth.signOut();
         return { error: new Error("هذا الحساب معطل من الإدارة") };
@@ -3720,67 +3733,26 @@ async function showDisputeDetail(id, box) {
     }
 
     async function handleGoogleSignedIn(authUser, appUser) {
-      if (!authUser || !appUser) return false;
-      let isNewGoogleClient = false;
-      try {
-        const createdAt = appUser.profile_created_at ? new Date(appUser.profile_created_at).getTime() : 0;
-        const isRecent = createdAt > Date.now() - 2 * 60 * 1000;
-        const { data: bookingRows, error: bookingError } = await supabaseClient
-          .from("bookings")
-          .select("id")
-          .eq("customer_id", authUser.id)
-          .limit(1);
-        isNewGoogleClient = isRecent && appUser.account_type === "client" && !bookingError && !(bookingRows || []).length && !localStorage.getItem("st_google_typed");
-      } catch (error) {
-        console.warn("Google new-user check failed:", error);
-      }
-      if (!isNewGoogleClient) return false;
-      openModal(`
-        <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">كيف تريدين استخدام لمسة؟</h2>
-        <p class="text-xs text-[#735447] mb-4">اختر نوع الاستخدام وأدخل رقم جوالك لإكمال إعداد الحساب.</p>
-        <form id="googleRoleForm" class="space-y-3">
-          <input name="phone" required minlength="6" inputmode="tel" dir="ltr" class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm" placeholder="رقم الجوال" />
-          <div class="grid grid-cols-1 gap-2">
-            <button type="button" data-google-role="client" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">عميل</button>
-            <button type="button" data-google-role="provider" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">مقدم خدمة</button>
-            <button type="button" data-google-role="merchant" class="w-full px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold">تاجر</button>
-          </div>
-        </form>
-      `);
-      document.querySelectorAll("[data-google-role]").forEach(button => {
-        button.onclick = async () => {
-          const phone = String(document.querySelector('#googleRoleForm input[name="phone"]')?.value || "").trim();
-          if (!phone) return showToast("رقم الجوال مطلوب", "error");
-          const role = button.dataset.googleRole;
-          try {
-            button.disabled = true;
-            localStorage.setItem("st_google_typed", "1");
-            const update = await supabaseClient.auth.updateUser({ data: role === "client" ? { phone } : { role, phone } });
-            if (update.error) throw update.error;
-            if (role !== "client") {
-              await new Promise(resolve => setTimeout(resolve, 2000));
-              const refreshed = await supabaseClient.auth.getUser();
-              const refreshedAppUser = refreshed.data?.user ? await activateSupabaseUser(refreshed.data.user) : null;
-              if (refreshedAppUser?.role && refreshedAppUser.role !== "client") {
-                closeModal();
-                renderHeader();
-                navigate("dashboard");
-                showToast("تم تحديث نوع حسابك بنجاح");
-                return;
-              }
-              closeModal();
-              openModal('<div class="text-center space-y-4"><p class="text-sm font-bold text-[#4A332A]">تم تسجيلك كعميل أو عميل. لتحويل الحساب إلى مقدم أو مقدم خدمة أو تاجر أو تاجر تواصل مع الدعم</p><button type="button" id="googleRoleSupportBtn" class="px-4 py-2.5 rounded-xl bg-[#4A332A] text-white font-bold text-sm">التواصل مع الدعم</button></div>');
-              document.getElementById("googleRoleSupportBtn").onclick = () => { closeModal(); document.querySelector('[data-action="support"]')?.click(); };
-              return;
-            }
-            closeModal();
-            showToast("تم حفظ بيانات الحساب");
-          } catch (error) {
-            console.error("Google account setup failed:", error);
-            showToast("تعذر حفظ اختيار الحساب. حاول مجدداً.", "error");
-            button.disabled = false;
+      if (!authUser || !appUser || !appUser.registration_contact_required) return false;
+      const isGoogle = authUser.app_metadata?.provider === "google"
+        || (Array.isArray(authUser.identities) && authUser.identities.some(identity => identity.provider === "google"));
+      window.SudanesetouchRegistration?.openGoogleCompletion({
+        countries: COUNTRY_LIST,
+        appUser,
+        allowRoleSelection: isGoogle || localStorage.getItem("st_google_flow") === "1",
+        openModal,
+        closeModal,
+        supabaseClient,
+        onComplete: async refreshedAuthUser => {
+          const completedUser = await activateSupabaseUser(refreshedAuthUser);
+          if (!completedUser || completedUser.registration_contact_required) {
+            throw new Error("registration completion was not confirmed");
           }
-        };
+          localStorage.removeItem("st_google_flow");
+          renderHeader();
+          await routePublicUser(completedUser);
+          showToast("تم حفظ بيانات حسابك بنجاح");
+        }
       });
       return true;
     }
@@ -3813,6 +3785,12 @@ async function showDisputeDetail(id, box) {
             const googleFlow = localStorage.getItem("st_google_flow") === "1";
             const appUser = await activateSupabaseUser(nextSession.user);
             if (appUser) {
+              if (appUser.registration_contact_required) {
+                localStorage.removeItem("st_google_flow");
+                await handleGoogleSignedIn(nextSession.user, appUser);
+                renderHeader();
+                return;
+              }
               if (googleFlow) {
                 localStorage.removeItem("st_google_flow");
                 await handleGoogleSignedIn(nextSession.user, appUser);
@@ -3840,6 +3818,12 @@ async function showDisputeDetail(id, box) {
         if (!isAdminSession && session.user.email?.toLowerCase() !== ADMIN_EMAIL) {
           const appUser = await activateSupabaseUser(session.user);
           if (appUser) {
+            if (appUser.registration_contact_required) {
+              localStorage.removeItem("st_google_flow");
+              await handleGoogleSignedIn(session.user, appUser);
+              renderHeader();
+              return;
+            }
             const googleFlow = localStorage.getItem("st_google_flow") === "1";
             if (googleFlow) {
               localStorage.removeItem("st_google_flow");
@@ -4384,6 +4368,10 @@ async function showDisputeDetail(id, box) {
       } catch (e) { msg("تعذر تفعيل الإشعارات على هذا الجهاز."); }
     }
     function navigate(route, extra = {}) {
+      if (route === "dashboard" && currentUser()?.registration_contact_required) {
+        supabaseClient?.auth.getUser().then(result => handleGoogleSignedIn(result.data?.user, currentUser()));
+        return;
+      }
       if (route !== "provider" && route !== "explore") appState.womenSectionEntered = false;
       appState.route = route;
       Object.assign(appState, extra);
@@ -5735,7 +5723,7 @@ async function showDisputeDetail(id, box) {
                 </select>
                 <input name="district" list="dlDistricts" autocomplete="off" value="${esc(p.district)}" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الحي (اختر أو اكتب)" />
               </div>
-              <input name="contact_phone" value="${esc(p.contact_phone || user.phone_private || "")}" dir="ltr" inputmode="tel" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="رقم التواصل / واتساب بصيغة دولية" />
+              <input name="contact_phone" value="${esc(window.SudanesetouchProviderContact.businessPhone(p))}" dir="ltr" inputmode="tel" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="رقم التواصل / واتساب بصيغة دولية" />
               <input name="working_hours" value="${esc(p.working_hours || "")}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="أوقات العمل والمواعيد المتاحة" />
               <div class="space-y-2">
                 <span class="text-xs font-bold text-[#735447]">التخصصات</span>
@@ -6780,6 +6768,7 @@ function merchantDashboardView() {
               data: {
                 role, full_name: String(fd.get("full_name") || "").trim(),
                 phone: String(fd.get("phone") || "").trim(), country: String(fd.get("country") || ""),
+                country_code: String(fd.get("country_code") || ""), country_name: String(fd.get("country_name") || ""),
                 city: String(fd.get("city") || ""), district: String(fd.get("district") || "").trim(),
                 specialty: String(fd.get("specialty") || "").trim(), store_name: String(fd.get("store_name") || "").trim(),
                 referred_by: referredBy, registration_source: registrationSource,
@@ -6792,6 +6781,11 @@ function merchantDashboardView() {
           if (data.session && data.user) {
             const appUser = await activateSupabaseUser(data.user);
             if (!appUser) return showToast("تم إنشاء الحساب لكن تعذر تحميل ملفه. طبّقي migration profiles ثم حاولي الدخول.", "error");
+            if (appUser.registration_contact_required) {
+              closeModal();
+              await handleGoogleSignedIn(data.user, appUser);
+              return;
+            }
             await claimMerchantStoreOnce(appUser);
             closeModal();
             navigate("dashboard");
