@@ -1,0 +1,26 @@
+/* New Year 2027 homepage entry splash. */
+.st-ny-entry-overlay,.st-ny-entry-overlay *{box-sizing:border-box}
+.st-ny-entry-overlay{position:fixed;inset:0;z-index:99990;display:grid;place-items:center;overflow-y:auto;overflow-x:hidden;padding:max(14px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom));background:rgba(18,8,14,.58);direction:rtl;opacity:0;animation:st-ny-fade .42s ease-out forwards}
+.st-ny-entry-card{position:relative;isolation:isolate;width:min(100%,500px);max-height:100%;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px 24px 24px;border:1px solid rgba(226,190,120,.82);border-radius:25px;color:#fff7eb;text-align:center;background:radial-gradient(ellipse at 50% 0%,rgba(150,43,74,.55),transparent 58%),linear-gradient(132deg,#260b1c 0%,#4b102b 48%,#210918 100%);box-shadow:0 24px 80px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.1);transform:scale(.94);opacity:0;animation:st-ny-card-in .52s cubic-bezier(.2,.8,.2,1) .06s forwards}
+.st-ny-entry-close{position:absolute;top:9px;inset-inline-start:10px;z-index:3;display:grid;place-items:center;width:36px;height:36px;padding:0 0 3px;border:1px solid rgba(226,190,120,.58);border-radius:50%;color:#f7dfb0;background:rgba(255,255,255,.06);font:400 28px/1 "Cairo",sans-serif;cursor:pointer}
+.st-ny-entry-close:focus-visible,.st-ny-entry-button:focus-visible{outline:3px solid #fff0b0;outline-offset:3px}
+.st-ny-entry-logo{display:block;width:82px;height:82px;object-fit:contain;border-radius:18px;background:rgba(255,255,255,.96);padding:5px;box-shadow:0 5px 18px rgba(0,0,0,.2)}
+.st-ny-entry-eyebrow{margin:0;padding:5px 13px;border:1px solid rgba(226,190,120,.55);border-radius:999px;color:#f5dba7;background:rgba(255,255,255,.06);font:800 12px/1.5 "Cairo",sans-serif}
+.st-ny-entry-title{position:relative;isolation:isolate;margin:0;color:#ffc52e;-webkit-text-fill-color:#ffc52e;font:900 clamp(25px,5.2vw,36px)/1.22 "Amiri","Cairo",serif;text-shadow:none;filter:drop-shadow(0 0 10px rgba(255,171,18,1)) drop-shadow(0 0 22px rgba(255,190,28,.92))}
+.st-ny-entry-title:after{content:attr(data-text);position:absolute;inset:0;color:transparent;-webkit-text-fill-color:transparent;background:linear-gradient(110deg,transparent 0%,transparent 42%,rgba(255,250,208,.16) 46%,#fffbdc 49%,#fff 50%,#fff0a0 53%,rgba(255,244,177,.12) 57%,transparent 62%,transparent 100%);background-size:260% 100%;background-position:0 50%;background-clip:text;-webkit-background-clip:text;pointer-events:none;animation:st-ny-shimmer 1.9s ease-in-out .72s 1 both}
+.st-ny-entry-art{display:flex;align-items:center;justify-content:center;width:min(100%,400px);min-height:122px;gap:0}
+.st-ny-entry-art-item{display:flex;align-items:center;justify-content:center;min-width:0;height:122px}
+.st-ny-entry-santa{flex:0 1 36%}.st-ny-entry-sleigh{flex:0 1 64%}
+.st-ny-entry-art img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 13px rgba(0,0,0,.25))}
+.st-ny-entry-santa img{max-width:145px}.st-ny-entry-sleigh img{max-width:255px}.st-ny-entry-art-empty{display:none}
+.st-ny-entry-actions{display:flex;width:100%;gap:10px}
+.st-ny-entry-button{flex:1 1 0;min-width:0;min-height:48px;padding:11px 10px;border-radius:13px;font:800 14px/1.35 "Cairo",sans-serif;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+.st-ny-entry-button:active{transform:translateY(1px)}
+.st-ny-entry-primary{border:1px solid #f4c85a;color:#4b102b;background:linear-gradient(135deg,#ffe49a,#eab64d 55%,#ffd978);box-shadow:0 5px 18px rgba(235,183,75,.22),inset 0 1px 0 rgba(255,255,255,.65)}
+.st-ny-entry-secondary{border:1px solid #e8c77d;color:#ffe8b5;background:rgba(255,255,255,.045)}
+.st-ny-entry-button:hover{box-shadow:0 7px 22px rgba(255,199,75,.26)}
+.st-ny-entry-closing{animation:st-ny-fade-out .18s ease-in forwards}
+@keyframes st-ny-fade{to{opacity:1}}@keyframes st-ny-card-in{to{opacity:1;transform:scale(1)}}@keyframes st-ny-shimmer{0%{background-position:0 50%;opacity:0}12%{opacity:1}78%{background-position:100% 50%;opacity:1}100%{background-position:100% 50%;opacity:0}}@keyframes st-ny-fade-out{to{opacity:0;visibility:hidden}}
+@media(max-width:480px){.st-ny-entry-card{width:min(100%,420px);gap:10px;padding:25px 16px 18px;border-radius:21px}.st-ny-entry-logo{width:70px;height:70px}.st-ny-entry-title{font-size:clamp(24px,7vw,30px)}.st-ny-entry-art,.st-ny-entry-art-item{min-height:104px;height:104px}.st-ny-entry-santa img{max-width:112px}.st-ny-entry-sleigh img{max-width:205px}.st-ny-entry-button{min-height:46px;font-size:13px}}
+@media(max-width:350px){.st-ny-entry-card{gap:8px;padding:23px 12px 15px}.st-ny-entry-logo{width:62px;height:62px}.st-ny-entry-title{font-size:24px}.st-ny-entry-art,.st-ny-entry-art-item{min-height:92px;height:92px}.st-ny-entry-santa img{max-width:96px}.st-ny-entry-sleigh img{max-width:176px}.st-ny-entry-actions{gap:7px}.st-ny-entry-button{padding-inline:6px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){.st-ny-entry-overlay,.st-ny-entry-card,.st-ny-entry-title:after,.st-ny-entry-closing{animation:none!important}.st-ny-entry-overlay{opacity:1}.st-ny-entry-card{opacity:1;transform:none}.st-ny-entry-title:after{display:none}.st-ny-entry-button{transition:none}}
