@@ -245,7 +245,7 @@ test("browser: desktop registration errors remain under country and city and cit
     assert.equal(await page.evaluate(() => document.activeElement.id), "regCityInput");
     await page.locator("form button[type=submit]").click();
     for (const selector of ["#regCountrySelect", "#regCityInput"]) await assertFieldErrorIsContainedAndBelow(page, selector);
-    await page.screenshot({ path: path.join(resultsDir, "registration-desktop.png"), fullPage: true });
+    await page.screenshot({ path: path.join(resultsDir, "registration-desktop.png"), fullPage: false });
     await page.locator("#regCountrySelect").selectOption("SD");
     await page.locator("#regCityInput").fill("Omdurman");
     assert.equal(await page.locator("#regCityInput").inputValue(), "Omdurman");
