@@ -280,7 +280,7 @@
 
   if (document.readyState === "loading") {
     if (isHomeRoute() && Date.now() >= C.start && Date.now() < C.end && !seenToday() && !hasActiveUser() && !authFlowMarked() && !getIntent()) {
-      document.body.style.visibility = "hidden";
+      if (document.body) document.body.style.visibility = "hidden";
     }
     document.addEventListener("DOMContentLoaded", init, { once: true });
   } else init();
