@@ -160,6 +160,9 @@
 
     if (!isSupportedRoute()) {
       removeBanner();
+      stopTimer("tick");
+      stopTimer("start");
+      stopTimer("end");
       return;
     }
 
@@ -193,7 +196,8 @@
       endTimer = window.setTimeout(queueRender, Math.max(0, endsAt.getTime() - now.getTime() + 50));
     }
 
-    if (preview || (now.getTime() >= startsAt.getTime() && now.getTime() < countdownAt.getTime())) {
+    if ((preview && now.getTime() < countdownAt.getTime()) ||
+        (!preview && now.getTime() >= startsAt.getTime() && now.getTime() < countdownAt.getTime())) {
       if (tickTimer === null) {
         tickTimer = window.setInterval(function () {
           var current = new Date();
