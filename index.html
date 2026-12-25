@@ -3569,7 +3569,7 @@ async function showDisputeDetail(id, box) {
       if (!authUser || !authUser.email || !supabaseClient) return false;
       const { data: profile, error } = await supabaseClient
         .from("profiles")
-        .select("*")
+        .select("id, email, full_name, account_type, city, district, created_at, updated_at, specialty, approval_status, country_code, country_name, account_status, registration_source, last_login_at, referred_by, profile_completed, years_experience, service_description, documents, role, scope_country, scope_city, is_active, scope_region, permissions, country, region, last_seen_at, registration_contact_required")
         .eq("id", authUser.id)
         .maybeSingle();
       if (error || !profile) {
