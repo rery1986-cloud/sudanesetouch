@@ -48,7 +48,7 @@ test("Google completion calls the server and is driven by durable profile state"
 test("private registration phone is read through owner RPC, not profile SELECT", () => {
   assert.match(index, /rpc\("get_my_private_contact"\)/);
   assert.match(migration, /REVOKE SELECT ON public\.profiles FROM authenticated/);
-  assert.match(migration, /a\.attname <> 'phone_private'/);
+  assert.match(migration, /a\.attname NOT IN \('phone', 'phone_private'\)/);
   assert.match(migration, /CREATE OR REPLACE FUNCTION public\.get_my_private_contact\(\)/);
   assert.match(migration, /IF NOT private\.is_platform_admin\(\) THEN RAISE EXCEPTION 'not allowed'/);
 });
