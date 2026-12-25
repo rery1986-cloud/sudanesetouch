@@ -212,8 +212,8 @@
           '<img class="st-ny-fullscreen__sleigh" src="' + C.sleigh + '" alt="">' +
         '</div>' +
         '<div class="st-ny-fullscreen__actions">' +
-          '<button class="st-ny-fullscreen__button st-ny-fullscreen__button--gold" type="button" data-ny-intent="offer">نزّل عرضك</button>' +
-          '<button class="st-ny-fullscreen__button st-ny-fullscreen__button--outline" type="button" data-ny-intent="product">نزّل منتجاتك</button>' +
+          '<button class="st-ny-fullscreen__button st-ny-fullscreen__button--gold" type="button" data-ny-intent="offer">نزّل عروضك</button>' +
+          '<button class="st-ny-fullscreen__button st-ny-fullscreen__button--outline" type="button" data-ny-browse-offers>تصفح العروض</button>' +
         '</div>' +
         '<button class="st-ny-fullscreen__login" type="button" data-ny-login>تسجيل الدخول</button>' +
       '</div>';
@@ -256,6 +256,17 @@
       button.addEventListener("click", function () { begin(button.dataset.nyIntent); });
     });
     overlay.querySelector("[data-ny-login]").addEventListener("click", function () { begin("offer"); });
+    overlay.querySelector("[data-ny-browse-offers]").addEventListener("click", function () {
+      markSeen();
+      overlay.classList.add("st-ny-fullscreen__closing");
+      window.setTimeout(function () {
+        overlay.remove();
+        document.body.style.overflow = "";
+        document.body.style.visibility = "";
+        discardWelcome();
+        location.assign("/offers");
+      }, 430);
+    });
     document.body.style.overflow = "hidden";
     document.body.style.visibility = "";
     document.documentElement.classList.remove("st-ny-fullscreen-preparing");
