@@ -27,6 +27,8 @@
     capture();
     return release;
   }
+  // Install before DOMContentLoaded so the legacy welcome handler cannot paint over the seasonal splash.
+  if(home()&&Date.now()>=C.start&&Date.now()<C.end&&!closed())welcomeGate=gateWelcome();
   function mount(){
     if(!home()||closed()||document.querySelector(".st-ny-entry-overlay"))return;
     var o=document.createElement("div");o.className="st-ny-entry-overlay";o.dir="rtl";o.lang="ar";o.innerHTML=
@@ -48,7 +50,14 @@
   }
   function consume(){
     var a;try{a=sessionStorage.getItem(C.intent);}catch(e){return;}if(!a)return;
-    var done=false,observer=null;
+    var done=false,observer=null,authSubscription=null;
+    function cleanup(){
+      if(observer)observer.disconnect();
+      window.removeEventListener("pageshow",apply);
+      window.removeEventListener("popstate",apply);
+      window.removeEventListener("hashchange",apply);
+      if(authSubscription&&authSubscription.unsubscribe)authSubscription.unsubscribe();
+    }
     function apply(){
       if(done||location.pathname!=="/dashboard")return false;
       var ad=document.getElementById("merchantAddAdForm"),type=document.getElementById("mAdType"),product=document.getElementById("prodAddForm");
@@ -56,14 +65,24 @@
       else if(a==="product"&&product){var name=product.querySelector('input[name="name"]');if(name)name.focus({preventScroll:true});}
       else return false;
       done=true;try{sessionStorage.removeItem(C.intent);}catch(e){}
-      if(observer)observer.disconnect();return true;
+      cleanup();return true;
     }
     if(apply())return;
     if(typeof MutationObserver!=="undefined"){
       observer=new MutationObserver(apply);
       observer.observe(document.body,{childList:true,subtree:true});
     }
+    window.addEventListener("pageshow",apply);
+    window.addEventListener("popstate",apply);
+    window.addEventListener("hashchange",apply);
+    try{
+      if(window.supabaseClient&&supabaseClient.auth&&supabaseClient.auth.onAuthStateChange){
+        var subscription=supabaseClient.auth.onAuthStateChange(function(){apply();});
+        authSubscription=subscription&&subscription.data&&subscription.data.subscription;
+      }
+    }catch(e){}
+    // No expiry timer: the session intent remains until its matching form is actually ready.
   }
-  function init(){consume();if(!home())return;var now=Date.now();if(now<C.start||now>=C.end||closed())return;welcomeGate=gateWelcome();styles(function(){mount();if(!document.querySelector(".st-ny-entry-overlay")&&welcomeGate){welcomeGate();welcomeGate=null;}},function(){if(welcomeGate){welcomeGate();welcomeGate=null;}});}
+  function init(){consume();if(!home())return;var now=Date.now();if(now<C.start||now>=C.end||closed())return;styles(function(){mount();if(!document.querySelector(".st-ny-entry-overlay")&&welcomeGate){welcomeGate();welcomeGate=null;}},function(){if(welcomeGate){welcomeGate();welcomeGate=null;}});}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
