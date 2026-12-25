@@ -59,6 +59,16 @@
   }
   function hasActiveUser() { return hasSupabaseSession() || hasLocalAppUser(); }
 
+  // Hide the parsed page before first paint when the seasonal full-screen entry is eligible.
+  var earlyEligible = isHomeRoute() && Date.now() >= C.start && Date.now() < C.end &&
+    !seenToday() && !hasActiveUser() && !authFlowMarked() && !getIntent();
+  if (earlyEligible) {
+    document.documentElement.classList.add("st-ny-fullscreen-preparing");
+    var earlyHideStyle = document.createElement("style");
+    earlyHideStyle.textContent = ".st-ny-fullscreen-preparing body{visibility:hidden!important}";
+    document.head.appendChild(earlyHideStyle);
+  }
+
   var welcomeGate = null;
   function installWelcomeGate() {
     if (welcomeGate || !document.body) return;
@@ -172,6 +182,7 @@
     link.onerror = function () {
       console.error("New Year full-screen entry stylesheet failed to load");
       document.body.style.visibility = "";
+      document.documentElement.classList.remove("st-ny-fullscreen-preparing");
       releaseWelcome();
     };
     document.head.appendChild(link);
@@ -180,6 +191,7 @@
   function mount() {
     if (!isHomeRoute() || seenToday() || hasActiveUser() || authFlowMarked() || getIntent()) {
       document.body.style.visibility = "";
+      document.documentElement.classList.remove("st-ny-fullscreen-preparing");
       return;
     }
     var overlay = document.createElement("section");
@@ -246,6 +258,7 @@
     overlay.querySelector("[data-ny-login]").addEventListener("click", function () { begin("offer"); });
     document.body.style.overflow = "hidden";
     document.body.style.visibility = "";
+    document.documentElement.classList.remove("st-ny-fullscreen-preparing");
     document.body.appendChild(overlay);
     overlay.querySelector(".st-ny-fullscreen__close").focus({ preventScroll: true });
     watchHandoff();
