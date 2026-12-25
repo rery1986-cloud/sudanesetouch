@@ -192,6 +192,7 @@ BEGIN
          city = city_value,
          account_type = CASE WHEN type_value = 'provider' THEN 'service_provider' ELSE type_value END,
          role = type_value,
+         approval_status = CASE WHEN type_value IN ('provider','merchant') THEN 'pending' ELSE 'approved' END,
          profile_completed = true,
          registration_contact_required = false,
          updated_at = now()
