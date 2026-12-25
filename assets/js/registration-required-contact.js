@@ -269,8 +269,9 @@
     }, true);
   }
   function renderGoogleCompletion({ countries, appUser, allowRoleSelection, openModal, closeModal, supabaseClient, onComplete }) {
+    if (document.getElementById("stGoogleCompletion")) return;
     const roleButtons = allowRoleSelection ? `
-      <div class="st-google-role-group" role="group" aria-label="نوع الحساب">
+      <div class="st-google-role-group" role="group" aria-label="نوع الحساب" aria-describedby="stGoogleRoleError">
         <p class="st-contact-label">نوع الحساب</p>
         <div class="grid grid-cols-3 gap-2">
           <button type="button" data-st-role="client" aria-pressed="false" class="px-2 py-2 rounded-xl bg-[#EFE0C3] text-[#4A332A] font-bold text-sm">عميل</button>
@@ -340,16 +341,21 @@
     };
     form.addEventListener("submit", async event => {
       event.preventDefault();
+      const valid = await validateForm(form);
       if (allowRoleSelection && !selectedRole) {
         roleError.hidden = false;
-        document.querySelector(".st-google-role-group")?.scrollIntoView({ block: "center", behavior: "smooth" });
+        const group = document.querySelector(".st-google-role-group");
+        group?.setAttribute("aria-invalid", "true");
+        group?.scrollIntoView({ block: "center", behavior: "smooth" });
+        group?.querySelector("button")?.focus({ preventScroll: true });
+        return;
       }
-      const valid = await validateForm(form);
-      if (!valid || (allowRoleSelection && !selectedRole)) return;
+      if (!valid) return;
       const button = form.querySelector('button[type="submit"]');
       button.disabled = true;
       saveError.hidden = true;
       const selectedCountry = countries.find(item => item.code === country.value);
+      let serverSaved = false;
       try {
         const result = await supabaseClient.rpc("complete_my_registration", {
           p_phone: phone.value,
@@ -359,16 +365,19 @@
           p_account_type: allowRoleSelection ? selectedRole : null
         });
         if (result.error) throw result.error;
+        serverSaved = true;
         const { data: userResult, error: userError } = await supabaseClient.auth.getUser();
         if (userError || !userResult?.user) throw userError || new Error("تعذر تحميل الحساب بعد الحفظ");
         await onComplete(userResult.user);
       } catch (error) {
         saveError.hidden = false;
         const message = String(error?.message || "");
-        saveError.textContent = /invalid international mobile/i.test(message) ? "رقم الجوال غير صحيح، أدخل رقماً دولياً صالحاً." :
-          /country is required/i.test(message) ? "اختر الدولة." :
-          /city is required/i.test(message) ? "اكتب اسم المدينة." :
-          "تعذر حفظ البيانات على الخادم. راجع الحقول وحاول مجدداً.";
+        saveError.textContent = serverSaved
+          ? "تم حفظ بياناتك على الخادم، لكن تعذر فتح لوحة الحساب. حدّث الصفحة للمتابعة."
+          : /invalid international mobile/i.test(message) ? "رقم الجوال غير صحيح، أدخل رقماً دولياً صالحاً."
+          : /country is required/i.test(message) ? "اختر الدولة."
+          : /city is required/i.test(message) ? "اكتب اسم المدينة."
+          : "تعذر حفظ البيانات على الخادم. راجع الحقول وحاول مجدداً.";
         button.disabled = false;
       }
     });
