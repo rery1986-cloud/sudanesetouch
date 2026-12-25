@@ -10,3 +10,9 @@
 #regCityInput:not([hidden]):not(.hidden),
 #stGoogleCity:not([hidden]):not(.hidden){display:block!important;visibility:visible!important;opacity:1!important;min-width:0;width:100%}
 #regCityInput:focus-visible,#stGoogleCity:focus-visible{outline:2px solid #6D1A36;outline-offset:2px}
+
+/* Keep each country/city label, input and validation message in its own grid cell. */
+.st-contact-field{display:flex;flex-direction:column;align-items:stretch;min-width:0;width:100%;gap:0}
+.st-contact-field>.st-contact-label{order:0}
+.st-contact-field>input,.st-contact-field>select{order:1;min-width:0;width:100%}
+.st-contact-field>.st-contact-error{order:2;width:100%;margin-inline:0}
