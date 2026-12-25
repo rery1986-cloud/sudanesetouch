@@ -591,26 +591,46 @@
   }
 }
 
-/* Gentle greeting motion — store seasonal banner only; no new image assets. */
+/* Cheerful Santa dance — store seasonal banner only; no additional image assets. */
 .st-season-banner.st-season-store-touch .st-season-store-santa img {
-  transform-origin: 48% 82%;
-  animation: st-season-store-santa-greet 3.8s ease-in-out infinite;
+  transform-origin: 50% 82%;
+  animation: st-season-store-santa-dance 9.2s cubic-bezier(.42, 0, .24, 1) infinite;
   will-change: transform;
 }
-@keyframes st-season-store-santa-greet {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  18% { transform: translate3d(0, -2px, 0) rotate(-1.15deg) scale(1.006); }
-  36% { transform: translate3d(0, 0, 0) rotate(1.25deg) scale(1); }
-  54% { transform: translate3d(0, -1px, 0) rotate(-.85deg) scale(1.004); }
-  72% { transform: translate3d(0, 0, 0) rotate(.65deg) scale(1); }
+@keyframes st-season-store-santa-dance {
+  /* Energetic side-to-side greeting / waving gesture. */
+  0%, 5%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  8% { transform: translate3d(5px, -3px, 0) rotate(-8deg) scale(1.015); }
+  12% { transform: translate3d(-4px, -1px, 0) rotate(8deg) scale(1.01); }
+  16% { transform: translate3d(5px, -2px, 0) rotate(-7deg) scale(1.015); }
+  20% { transform: translate3d(-3px, 0, 0) rotate(6deg) scale(1.008); }
+  /* A small, soft jump with a cushioned landing. */
+  27% { transform: translate3d(0, -17px, 0) rotate(-2deg) scale(1.035, 1.045); }
+  31% { transform: translate3d(0, 2px, 0) rotate(1deg) scale(1.035, .965); }
+  35% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  /* One smooth full turn, spaced well apart from the greeting. */
+  43% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  49% { transform: translate3d(0, -3px, 0) rotate(90deg) scale(1.015); }
+  55% { transform: translate3d(0, -5px, 0) rotate(180deg) scale(1.02); }
+  61% { transform: translate3d(0, -3px, 0) rotate(270deg) scale(1.015); }
+  67% { transform: translate3d(0, 0, 0) rotate(360deg) scale(1); }
+  /* Finish with a light dance sway before repeating. */
+  75% { transform: translate3d(-5px, -2px, 0) rotate(5deg) scale(1.01); }
+  83% { transform: translate3d(4px, 0, 0) rotate(-5deg) scale(1.01); }
+  91% { transform: translate3d(-2px, -2px, 0) rotate(2deg) scale(1.005); }
 }
 .st-season-banner.st-season-store-touch .st-season-store-sleigh img {
-  animation: st-season-store-sleigh-drift 6.4s ease-in-out infinite;
+  animation: st-season-store-sleigh-drift 6.4s cubic-bezier(.42, 0, .24, 1) infinite;
   will-change: transform;
 }
 @keyframes st-season-store-sleigh-drift {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  50% { transform: translate3d(0, -3px, 0) rotate(.45deg); }
+  50% { transform: translate3d(0, -4px, 0) rotate(.6deg); }
+}
+@media (max-width: 680px) {
+  .st-season-banner.st-season-store-touch .st-season-store-santa img {
+    animation-duration: 10.4s;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .st-season-banner.st-season-store-touch .st-season-store-santa img,
