@@ -87,6 +87,8 @@ async function assertFieldErrorIsContainedAndBelow(page, fieldSelector) {
     const errorRect = error.getBoundingClientRect();
     return {
       contained: error.parentElement === wrapper && label.parentElement === wrapper,
+      labelAssociated: label.htmlFor === field.id,
+      errorAssociated: (field.getAttribute("aria-describedby") || "").split(/\\s+/).includes(error.id),
       labelAbove: labelRect.bottom <= fieldRect.top + 1,
       errorBelow: errorRect.top >= fieldRect.bottom - 1,
       fieldWidth: fieldRect.width,
@@ -95,6 +97,8 @@ async function assertFieldErrorIsContainedAndBelow(page, fieldSelector) {
     };
   });
   assert.equal(result.contained, true, fieldSelector + " label/error must share its field wrapper");
+  assert.equal(result.labelAssociated, true, fieldSelector + " label must target its input");
+  assert.equal(result.errorAssociated, true, fieldSelector + " input must reference its error via aria-describedby");
   assert.equal(result.labelAbove, true, fieldSelector + " label must be above its input");
   assert.equal(result.errorBelow, true, fieldSelector + " error must be below its input");
   assert.ok(result.fieldWidth > 0 && result.errorWidth > 0 && result.wrapperWidth >= result.fieldWidth);
@@ -196,11 +200,13 @@ test("browser: Google completion UI positions country/city errors and simulates 
         const label = field.parentElement.querySelector("label.st-contact-label");
         return {
           contained: !!error && error.parentElement === field.parentElement && label?.parentElement === field.parentElement,
+          labelAssociated: label?.htmlFor === field.id,
+          errorAssociated: (field.getAttribute("aria-describedby") || "").split(/\\s+/).includes(error?.id),
           labelAbove: label.getBoundingClientRect().bottom <= field.getBoundingClientRect().top + 1,
           errorBelow: error.getBoundingClientRect().top >= field.getBoundingClientRect().bottom - 1
         };
       });
-      assert.deepEqual(geometry, { contained: true, labelAbove: true, errorBelow: true });
+      assert.deepEqual(geometry, { contained: true, labelAssociated: true, errorAssociated: true, labelAbove: true, errorBelow: true });
     }
     assert.equal(await page.locator("#stGoogleCompletionForm .st-contact-error:not([hidden])").count(), 3);
     await page.waitForFunction(() => document.activeElement.id === "stGooglePhone");
