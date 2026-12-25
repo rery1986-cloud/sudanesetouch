@@ -226,7 +226,7 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
-  SELECT p.phone_private
+  SELECT coalesce(p.phone_private, p.phone)
     FROM public.profiles p
    WHERE p.id = (SELECT auth.uid());
 $function$;
@@ -241,14 +241,14 @@ DECLARE
   readable_columns text;
 BEGIN
   EXECUTE 'REVOKE SELECT ON public.profiles FROM authenticated';
-  EXECUTE 'REVOKE SELECT (phone_private) ON public.profiles FROM authenticated';
+  EXECUTE 'REVOKE SELECT (phone, phone_private) ON public.profiles FROM authenticated';
   SELECT string_agg(format('%I', a.attname), ', ' ORDER BY a.attnum)
     INTO readable_columns
     FROM pg_attribute a
    WHERE a.attrelid = 'public.profiles'::regclass
      AND a.attnum > 0
      AND NOT a.attisdropped
-     AND a.attname <> 'phone_private';
+     AND a.attname NOT IN ('phone', 'phone_private');
   IF readable_columns IS NOT NULL THEN
     EXECUTE 'GRANT SELECT (' || readable_columns || ') ON public.profiles TO authenticated';
   END IF;
