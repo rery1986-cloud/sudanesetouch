@@ -88,7 +88,7 @@ async function assertFieldErrorIsContainedAndBelow(page, fieldSelector) {
     return {
       contained: error.parentElement === wrapper && label.parentElement === wrapper,
       labelAssociated: label.htmlFor === field.id,
-      errorAssociated: (field.getAttribute("aria-describedby") || "").split(/\\s+/).includes(error.id),
+      errorAssociated: (field.getAttribute("aria-describedby") || "").split(/\s+/).includes(error.id),
       labelAbove: labelRect.bottom <= fieldRect.top + 1,
       errorBelow: errorRect.top >= fieldRect.bottom - 1,
       fieldWidth: fieldRect.width,
@@ -201,7 +201,7 @@ test("browser: Google completion UI positions country/city errors and simulates 
         return {
           contained: !!error && error.parentElement === field.parentElement && label?.parentElement === field.parentElement,
           labelAssociated: label?.htmlFor === field.id,
-          errorAssociated: (field.getAttribute("aria-describedby") || "").split(/\\s+/).includes(error?.id),
+          errorAssociated: (field.getAttribute("aria-describedby") || "").split(/\s+/).includes(error?.id),
           labelAbove: label.getBoundingClientRect().bottom <= field.getBoundingClientRect().top + 1,
           errorBelow: error.getBoundingClientRect().top >= field.getBoundingClientRect().bottom - 1
         };
