@@ -532,3 +532,61 @@
     max-height: 98px;
   }
 }
+
+/* Realistic glossy balloons — scoped to the nine decorative balloons on store pages only. */
+.st-season-banner.st-season-store-touch .st-season-store-balloon {
+  --balloon-color: #d98caa;
+  background:
+    radial-gradient(ellipse 20% 34% at 27% 19%, rgba(255,255,255,.96) 0%, rgba(255,255,255,.62) 24%, rgba(255,255,255,0) 78%),
+    radial-gradient(ellipse 13% 25% at 69% 35%, rgba(255,255,255,.34) 0%, rgba(255,255,255,0) 82%),
+    radial-gradient(ellipse 60% 70% at 34% 26%, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 72%),
+    linear-gradient(112deg, color-mix(in srgb, var(--balloon-color) 72%, #fff 28%) 0%, var(--balloon-color) 42%, color-mix(in srgb, var(--balloon-color) 68%, #53243d 32%) 100%);
+  border: 1px solid rgba(255,255,255,.42);
+  box-shadow:
+    inset 3px 2px 5px rgba(255,255,255,.42),
+    inset -4px -5px 8px rgba(48,18,37,.22),
+    0 4px 7px rgba(0,0,0,.18);
+}
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b1,
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b4,
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b7 { --balloon-color: #d98caa; }
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b2,
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b5,
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b8 { --balloon-color: #e8c477; }
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b3,
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b6,
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b9 { --balloon-color: #8eb9ad; }
+.st-season-banner.st-season-store-touch .st-season-store-balloon::before {
+  left: 50%;
+  bottom: -51px;
+  width: 1px;
+  height: 52px;
+  background: linear-gradient(to bottom, rgba(255,246,230,.9), rgba(255,246,230,.46));
+  box-shadow: 0 0 1px rgba(255,255,255,.5);
+  transform: rotate(2deg);
+}
+.st-season-banner.st-season-store-touch .st-season-store-balloon::after {
+  left: calc(50% - 3px);
+  bottom: -5px;
+  width: 6px;
+  height: 7px;
+  border-radius: 1px 1px 3px 3px;
+  background: linear-gradient(135deg, rgba(255,255,255,.34), var(--balloon-color) 45%, color-mix(in srgb, var(--balloon-color) 60%, #442038 40%));
+  clip-path: polygon(0 0, 100% 0, 76% 65%, 50% 100%, 24% 65%);
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,.18));
+}
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b1 { rotate: -5deg; }
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b2 { rotate: 4deg; }
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b3 { rotate: -3deg; }
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b4 { rotate: 5deg; }
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b5 { rotate: -4deg; }
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b6 { rotate: 3deg; }
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b7 { rotate: -4deg; }
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b8 { rotate: 5deg; }
+.st-season-banner.st-season-store-touch .st-season-store-balloon.b9 { rotate: -2deg; }
+@media (max-width: 680px) {
+  .st-season-banner.st-season-store-touch .st-season-store-balloon::before {
+    bottom: -39px;
+    height: 40px;
+  }
+}
