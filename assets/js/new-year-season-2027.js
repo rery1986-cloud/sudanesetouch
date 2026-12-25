@@ -82,7 +82,7 @@
 
   function offersWaveLine(text) {
     return Array.from(text).map(function (character, index) {
-      return '<span class="st-season-offers-cta-letter" style="--letter-index:' + index + '" aria-hidden="true">' +
+      return '<span class="st-season-offers-cta-letter" data-letter="' + (character === " " ? " " : character) + '" style="--letter-index:' + index + '" aria-hidden="true">' +
         (character === " " ? "&nbsp;" : character) + '</span>';
     }).join("");
   }
