@@ -35,7 +35,7 @@ async function fixture(viewport) {
     </body></html>`);
   await page.evaluate(() => {
     window.libphonenumber = { parsePhoneNumberFromString(raw) {
-      return { number: raw, isValid: () => /^\\+[1-9][0-9]{7,14}$/.test(raw), getType: () => "MOBILE" };
+      return { number: raw, isValid: () => /^\+[1-9][0-9]{7,14}$/.test(raw), getType: () => "MOBILE" };
     }};
   });
   await page.addScriptTag({ path: registrationScript });
