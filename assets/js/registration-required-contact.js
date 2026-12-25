@@ -69,7 +69,14 @@
       label.className = "st-contact-label";
       label.textContent = labelText;
       label.htmlFor = field.id;
-      field.insertAdjacentElement("beforebegin", label);
+      if (field.name === "country" || field.name === "city") {
+        const group = document.createElement("div");
+        group.className = "st-contact-field";
+        field.parentNode.insertBefore(group, field);
+        group.append(label, field);
+      } else {
+        field.insertAdjacentElement("beforebegin", label);
+      }
     }
   }
   function countryName(select) {
