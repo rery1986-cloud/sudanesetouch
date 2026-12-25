@@ -1,0 +1,175 @@
+/* New Year 2027 seasonal banner — isolated stylesheet. */
+.st-season-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: min(100% - 24px, 1180px);
+  margin: 18px auto 24px;
+  border: 1px solid rgba(226, 190, 120, .58);
+  border-radius: 28px;
+  color: #fff7eb;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(150, 43, 74, .55), transparent 58%),
+    linear-gradient(132deg, #260b1c 0%, #4b102b 48%, #210918 100%);
+  box-shadow: 0 18px 48px rgba(43, 8, 26, .22), inset 0 1px 0 rgba(255,255,255,.12);
+}
+.st-season-banner::before,
+.st-season-banner::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 250px;
+  height: 250px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: .58;
+  background:
+    radial-gradient(circle, #ffe8a6 0 1.5px, transparent 2px),
+    radial-gradient(circle, #e8a4b7 0 1px, transparent 2px),
+    radial-gradient(circle, #fff 0 1px, transparent 2px);
+  background-size: 39px 39px, 57px 57px, 73px 73px;
+}
+.st-season-banner::before { top: -105px; right: 7%; }
+.st-season-banner::after { bottom: -130px; left: 8%; }
+.st-season-inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(260px, 2fr) minmax(110px, 1fr);
+  align-items: center;
+  gap: clamp(8px, 2vw, 24px);
+  min-height: 270px;
+  padding: clamp(18px, 3vw, 34px);
+}
+.st-season-copy { position: relative; z-index: 1; text-align: center; }
+.st-season-eyebrow {
+  margin: 0 0 2px;
+  color: #f3d9a1;
+  font-size: clamp(13px, 1.7vw, 17px);
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.st-season-year {
+  margin: 0;
+  color: #f6d58c;
+  font-family: "Amiri", "Cairo", serif;
+  font-size: clamp(64px, 10vw, 112px);
+  font-weight: 800;
+  line-height: .98;
+  text-shadow: 0 4px 0 rgba(103, 44, 37, .7), 0 0 32px rgba(255, 215, 132, .28);
+}
+.st-season-greeting {
+  margin: 8px 0 2px;
+  color: #fff8ed;
+  font-size: clamp(19px, 2.8vw, 28px);
+  font-weight: 900;
+}
+.st-season-welcome {
+  margin: 0;
+  color: #f3d9a1;
+  font-size: clamp(14px, 2vw, 19px);
+  font-weight: 800;
+}
+.st-season-count-wrap {
+  width: fit-content;
+  max-width: 100%;
+  margin: 18px auto 0;
+}
+.st-season-count-title {
+  margin: 0 0 8px;
+  color: #f6e8d0;
+  font-size: 12px;
+  font-weight: 700;
+}
+.st-season-countdown {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  direction: rtl;
+}
+.st-season-count-cell {
+  display: grid;
+  min-width: 55px;
+  padding: 7px 8px 6px;
+  border: 1px solid rgba(246, 213, 140, .45);
+  border-radius: 12px;
+  background: rgba(255, 248, 237, .09);
+  backdrop-filter: blur(6px);
+}
+.st-season-count-number {
+  color: #ffe3a2;
+  font-size: 22px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.st-season-count-label {
+  margin-top: 3px;
+  color: #f8e9d8;
+  font-size: 10px;
+  font-weight: 700;
+}
+.st-season-greeting-final {
+  padding: 10px 18px;
+  border: 1px solid rgba(246, 213, 140, .45);
+  border-radius: 14px;
+  background: rgba(255, 248, 237, .09);
+}
+.st-season-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 150px;
+}
+.st-season-art img {
+  display: block;
+  width: 100%;
+  max-width: 245px;
+  max-height: 225px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 18px rgba(0,0,0,.24));
+}
+.st-season-art-sleigh img { max-width: 275px; }
+.st-season-art-empty { min-height: 0; }
+.st-season-fireworks {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .45;
+  background:
+    radial-gradient(circle at 18% 24%, rgba(255, 218, 145, .85) 0 1px, transparent 2px),
+    radial-gradient(circle at 82% 18%, rgba(244, 170, 190, .8) 0 1px, transparent 2px),
+    radial-gradient(circle at 72% 80%, rgba(255, 232, 183, .8) 0 1px, transparent 2px);
+  background-size: 31px 31px, 43px 43px, 59px 59px;
+  animation: st-season-sparkle 8s linear infinite;
+}
+@keyframes st-season-sparkle {
+  0%, 100% { opacity: .28; }
+  50% { opacity: .58; }
+}
+@media (max-width: 680px) {
+  .st-season-banner { width: calc(100% - 20px); margin: 12px auto 18px; border-radius: 22px; }
+  .st-season-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 4px 10px;
+    min-height: 0;
+    padding: 20px 14px 18px;
+  }
+  .st-season-copy { grid-column: 1 / -1; grid-row: 1; }
+  .st-season-art { grid-row: 2; min-height: 92px; }
+  .st-season-art img { max-width: 145px; max-height: 120px; }
+  .st-season-art-sleigh img { max-width: 170px; }
+  .st-season-count-wrap { margin-top: 14px; }
+  .st-season-countdown { gap: 5px; }
+  .st-season-count-cell { min-width: 48px; padding: 6px 5px; }
+  .st-season-count-number { font-size: 19px; }
+  .st-season-count-label { font-size: 9px; }
+}
+@media (max-width: 360px) {
+  .st-season-count-cell { min-width: 43px; padding-inline: 3px; }
+  .st-season-count-number { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-season-fireworks { animation: none; }
+}
