@@ -233,7 +233,7 @@
   position: fixed;
   top: 126px;
   right: 12px;
-  z-index: 2;
+  z-index: 0;
   width: 68px;
   height: 82px;
   margin: 0;
@@ -335,6 +335,37 @@
     max-height: 43px;
   }
   .st-season-store-balloons {
+    transform: scale(.82);
+    transform-origin: top left;
+  }
+}
+
+/* On phones, keep the decoration in normal document flow above store content. */
+@media (max-width: 599px) {
+  .st-season-store-touch {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    display: block;
+    width: min(calc(100% - 24px), 1180px);
+    height: 54px;
+    margin: 8px auto 12px;
+    overflow: hidden;
+    opacity: 1;
+  }
+  .st-season-store-santa {
+    right: 4px;
+    bottom: 0;
+    width: 40px;
+    height: 46px;
+  }
+  .st-season-store-santa img {
+    max-width: 40px;
+    max-height: 46px;
+  }
+  .st-season-store-balloons {
+    top: 2px;
+    left: 8px;
     transform: scale(.82);
     transform-origin: top left;
   }
