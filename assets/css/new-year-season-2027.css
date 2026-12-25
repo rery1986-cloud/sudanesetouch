@@ -445,3 +445,57 @@
   .st-season-banner.st-season-store-touch .st-season-countdown { gap: 2px; }
   .st-season-banner.st-season-store-touch .st-season-count-cell { min-width: 27px; padding: 4px 2px; }
 }
+
+/* Store banner composition: Santa left, gift sleigh centered, message/countdown right.
+   Scoped exclusively to the store banner; homepage banner remains untouched. */
+.st-season-banner.st-season-store-touch .st-season-store-inner {
+  direction: ltr;
+  grid-template-areas: "santa sleigh copy";
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1.15fr) minmax(0, 1.25fr);
+  align-items: end;
+}
+.st-season-banner.st-season-store-touch .st-season-store-santa { grid-area: santa; }
+.st-season-banner.st-season-store-touch .st-season-store-sleigh { grid-area: sleigh; }
+.st-season-banner.st-season-store-touch .st-season-store-copy {
+  grid-area: copy;
+  direction: rtl;
+  text-align: center;
+}
+.st-season-banner.st-season-store-touch .st-season-store-santa img {
+  max-width: 245px;
+  max-height: 194px;
+}
+.st-season-banner.st-season-store-touch .st-season-store-sleigh img {
+  max-width: 345px;
+  max-height: 190px;
+}
+@media (max-width: 680px) {
+  .st-season-banner.st-season-store-touch .st-season-store-inner {
+    grid-template-areas: "santa sleigh copy";
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, 1.05fr);
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .st-season-banner.st-season-store-touch .st-season-store-santa img {
+    max-width: 124px;
+    max-height: 102px;
+  }
+  .st-season-banner.st-season-store-touch .st-season-store-sleigh img {
+    max-width: 158px;
+    max-height: 102px;
+  }
+}
+@media (max-width: 370px) {
+  .st-season-banner.st-season-store-touch .st-season-store-inner {
+    grid-template-areas: "santa sleigh copy";
+    grid-template-columns: minmax(0, .82fr) minmax(0, 1.05fr) minmax(0, 1.08fr);
+  }
+  .st-season-banner.st-season-store-touch .st-season-store-santa img {
+    max-width: 106px;
+    max-height: 82px;
+  }
+  .st-season-banner.st-season-store-touch .st-season-store-sleigh img {
+    max-width: 132px;
+    max-height: 82px;
+  }
+}
