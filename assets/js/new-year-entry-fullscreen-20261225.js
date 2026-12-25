@@ -32,7 +32,7 @@
   function isHomeRoute() {
     if (location.pathname !== "/") return false;
     var q = new URLSearchParams(location.search);
-    if (q.has("view")) return false;
+    if (["view", "code", "error", "error_description", "type", "auth", "login", "signup", "register"].some(function (key) { return q.has(key); })) return false;
     var h = location.hash || "";
     return !/(?:^|[&#?])(?:invite=|open_invite=|ref=|type=recovery|access_token=|refresh_token=)/i.test(h);
   }
