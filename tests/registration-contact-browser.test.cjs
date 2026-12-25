@@ -10,6 +10,21 @@ const registrationScript = path.join(root, "assets/js/registration-required-cont
 const providerScript = path.join(root, "assets/js/provider-contact-phone.js");
 const registrationCss = path.join(root, "assets/css/registration-required-contact.css");
 const resultsDir = path.join(root, "test-results");
+const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+function actualRegistrationFormMarkup() {
+  const modalSource = indexHtml.slice(indexHtml.indexOf("function showRegisterModal("));
+  const template = modalSource.match(/openModal\\(\\s*`([\\s\\S]*?)`\\s*\\);/);
+  assert.ok(template, "real registration modal template must exist in index.html");
+  const start = template[1].indexOf('<form id="regForm"');
+  const end = template[1].indexOf("</form>", start);
+  assert.ok(start >= 0 && end > start, "real registration form markup must exist");
+  return template[1].slice(start, end + "</form>".length)
+    .replace('${renderCountryOptions(db.selectedCountry || "SA", false)}',
+      '<option value="">اختر الدولة</option><option value="US">أمريكا</option><option value="SD">السودان</option>')
+    .replace('${renderCityOptions(db.selectedCountry || "SA", db.selectedCity, false)}',
+      '<option value="">اختر المدينة</option><option value="New York">New York</option><option value="Khartoum">Khartoum</option><option value="كل المدن">كل المدن</option>');
+}
+const registrationFormMarkup = actualRegistrationFormMarkup();
 fs.mkdirSync(resultsDir, { recursive: true });
 
 async function fixture(viewport) {
@@ -32,34 +47,25 @@ async function fixture(viewport) {
       </style></head><body><main id="fixture"></main><div id="modalRoot" class="hidden"><div id="modalContent"></div></div></body></html>`);
     await page.evaluate(() => {
       window.libphonenumber = { parsePhoneNumberFromString(raw) {
-        return { number: raw, isValid: () => /^\+[1-9][0-9]{7,14}$/.test(raw), getType: () => "MOBILE" };
+        return { number: raw, isValid: () => /^\\+[1-9][0-9]{7,14}$/.test(raw), getType: () => "MOBILE" };
       }};
+      window.__registrationObserverReady = new Promise(resolve => {
+        document.addEventListener("st-registration-observer-ready", resolve, { once: true });
+      });
     });
-    // Match the page lifecycle: install the registration observer before the modal/form exists.
+    // The production module is loaded before the registration modal is opened.
+    // Wait for its MutationObserver-ready event before inserting the real form markup.
     await page.addScriptTag({ path: registrationScript });
+    await page.evaluate(() => window.__registrationObserverReady);
     await page.addStyleTag({ path: registrationCss });
-    await page.evaluate(() => {
+    await page.evaluate(markup => {
       const form = document.createElement("form");
       form.id = "regForm";
-      form.noValidate = true;
-      form.className = "space-y-3";
-      form.innerHTML = `
-        <select name="role" id="regRoleSelect" required><option value="client" selected>حساب عميل</option></select>
-        <input name="full_name" required placeholder="الاسم الكامل" />
-        <input name="email" type="text" inputmode="email" required placeholder="البريد الإلكتروني" />
-        <input name="phone" required placeholder="رقم الجوال" />
-        <div class="grid grid-cols-2 gap-2" id="regLocationGrid">
-          <select id="regCountrySelect" name="country" required class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm font-semibold"><option value="">اختر الدولة</option><option value="US">أمريكا</option><option value="SD">السودان</option></select>
-          <select id="regCitySelect" name="city" class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm" required><option value="">اختر المدينة</option><option value="New York">New York</option><option value="Khartoum">Khartoum</option><option value="كل المدن">كل المدن</option></select>
-        </div>
-        <input name="password" type="password" required minlength="6" />
-        <input name="confirm_password" type="password" required minlength="6" />
-        <label><input name="accept_terms" type="checkbox" value="1" required /> أوافق على الشروط</label>
-        <button type="submit">إنشاء الحساب</button>`;
+      form.innerHTML = markup;
       window.__originalSubmit = 0;
       form.addEventListener("submit", () => { window.__originalSubmit += 1; });
       document.querySelector("#fixture").appendChild(form);
-    });
+    }, registrationFormMarkup);
     await page.waitForSelector("#regCityInput");
     return { browser, page };
   } catch (error) {
@@ -112,6 +118,7 @@ test("browser: mobile real registration grid keeps field errors in their own col
     assert.equal(initial.legacyName, "");
     assert.equal(initial.gridColumns.split(" ").length, 2);
 
+    await page.locator('[name="role"]').selectOption("client");
     await page.locator('[name="full_name"]').fill("مستخدم اختبار");
     await page.locator('[name="email"]').fill("synthetic@example.test");
     await page.locator('[name="password"]').fill("test-pass-123");
@@ -236,6 +243,7 @@ test("browser: provider business phone never falls back to private registration 
 test("browser: desktop registration errors remain under country and city and city is keyboard reachable", async () => {
   const { browser, page } = await fixture({ width: 1440, height: 900 });
   try {
+    await page.locator('[name="role"]').selectOption("client");
     await page.locator('[name="full_name"]').fill("Desktop Tester");
     await page.locator('[name="email"]').fill("desktop@example.test");
     await page.locator('[name="password"]').fill("test-pass-123");
