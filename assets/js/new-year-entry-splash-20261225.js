@@ -27,12 +27,25 @@
     document.body.appendChild(o);o.querySelector(".st-ny-entry-close").focus({preventScroll:true});
   }
   function consume(){
-    if(location.pathname!=="/dashboard")return;var a;try{a=sessionStorage.getItem(C.intent);}catch(e){return;}if(!a)return;
-    var n=0,t=setInterval(function(){n++;var f=document.getElementById("merchantAddAdForm"),s=document.getElementById("mAdType");
-      if(a==="offer"&&f&&s){s.value="general";sessionStorage.removeItem(C.intent);clearInterval(t);}
-      else if(a==="product"&&document.getElementById("prodAddForm")){sessionStorage.removeItem(C.intent);clearInterval(t);}
-      else if(n>=100)clearInterval(t);
-    },250);
+    var a;try{a=sessionStorage.getItem(C.intent);}catch(e){return;}if(!a)return;
+    var done=false,observer=null,timer=null;
+    function apply(){
+      if(done||location.pathname!=="/dashboard")return false;
+      var ad=document.getElementById("merchantAddAdForm"),type=document.getElementById("mAdType"),product=document.getElementById("prodAddForm");
+      if(a==="offer"&&ad&&type){type.value="general";type.dispatchEvent(new Event("change",{bubbles:true}));}
+      else if(a==="product"&&product){var name=product.querySelector('input[name="name"]');if(name)name.focus({preventScroll:true});}
+      else return false;
+      done=true;try{sessionStorage.removeItem(C.intent);}catch(e){}
+      if(observer)observer.disconnect();if(timer)clearTimeout(timer);return true;
+    }
+    if(apply())return;
+    var root=document.getElementById("appMain")||document.body;
+    if(typeof MutationObserver!=="undefined"){
+      observer=new MutationObserver(apply);
+      observer.observe(root,{childList:true,subtree:true});
+    }
+    timer=setTimeout(function(){if(observer)observer.disconnect();},60000);
+    var attempts=0,interval=setInterval(function(){attempts++;if(apply()||attempts>=240)clearInterval(interval);},250);
   }
   function init(){consume();if(!home())return;var now=Date.now();if(now<C.start||now>=C.end||closed())return;styles(mount);}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
