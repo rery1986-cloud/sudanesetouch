@@ -270,6 +270,7 @@
       if (form) prepareRegisterForm(form);
     });
     observer.observe(document.body, { childList: true, subtree: true });
+    document.dispatchEvent(new Event("st-registration-observer-ready"));
     document.addEventListener("submit", event => {
       const form = event.target;
       if (!form || form.id !== "regForm" || form.dataset.stContactResubmit === "1") return;
