@@ -103,30 +103,40 @@
 
   function createBanner(now) {
     var banner = document.createElement("section");
+    var isOffers = window.location.pathname === "/offers";
     banner.id = "st-new-year-season-2027";
-    banner.className = "st-season-banner";
+    banner.className = "st-season-banner" + (isOffers ? " st-season-banner-compact" : "");
     banner.setAttribute("dir", "rtl");
     banner.setAttribute("lang", "ar");
-    banner.setAttribute("aria-label", "احتفال ليلة رأس السنة ٢٠٢٧");
+    banner.setAttribute("aria-label", isOffers ? "عروض نهاية السنة" : "احتفال ليلة رأس السنة ٢٠٢٧");
 
-    banner.innerHTML =
-      '<div class="st-season-fireworks" aria-hidden="true"></div>' +
-      '<div class="st-season-inner">' +
-        '<div class="st-season-art st-season-art-santa">' +
-          '<img src="' + config.assets.santa + '" alt="سانتا السوداني" loading="lazy" decoding="async">' +
-        '</div>' +
-        '<div class="st-season-copy">' +
-          '<p class="st-season-eyebrow">' + config.copy.eyebrow + '</p>' +
-          '<h2 class="st-season-year">٢٠٢٧</h2>' +
-          '<p class="st-season-greeting">' + config.copy.greeting + '</p>' +
-          '<p class="st-season-welcome">' + config.copy.welcome + '</p>' +
-          '<div class="st-season-count-wrap"><p class="st-season-count-title">' +
-            config.copy.countdownLabel + '</p><div data-season-countdown></div></div>' +
-        '</div>' +
-        '<div class="st-season-art st-season-art-sleigh">' +
-          '<img src="' + config.assets.sleigh + '" alt="زلاجة سانتا وهدايا رأس السنة" loading="lazy" decoding="async">' +
-        '</div>' +
-      '</div>';
+    if (isOffers) {
+      banner.innerHTML =
+        '<div class="st-season-compact-inner">' +
+          '<div class="st-season-art st-season-art-santa"><img src="' + config.assets.santa + '" alt="بابا نويل" loading="lazy" decoding="async"></div>' +
+          '<h2 class="st-season-compact-title">عروض نهاية السنة</h2>' +
+          '<div class="st-season-art st-season-art-sleigh"><img src="' + config.assets.sleigh + '" alt="عربة بابا نويل والهدايا" loading="lazy" decoding="async"></div>' +
+        '</div>';
+    } else {
+      banner.innerHTML =
+        '<div class="st-season-fireworks" aria-hidden="true"></div>' +
+        '<div class="st-season-inner">' +
+          '<div class="st-season-art st-season-art-santa">' +
+            '<img src="' + config.assets.santa + '" alt="سانتا السوداني" loading="lazy" decoding="async">' +
+          '</div>' +
+          '<div class="st-season-copy">' +
+            '<p class="st-season-eyebrow">' + config.copy.eyebrow + '</p>' +
+            '<h2 class="st-season-year">٢٠٢٧</h2>' +
+            '<p class="st-season-greeting">' + config.copy.greeting + '</p>' +
+            '<p class="st-season-welcome">' + config.copy.welcome + '</p>' +
+            '<div class="st-season-count-wrap"><p class="st-season-count-title">' +
+              config.copy.countdownLabel + '</p><div data-season-countdown></div></div>' +
+          '</div>' +
+          '<div class="st-season-art st-season-art-sleigh">' +
+            '<img src="' + config.assets.sleigh + '" alt="زلاجة سانتا وهدايا رأس السنة" loading="lazy" decoding="async">' +
+          '</div>' +
+        '</div>';
+    }
 
     attachImageFallbacks(banner);
     updateBanner(banner, now);
