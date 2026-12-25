@@ -16,7 +16,7 @@ async function fixture(viewport) {
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport });
-    await page.setContent(\`
+    await page.setContent(`
       <html lang="ar" dir="rtl"><head><style>
         body{font-family:Arial;margin:0;padding:24px}
         form{min-height:1200px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
@@ -27,7 +27,7 @@ async function fixture(viewport) {
         .st-contact-error{color:#b91c1c;font-weight:bold}
         .st-contact-field{min-width:0}
         @media(max-width:420px){body{padding:12px}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}}
-      </style></head><body><main id="fixture"></main></body></html>\`);
+      </style></head><body><main id="fixture"></main></body></html>`);
     await page.evaluate(() => {
       window.libphonenumber = { parsePhoneNumberFromString(raw) {
         return { number: raw, isValid: () => /^\+[1-9][0-9]{7,14}$/.test(raw), getType: () => "MOBILE" };
@@ -41,7 +41,7 @@ async function fixture(viewport) {
       form.id = "regForm";
       form.noValidate = true;
       form.className = "space-y-3";
-      form.innerHTML = \`
+      form.innerHTML = `
         <select name="role" id="regRoleSelect" required><option value="client" selected>حساب عميل</option></select>
         <input name="full_name" required placeholder="الاسم الكامل" />
         <input name="email" type="text" inputmode="email" required placeholder="البريد الإلكتروني" />
@@ -53,7 +53,7 @@ async function fixture(viewport) {
         <input name="password" type="password" required minlength="6" />
         <input name="confirm_password" type="password" required minlength="6" />
         <label><input name="accept_terms" type="checkbox" value="1" required /> أوافق على الشروط</label>
-        <button type="submit">إنشاء الحساب</button>\`;
+        <button type="submit">إنشاء الحساب</button>`;
       window.__originalSubmit = 0;
       form.addEventListener("submit", () => { window.__originalSubmit += 1; });
       document.querySelector("#fixture").appendChild(form);
@@ -116,23 +116,23 @@ test("browser: mobile real registration grid keeps field errors in their own col
     await page.locator('[name="confirm_password"]').fill("test-pass-123");
     await page.locator('[name="accept_terms"]').check();
 
-    await page.locator("[name="phone"]").focus();
+    await page.locator('[name="phone"]').focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement.id), "regCityInput");
 
     await page.locator("form button[type=submit]").click();
-    for (const selector of ["[name="phone"]", "#regCountrySelect", "#regCityInput"]) {
+    for (const selector of ['[name="phone"]', "#regCountrySelect", "#regCityInput"]) {
       await page.waitForSelector(selector + "[aria-invalid=true]");
       await assertFieldErrorIsContainedAndBelow(page, selector);
     }
     assert.equal(await page.locator("#regForm .st-contact-error").count(), 3);
     assert.equal(await page.evaluate(() => window.__originalSubmit), 0, "invalid submission must not reach original submit handler");
-    await page.waitForFunction(() => document.activeElement.id === "phone");
+    await page.waitForFunction(() => document.activeElement.name === "phone");
     await page.screenshot({ path: path.join(resultsDir, "registration-mobile.png"), fullPage: true });
 
-    await page.locator("[name="phone"]").fill("+12025550123");
-    assert.equal(await page.locator("[name="phone"]").getAttribute("aria-invalid"), null);
+    await page.locator('[name="phone"]').fill("+12025550123");
+    assert.equal(await page.locator('[name="phone"]').getAttribute("aria-invalid"), null);
     assert.equal(await page.locator("[name="phone"] + .st-contact-note").count(), 1);
     await page.locator("#regCountrySelect").selectOption("US");
     assert.equal(await page.locator("#regCountrySelect").getAttribute("aria-invalid"), null);
@@ -141,7 +141,7 @@ test("browser: mobile real registration grid keeps field errors in their own col
     assert.equal(await page.locator("#regCityInput").getAttribute("aria-invalid"), null);
     assert.equal(await page.locator('[name="full_name"]').inputValue(), "مستخدم اختبار");
     assert.equal(await page.locator('[name="email"]').inputValue(), "synthetic@example.test");
-    assert.equal(await page.locator("[name="phone"]").inputValue(), "+12025550123");
+    assert.equal(await page.locator('[name="phone"]').inputValue(), "+12025550123");
     assert.equal(await page.locator("#regCountrySelect").inputValue(), "US");
     assert.equal(await page.locator("#regCityInput").inputValue(), "Boston");
   } finally {
