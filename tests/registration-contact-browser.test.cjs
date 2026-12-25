@@ -33,7 +33,7 @@ async function fixture(viewport) {
         <button type="submit">متابعة</button>
       </form>
     </body></html>`);
-  await page.addInitScript(() => {
+  await page.evaluate(() => {
     window.libphonenumber = { parsePhoneNumberFromString(raw) {
       return { number: raw, isValid: () => /^\\+[1-9][0-9]{7,14}$/.test(raw), getType: () => "MOBILE" };
     }};
@@ -135,5 +135,17 @@ test("browser: provider business phone never falls back to private registration 
     assert.deepEqual(result.explicit, { contact_phone: "+12025550199" });
     assert.equal(JSON.stringify(result.empty.payload).includes(result.privateNumber), false);
     assert.equal(await page.locator("body").evaluate(el => getComputedStyle(el).width !== "0px"), true);
+  } finally { await browser.close(); }
+});
+
+test("browser: desktop registration city remains visible and keyboard reachable", async () => {
+  const { browser, page } = await fixture({ width: 1440, height: 900 });
+  try {
+    assert.equal(await page.locator("#regCityInput").evaluate(el => el.getClientRects().length > 0), true);
+    await page.locator("#regCityInput").focus();
+    assert.equal(await page.evaluate(() => document.activeElement.id), "regCityInput");
+    await page.locator("#country").selectOption("SD");
+    await page.locator("#regCityInput").fill("Omdurman");
+    assert.equal(await page.locator("#regCityInput").inputValue(), "Omdurman");
   } finally { await browser.close(); }
 });
