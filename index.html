@@ -7223,18 +7223,37 @@ function merchantDashboardView() {
         <h2 class="text-lg font-extrabold text-[#4A332A] mb-1">محادثة مع ${esc(title)}</h2>
         <p class="text-[11px] text-[#735447] mb-3">${staff ? "محادثة داخلية خاصة بفريق العمل." : "اتفقي هنا على الخدمة والسعر والتفاصيل. رقم الهاتف يظهر بعد تأكيد الحجز."}</p>
         <div id="chatMsgs" data-cid="${esc(cid)}" class="space-y-2 max-h-64 overflow-y-auto p-3 rounded-2xl bg-white border mb-3"><p class="text-xs text-[#735447] text-center">جارٍ التحميل...</p></div>
-        <form id="chatSendForm" class="flex gap-2">
+        <form id="chatSendForm" class="hidden gap-2" style="display:none">
           <input name="content" required maxlength="2000" autocomplete="off" placeholder="اكتب رسالتك..." class="flex-1 px-3 py-2 rounded-xl bg-white border text-sm" />
           <button type="submit" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">إرسال</button>
         </form>
       `);
       const box = document.getElementById("chatMsgs");
-      const r = await loadChatMessages(cid, false);
-      if (r.error) { box.textContent = "تعذر تحميل الرسائل: " + r.error.message; return; }
-      box.innerHTML = "";
-      if (!r.data.length) box.innerHTML = '<p class="text-xs text-[#735447] text-center">ابدئي المحادثة الآن</p>';
-      else r.data.forEach(m => chatAppend(box, m, me));
-      supabaseClient.rpc("mark_conversation_read", { p_conversation_id: cid }).then(refreshChatUnread);
+      const sendForm = document.getElementById("chatSendForm");
+      try {
+        const [conversationResult, adminResult] = await Promise.all([
+          supabaseClient.from("conversations").select("customer_user_id, provider_user_id").eq("id", cid).maybeSingle(),
+          verifiedAdminUserId === me
+            ? Promise.resolve({ data: { user_id: me }, error: null })
+            : supabaseClient.from("platform_admins").select("user_id").eq("user_id", me).maybeSingle()
+        ]);
+        if (!sendForm || !box) return;
+        const isParticipant = !!(conversationResult.data && (conversationResult.data.customer_user_id === me || conversationResult.data.provider_user_id === me));
+        const isPlatformAdmin = !!(adminResult && !adminResult.error && adminResult.data && adminResult.data.user_id === me);
+        if (!isParticipant && !isPlatformAdmin) { box.textContent = "هذه المحادثة للعرض فقط."; return; }
+        const r = await loadChatMessages(cid, false);
+        if (r.error) { box.textContent = "تعذر تحميل الرسائل: " + r.error.message; return; }
+        box.innerHTML = "";
+        if (!r.data.length) box.innerHTML = '<p class="text-xs text-[#735447] text-center">ابدئي المحادثة الآن</p>';
+        else r.data.forEach(m => chatAppend(box, m, me));
+        sendForm.style.display = "flex";
+        sendForm.classList.remove("hidden");
+        if (isParticipant) supabaseClient.rpc("mark_conversation_read", { p_conversation_id: cid }).then(refreshChatUnread);
+      } catch (error) {
+        if (box) box.textContent = "تعذر التحقق من صلاحية المحادثة.";
+        if (sendForm) { sendForm.style.display = "none"; sendForm.classList.add("hidden"); }
+        return;
+      }
       document.getElementById("chatSendForm").onsubmit = async e => {
         e.preventDefault();
         const inp = e.target.elements.content; const body = inp.value.trim(); if (!body) return;
@@ -7298,7 +7317,7 @@ function merchantDashboardView() {
       } catch (e) { return file; }
     }
     async function openMsgThread(root, me, cid, title) {
-      root.innerHTML = '<div class="glass-card rounded-3xl overflow-hidden flex flex-col"><div class="flex items-center gap-3 p-4 border-b border-[#E8DACA]"><button type="button" id="msgBackBtn" class="px-3 py-1.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">← الرسائل</button><h2 class="font-extrabold text-[#4A332A] text-base truncate">' + esc(title) + '</h2></div><div id="msgWho" class="hidden"></div><div id="chatMsgs" data-cid="' + esc(cid) + '" class="space-y-2 p-4 overflow-y-auto bg-white" style="height:60vh"><p class="text-xs text-[#735447] text-center">جارٍ التحميل...</p></div><form id="msgPageForm" class="flex gap-2 p-3 border-t border-[#E8DACA]"><button type="button" id="msgImgBtn" class="px-3 py-2 rounded-xl bg-[#EFE0C3] text-sm" title="إرفاق صورة">📷</button><input type="file" id="msgImgIn" accept="image/jpeg,image/png,image/webp" class="hidden" /><input name="content" required maxlength="2000" autocomplete="off" placeholder="اكتب رسالتك..." class="flex-1 px-3 py-2 rounded-xl bg-white border text-sm" /><button type="submit" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">إرسال</button></form></div>';
+      root.innerHTML = '<div class="glass-card rounded-3xl overflow-hidden flex flex-col"><div class="flex items-center gap-3 p-4 border-b border-[#E8DACA]"><button type="button" id="msgBackBtn" class="px-3 py-1.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">← الرسائل</button><h2 class="font-extrabold text-[#4A332A] text-base truncate">' + esc(title) + '</h2></div><div id="msgWho" class="hidden"></div><div id="chatMsgs" data-cid="' + esc(cid) + '" class="space-y-2 p-4 overflow-y-auto bg-white" style="height:60vh"><p class="text-xs text-[#735447] text-center">جارٍ التحميل...</p></div><form id="msgPageForm" class="hidden gap-2 p-3 border-t border-[#E8DACA]" style="display:none"><button type="button" id="msgImgBtn" class="px-3 py-2 rounded-xl bg-[#EFE0C3] text-sm" title="إرفاق صورة">📷</button><input type="file" id="msgImgIn" accept="image/jpeg,image/png,image/webp" class="hidden" /><input name="content" required maxlength="2000" autocomplete="off" placeholder="اكتب رسالتك..." class="flex-1 px-3 py-2 rounded-xl bg-white border text-sm" /><button type="submit" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">إرسال</button></form></div>';
       document.getElementById("msgBackBtn").onclick = () => { appState.msgCid = null; appState.msgTitle = null; void renderMessagesPage(); void refreshChatUnread(); };
       supabaseClient.rpc("my_chat_names").then(function (w) {
         const row = (Array.isArray(w.data) ? w.data : []).find(function (x) { return x.id === cid; });
@@ -7310,9 +7329,28 @@ function merchantDashboardView() {
         el.innerHTML = av + '<div class="min-w-0"><div class="font-extrabold text-[#4A332A] text-sm truncate">' + esc(row.other_name || "") + '</div><div class="text-xs text-[#735447]">' + (bits.length ? esc(bits.join(" · ")) : "") + '</div>' + (row.other_phone ? "" : '<div class="text-[11px] text-[#735447]">الجوال يظهر بعد تأكيد الحجز</div>') + '</div>';
       });
       const box = document.getElementById("chatMsgs");
+      const sendForm = document.getElementById("msgPageForm");
+      const [cvr, adminResult] = await Promise.all([
+        supabaseClient.from("conversations").select("customer_user_id, provider_user_id").eq("id", cid).maybeSingle(),
+        verifiedAdminUserId === me
+          ? Promise.resolve({ data: { user_id: me }, error: null })
+          : supabaseClient.from("platform_admins").select("user_id").eq("user_id", me).maybeSingle()
+      ]);
+      if (document.getElementById("chatMsgs") !== box) return;
+      const isParticipant = !!(cvr.data && (cvr.data.customer_user_id === me || cvr.data.provider_user_id === me));
+      const isPlatformAdmin = !!(adminResult && !adminResult.error && adminResult.data && adminResult.data.user_id === me);
+      if (!isParticipant && !isPlatformAdmin) {
+        if (box) box.textContent = "أنتِ تشاهدين هذه المحادثة فقط، لا يمكنك الإرسال فيها.";
+        if (sendForm) { sendForm.style.display = "none"; sendForm.classList.add("hidden"); }
+        return;
+      }
       const r = await loadChatMessages(cid, true);
       if (document.getElementById("chatMsgs") !== box) return;
-      if (r.error) { box.textContent = "تعذر تحميل الرسائل: " + r.error.message; return; }
+      if (r.error) {
+        box.textContent = "تعذر تحميل الرسائل: " + r.error.message;
+        if (sendForm) { sendForm.style.display = "none"; sendForm.classList.add("hidden"); }
+        return;
+      }
       box.innerHTML = "";
       if (!r.data.length) { box.dataset.empty = "1"; box.innerHTML = '<p class="text-xs text-[#735447] text-center">ابدئي المحادثة الآن</p>'; }
       let prevDay = "";
@@ -7322,15 +7360,8 @@ function merchantDashboardView() {
         chatAppend(box, m, me);
       });
       box.scrollTop = box.scrollHeight;
-      const cvr = await supabaseClient.from("conversations").select("customer_user_id, provider_user_id").eq("id", cid).maybeSingle();
-      const isParticipant = !!(cvr.data && (cvr.data.customer_user_id === me || cvr.data.provider_user_id === me));
-      const adminResult = verifiedAdminUserId === me ? { data: { user_id: me } } : await supabaseClient.from("platform_admins").select("user_id").eq("user_id", me).maybeSingle();
-      const isPlatformAdmin = !!(adminResult && adminResult.data && adminResult.data.user_id === me);
       if (isParticipant) supabaseClient.rpc("mark_conversation_read", { p_conversation_id: cid }).then(refreshChatUnread);
-      if (!isParticipant && !isPlatformAdmin) {
-        const fm = document.getElementById("msgPageForm"); if (fm) fm.outerHTML = '<p class="p-3 text-xs text-center text-[#735447] border-t border-[#E8DACA]">أنتِ تشاهدين هذه المحادثة فقط، لا يمكنك الإرسال فيها.</p>';
-        return;
-      }
+      if (sendForm) { sendForm.style.display = "flex"; sendForm.classList.remove("hidden"); }
       const pick = document.getElementById("msgImgIn"), ibtn = document.getElementById("msgImgBtn");
       ibtn.onclick = () => pick.click();
       pick.onchange = async () => {
