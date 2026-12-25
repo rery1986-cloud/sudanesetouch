@@ -193,8 +193,8 @@ test("browser: Google completion UI positions country/city errors and simulates 
     }
     assert.equal(await page.locator("#stGoogleCompletionForm .st-contact-error:not([hidden])").count(), 3);
     await page.waitForFunction(() => document.activeElement.id === "stGooglePhone");
-    const googleFirstRect = await page.locator("#stGooglePhone").evaluate(el => el.getBoundingClientRect().toJSON());
-    assert.ok(googleFirstRect.top >= 0 && googleFirstRect.bottom <= window.innerHeight, "Google completion must scroll the first invalid field into view");
+    const googleFirstRect = await page.locator("#stGooglePhone").evaluate(el => ({ ...el.getBoundingClientRect().toJSON(), viewportHeight: window.innerHeight }));
+    assert.ok(googleFirstRect.top >= 0 && googleFirstRect.bottom <= googleFirstRect.viewportHeight, "Google completion must scroll the first invalid field into view");
     await page.screenshot({ path: path.join(resultsDir, "registration-google-mobile.png"), fullPage: true });
     await page.locator("#stGooglePhone").fill("+12025550123");
     await page.locator("#stGoogleCountry").selectOption("US");
