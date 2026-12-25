@@ -7228,7 +7228,7 @@ function merchantDashboardView() {
         e.preventDefault();
         const inp = e.target.elements.content; const body = inp.value.trim(); if (!body) return;
         inp.disabled = true;
-        const ins = await supabaseClient.from("messages").insert({ conversation_id: cid, body }).select("id, conversation_id, sender_id, body, created_at").single();
+        const ins = await supabaseClient.from("messages").insert({ conversation_id: cid, body }).select("id, conversation_id, sender_id, body, sender_is_admin, created_at").single();
         inp.disabled = false;
         if (ins.error) { showToast("تعذر إرسال الرسالة: " + ins.error.message, "error"); return; }
         if (!box.querySelector(".p-2\\.5")) box.innerHTML = "";
@@ -7838,11 +7838,11 @@ function merchantDashboardView() {
             <h2 class="text-xl font-extrabold text-[#4A332A] mb-2">تواصل معنا</h2>
             <p class="text-sm text-[#735447] mb-4">اختر طريقة التواصل المناسبة مع لمسة.</p>
             <div class="space-y-2">
-              <button type="button" id="footerContactSupportBtn" data-action="support" class="w-full px-4 py-3 rounded-xl bg-[#6E4E42] text-white text-sm font-bold underline underline-offset-4">مراسلة الإدارة داخل المنصة</button>
+              <button type="button" id="footerContactSupportBtn" class="w-full px-4 py-3 rounded-xl bg-[#6E4E42] text-white text-sm font-bold underline underline-offset-4">مراسلة الإدارة داخل المنصة</button>
               <a href="https://www.tiktok.com/@sudanesetouch" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-4 py-3 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold underline underline-offset-4">صفحة تيك توك</a>
               ${INSTAGRAM_URL ? `<a href="${INSTAGRAM_URL}" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-4 py-3 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold underline underline-offset-4">صفحة انستقرام</a>` : ""}
             </div>`);
-          /* زر الدعم يحمل data-action=support؛ يتولى assets/js/support-tickets.js فتح نموذج التذكرة. */
+          document.getElementById("footerContactSupportBtn").onclick = () => { closeModal(); if (typeof window.openSupportTickets === "function") window.openSupportTickets(); else showToast("خدمة الدعم غير متاحة حالياً", "error"); };
         };
       });
       document.getElementById("navLogo").onclick = () => navigate("home");
