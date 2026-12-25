@@ -42,7 +42,7 @@
   position: absolute;
   z-index: 3;
   top: max(14px, env(safe-area-inset-top));
-  inset-inline-start: max(14px, env(safe-area-inset-left));
+  inset-inline-start: max(14px, env(safe-area-inset-right));
   display: grid;
   place-items: center;
   width: 42px;
