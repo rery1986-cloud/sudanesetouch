@@ -240,8 +240,8 @@ DO $grant_profile_columns$
 DECLARE
   readable_columns text;
 BEGIN
-  REVOKE SELECT ON public.profiles FROM authenticated;
-  REVOKE SELECT (phone_private) ON public.profiles FROM authenticated;
+  EXECUTE 'REVOKE SELECT ON public.profiles FROM authenticated';
+  EXECUTE 'REVOKE SELECT (phone_private) ON public.profiles FROM authenticated';
   SELECT string_agg(format('%I', a.attname), ', ' ORDER BY a.attnum)
     INTO readable_columns
     FROM pg_attribute a
