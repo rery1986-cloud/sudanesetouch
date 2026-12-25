@@ -804,7 +804,14 @@
   line-height: 1.08;
   text-align: center;
   white-space: nowrap;
-  -webkit-text-fill-color: #ffe34f;
+  background-image: linear-gradient(110deg,
+    #ffdf40 0%, #ffdf40 15%, #fffde0 22%, #fff 25%, #ffdf40 29%,
+    #ffdf40 50%, #ffdf40 65%, #fffde0 72%, #fff 75%, #ffdf40 79%, #ffdf40 100%);
+  background-size: 200% 100%;
+  background-position: 0% 50%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
   text-shadow:
     0 0 2px #fff8c7,
     0 0 7px rgba(255,244,155,1),
@@ -812,7 +819,7 @@
     0 0 27px rgba(255,166,0,.88),
     0 2px 4px rgba(32,8,22,.95);
   filter: drop-shadow(0 0 9px rgba(255,196,35,.95));
-  animation: st-season-offers-cta-glow 2.8s ease-in-out infinite;
+  animation: st-season-offers-cta-glow 2.8s ease-in-out infinite, st-season-offers-shimmer 3.8s linear infinite;
 }
 .st-season-banner-compact .st-season-offers-cta-line {
   display: block;
@@ -846,6 +853,10 @@
       0 2px 4px rgba(32,8,22,.95);
     filter: drop-shadow(0 0 9px rgba(255,196,35,.95));
   }
+}
+@keyframes st-season-offers-shimmer {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
 }
 @keyframes st-season-offers-letter-wave {
   0%, 100% { top: 0; }
