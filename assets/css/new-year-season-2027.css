@@ -499,3 +499,36 @@
     max-height: 82px;
   }
 }
+
+/* Enlarge Santa clearly while keeping the store-only three-column composition. */
+.st-season-banner.st-season-store-touch .st-season-store-inner {
+  min-height: 304px;
+}
+.st-season-banner.st-season-store-touch .st-season-store-santa {
+  height: 224px;
+}
+.st-season-banner.st-season-store-touch .st-season-store-santa img {
+  max-width: 315px;
+  max-height: 224px;
+}
+@media (max-width: 680px) {
+  .st-season-banner.st-season-store-touch .st-season-store-inner {
+    min-height: 0;
+  }
+  .st-season-banner.st-season-store-touch .st-season-store-santa {
+    height: 122px;
+  }
+  .st-season-banner.st-season-store-touch .st-season-store-santa img {
+    max-width: 150px;
+    max-height: 122px;
+  }
+}
+@media (max-width: 370px) {
+  .st-season-banner.st-season-store-touch .st-season-store-santa {
+    height: 98px;
+  }
+  .st-season-banner.st-season-store-touch .st-season-store-santa img {
+    max-width: 126px;
+    max-height: 98px;
+  }
+}
