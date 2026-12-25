@@ -49,7 +49,7 @@ async function fixture(viewport) {
       </style></head><body><main id="fixture"></main><div id="modalRoot" class="hidden"><div id="modalContent"></div></div></body></html>`);
     await page.evaluate(() => {
       window.libphonenumber = { parsePhoneNumberFromString(raw) {
-        return { number: raw, isValid: () => /^\\+[1-9][0-9]{7,14}$/.test(raw), getType: () => "MOBILE" };
+        return { number: raw, isValid: () => raw[0] === "+" && /^[1-9][0-9]{7,14}$/.test(raw.slice(1)), getType: () => "MOBILE" };
       }};
       window.__registrationObserverReady = new Promise(resolve => {
         document.addEventListener("st-registration-observer-ready", resolve, { once: true });
