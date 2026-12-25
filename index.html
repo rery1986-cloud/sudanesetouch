@@ -3590,7 +3590,7 @@ async function showDisputeDetail(id, box) {
         role: profile.role, permissions: Array.isArray(profile.permissions) ? profile.permissions : [],
         country: profile.country_name || profile.country || "",
         city: profile.city || "",
-        registration_contact_required: profile.registration_contact_required === true,
+        registration_contact_required: profile.registration_contact_required === true && !["admin", "moderator"].includes(profile.role),
         region: profile.region || getRegionByCity(profile.city || ""),
         signup_date: authUser.created_at || (existing && existing.signup_date) || null,
         district: profile.district || (existing && existing.district) || "",
