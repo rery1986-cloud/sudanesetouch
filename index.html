@@ -6978,7 +6978,7 @@ function merchantDashboardView() {
         chatChannel = supabaseClient.channel("msgs-" + me).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, p => {
           const m = p.new; if (!m || m.sender_id === me) return;
           const box = document.getElementById("chatMsgs");
-          if (box && box.dataset.cid === m.conversation_id) { chatAppend(box, m, me); supabaseClient.rpc("mark_conversation_read", { p_conversation_id: m.conversation_id }); }
+          if (box && box.dataset.cid === m.conversation_id) { chatAppend(box, m, me); if (verifiedAdminUserId !== me) supabaseClient.rpc("mark_conversation_read", { p_conversation_id: m.conversation_id }); }
           else if (currentUser() && currentUser().role === "admin") chatToastNext = true; else showToast("💬 رسالة جديدة");
           refreshChatUnread();
         }).subscribe();
