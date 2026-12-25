@@ -80,6 +80,13 @@
     });
   }
 
+  function offersWaveLine(text) {
+    return Array.from(text).map(function (character, index) {
+      return '<span class="st-season-offers-cta-letter" style="--letter-index:' + index + '" aria-hidden="true">' +
+        (character === " " ? "&nbsp;" : character) + '</span>';
+    }).join("");
+  }
+
   function createBanner(now) {
     var banner = document.createElement("section");
     var isOffers = window.location.pathname === "/offers";
@@ -121,6 +128,10 @@
           '<h2 class="st-season-compact-title">رأس سنة سعيدة ٢٠٢٧</h2>' +
           '<div class="st-season-offers-art">' +
             '<div class="st-season-offers-santa"><img src="' + config.assets.santa + '" alt="بابا نويل" loading="lazy" decoding="async"></div>' +
+            '<div class="st-season-offers-cta" role="img" aria-label="الحق، عروض راس السنة">' +
+              '<span class="st-season-offers-cta-line">' + offersWaveLine("الحق") + '</span>' +
+              '<span class="st-season-offers-cta-line">' + offersWaveLine("عروض راس السنة") + '</span>' +
+            '</div>' +
             '<div class="st-season-offers-sleigh"><img src="' + config.assets.sleigh + '" alt="زلاجة سانتا والهدايا" loading="lazy" decoding="async"></div>' +
           '</div>' +
         '</div>';
