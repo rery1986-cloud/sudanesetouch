@@ -653,7 +653,7 @@
 }
 
 
-/* Offers-page New Year banner: centered greeting and a larger, unified Santa/sleigh composition. */
+/* Offers-page New Year banner: clear title zone and tightly grouped Santa/sleigh artwork. */
 .st-season-banner-compact {
   position: relative;
   overflow: hidden;
@@ -663,14 +663,33 @@
     radial-gradient(ellipse at 50% 0%, rgba(150, 43, 74, .55), transparent 58%),
     linear-gradient(132deg, #260b1c 0%, #4b102b 48%, #210918 100%);
 }
+/* Keep the ambient dots at the outer corners, well clear of the centered heading. */
+.st-season-banner-compact::before,
+.st-season-banner-compact::after {
+  width: 112px;
+  height: 112px;
+  opacity: .24;
+}
+.st-season-banner-compact::before { top: -82px; right: -34px; }
+.st-season-banner-compact::after { bottom: -86px; left: -34px; }
 .st-season-offers-balloons {
   position: absolute;
   z-index: 0;
   inset: 3px 2% auto;
   width: 96%;
-  height: 66px;
+  height: 60px;
   pointer-events: none;
 }
+/* Four balloons frame the banner; the center stays completely decoration-free. */
+.st-season-offers-balloons .b3,
+.st-season-offers-balloons .b4,
+.st-season-offers-balloons .b5,
+.st-season-offers-balloons .b6,
+.st-season-offers-balloons .b7 { display: none; }
+.st-season-offers-balloons .b1 { left: 2%; }
+.st-season-offers-balloons .b2 { left: 11%; }
+.st-season-offers-balloons .b8 { left: auto; right: 11%; }
+.st-season-offers-balloons .b9 { left: auto; right: 2%; }
 .st-season-banner-compact .st-season-store-balloon {
   --balloon-color: #d98caa;
   background:
@@ -679,6 +698,11 @@
     linear-gradient(112deg, rgba(255,255,255,.28), var(--balloon-color) 42%, rgba(48,18,37,.32));
   border: 1px solid rgba(255,255,255,.42);
   box-shadow: inset 3px 2px 5px rgba(255,255,255,.35), inset -4px -5px 8px rgba(48,18,37,.2), 0 3px 6px rgba(0,0,0,.16);
+}
+/* Short strings end inside the upper decorative band, never entering the title row. */
+.st-season-banner-compact .st-season-store-balloon::before {
+  bottom: -15px;
+  height: 16px;
 }
 .st-season-banner-compact .st-season-store-balloon.b1,
 .st-season-banner-compact .st-season-store-balloon.b4,
@@ -698,7 +722,7 @@
   justify-content: center;
   gap: 4px;
   min-height: 226px;
-  padding: 48px 22px 14px;
+  padding: 64px 22px 14px;
 }
 .st-season-banner-compact .st-season-compact-title {
   margin: 0;
@@ -714,8 +738,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(8px, 2vw, 22px);
-  width: min(100%, 520px);
+  gap: 0;
+  width: min(100%, 470px);
   height: 132px;
 }
 .st-season-offers-santa,
@@ -726,8 +750,8 @@
   min-width: 0;
   height: 100%;
 }
-.st-season-offers-santa { flex: 0 1 36%; }
-.st-season-offers-sleigh { flex: 0 1 64%; }
+.st-season-offers-santa { flex: 0 1 38%; transform: translateX(13px); }
+.st-season-offers-sleigh { flex: 0 1 62%; transform: translateX(-13px); }
 .st-season-offers-art img {
   display: block;
   width: 100%;
@@ -735,21 +759,21 @@
   object-fit: contain;
   filter: drop-shadow(0 8px 13px rgba(0,0,0,.24));
 }
-.st-season-offers-santa img { max-width: 145px; }
-.st-season-offers-sleigh img { max-width: 285px; }
+.st-season-offers-santa img { max-width: 175px; }
+.st-season-offers-sleigh img { max-width: 295px; }
 @media (max-width: 480px) {
   .st-season-banner-compact { width: calc(100% - 20px); margin: 10px auto 14px; border-radius: 18px; }
   .st-season-offers-balloons { height: 54px; }
-  .st-season-offers-inner { min-height: 174px; padding: 38px 10px 10px; gap: 2px; }
+  .st-season-offers-inner { min-height: 174px; padding: 52px 10px 10px; gap: 2px; }
   .st-season-banner-compact .st-season-compact-title { font-size: clamp(25px, 7vw, 32px); }
-  .st-season-offers-art { width: 100%; height: 104px; gap: 4px; }
-  .st-season-offers-santa { flex-basis: 34%; }
-  .st-season-offers-sleigh { flex-basis: 66%; }
+  .st-season-offers-art { width: 100%; height: 104px; gap: 0; }
+  .st-season-offers-santa { flex-basis: 36%; transform: translateX(7px); }
+  .st-season-offers-sleigh { flex-basis: 64%; transform: translateX(-7px); }
   .st-season-offers-santa img { max-width: 112px; }
   .st-season-offers-sleigh img { max-width: 210px; }
 }
 @media (max-width: 350px) {
-  .st-season-offers-inner { min-height: 164px; padding-inline: 7px; }
+  .st-season-offers-inner { min-height: 164px; padding: 48px 7px 10px; }
   .st-season-offers-art { height: 94px; }
   .st-season-offers-santa img { max-width: 98px; }
   .st-season-offers-sleigh img { max-width: 184px; }
