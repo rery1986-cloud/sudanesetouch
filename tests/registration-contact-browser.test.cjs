@@ -110,20 +110,19 @@ test("browser: mobile real registration grid keeps field errors in their own col
     assert.equal(initial.legacyName, "");
     assert.equal(initial.gridColumns.split(" ").length, 2);
 
-    await page.locator("#full_name").count().catch(() => {});
     await page.locator('[name="full_name"]').fill("مستخدم اختبار");
     await page.locator('[name="email"]').fill("synthetic@example.test");
     await page.locator('[name="password"]').fill("test-pass-123");
     await page.locator('[name="confirm_password"]').fill("test-pass-123");
     await page.locator('[name="accept_terms"]').check();
 
-    await page.locator("#phone").focus();
+    await page.locator("[name="phone"]").focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement.id), "regCityInput");
 
     await page.locator("form button[type=submit]").click();
-    for (const selector of ["#phone", "#regCountrySelect", "#regCityInput"]) {
+    for (const selector of ["[name="phone"]", "#regCountrySelect", "#regCityInput"]) {
       await page.waitForSelector(selector + "[aria-invalid=true]");
       await assertFieldErrorIsContainedAndBelow(page, selector);
     }
@@ -132,9 +131,9 @@ test("browser: mobile real registration grid keeps field errors in their own col
     await page.waitForFunction(() => document.activeElement.id === "phone");
     await page.screenshot({ path: path.join(resultsDir, "registration-mobile.png"), fullPage: true });
 
-    await page.locator("#phone").fill("+12025550123");
-    assert.equal(await page.locator("#phone").getAttribute("aria-invalid"), null);
-    assert.equal(await page.locator("#phone + .st-contact-note").count(), 1);
+    await page.locator("[name="phone"]").fill("+12025550123");
+    assert.equal(await page.locator("[name="phone"]").getAttribute("aria-invalid"), null);
+    assert.equal(await page.locator("[name="phone"] + .st-contact-note").count(), 1);
     await page.locator("#regCountrySelect").selectOption("US");
     assert.equal(await page.locator("#regCountrySelect").getAttribute("aria-invalid"), null);
     assert.equal(await page.locator("#regCityInput").getAttribute("aria-invalid"), null);
@@ -142,7 +141,7 @@ test("browser: mobile real registration grid keeps field errors in their own col
     assert.equal(await page.locator("#regCityInput").getAttribute("aria-invalid"), null);
     assert.equal(await page.locator('[name="full_name"]').inputValue(), "مستخدم اختبار");
     assert.equal(await page.locator('[name="email"]').inputValue(), "synthetic@example.test");
-    assert.equal(await page.locator("#phone").inputValue(), "+12025550123");
+    assert.equal(await page.locator("[name="phone"]").inputValue(), "+12025550123");
     assert.equal(await page.locator("#regCountrySelect").inputValue(), "US");
     assert.equal(await page.locator("#regCityInput").inputValue(), "Boston");
   } finally {
