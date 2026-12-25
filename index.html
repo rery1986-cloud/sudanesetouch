@@ -176,6 +176,7 @@
     }
 </style>
   <link rel="stylesheet" href="assets/css/home-market.css" />
+  <link rel="stylesheet" href="assets/css/new-year-season-2027.css" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Top Public Market Bar -->
@@ -1175,7 +1176,8 @@
       filters: { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
       dashboardTab: "overview",
       chatWithUserId: null,
-      serviceTab: "women",
+      serviceTab: "all",
+      womenSectionEntered: false,
       merchantView: "home"
     };
 
@@ -1191,11 +1193,47 @@
       if (SERVICE_TAB_CATEGORIES.general.has(slug)) return "general";
       return "general";
     }
+    function isWomenSpecialtyName(value) {
+      const v = String(value || "").trim().replace(/[أإآٱ]/g, "ا");
+      if (/(رجالي|رجال|للعريس|العريس|حلاقة|لحية)/.test(v)) return false;
+      return /(نسائي|نساء|سيدات|للمرأة|للنساء|عروس|عرائس|حناء|حنه|حنة|نقش|مكياج|ميكب|رموش|حواجب|ضفائر|مشاط|اظافر|أظافر|مانيكير|بديكير|ازالة الشعر|إزالة الشعر|شيل جسم|صالونات التجميل|عناية بالبشرة|عنايه بالبشره)/.test(v);
+    }
     function serviceTabForService(service) {
+      if (service && service.audience === "women") return "women";
+      if (service && service.audience === "men") return "men";
+      const rawCategory = service && service.category ? String(service.category).trim() : "";
+      if (isWomenSpecialtyName(rawCategory)) return "women";
       const cat = db.categories.find(c => Number(c.id) === Number(service && service.category_id));
       const rawSlug = service && service.category ? String(service.category).trim() : "";
       const knownSlug = SERVICE_TAB_CATEGORIES.women.has(rawSlug) || SERVICE_TAB_CATEGORIES.men.has(rawSlug) || SERVICE_TAB_CATEGORIES.general.has(rawSlug);
       return serviceTabForSlug(knownSlug ? rawSlug : ((cat && cat.slug) || rawSlug));
+    }
+    function serviceIsWomenOnly(service) {
+      return !!service && (service.audience === "women" || serviceTabForService(service) === "women");
+    }
+    function providerIsWomenOnly(provider) {
+      if (!provider) return false;
+      if (provider.audience === "women" || provider.service_audience === "women") return true;
+      const specialties = Array.isArray(provider.specialties) ? provider.specialties : [];
+      const womenSpecialty = specialties.some(name => {
+        const value = String(name || "").trim();
+        const cat = db.categories.find(c => String(c.name_ar || "") === value);
+        return isWomenSpecialtyName(value) || SERVICE_TAB_CATEGORIES.women.has(value) || (!!cat && serviceTabForSlug(cat.slug) === "women");
+      });
+      if (womenSpecialty) return true;
+      const ownServices = db.services.filter(s => s.provider_id === provider.id && s.supabase_id);
+      return ownServices.length > 0 && ownServices.every(serviceIsWomenOnly);
+    }
+    function servicesVisibleInExploreTab(provider, services, tab) {
+      const owned = (services || []).filter(s => s.provider_id === provider.id && s.supabase_id);
+      const womenProvider = providerIsWomenOnly(provider);
+      if (womenProvider && tab !== "women") return [];
+      return owned.filter(s => {
+        if (tab === "women") return womenProvider ? s.audience !== "men" : serviceIsWomenOnly(s);
+        if (serviceIsWomenOnly(s)) return false;
+        if (tab === "all") return serviceTabForService(s) === "men" || serviceTabForService(s) === "general";
+        return serviceTabForService(s) === tab;
+      });
     }
     function normalizeProviderName(value) {
       return String(value || "").trim().toLowerCase().replace(/[أإآٱ]/g, "ا").replace(/[ؤ]/g, "و").replace(/[ئ]/g, "ي").replace(/\s+/g, " ");
@@ -1207,6 +1245,7 @@
     function providerTabsAndCategories(p, services) {
       const tabs = new Set();
       const categoryIds = new Set();
+      if (providerIsWomenOnly(p)) tabs.add("women");
       (services || []).forEach(s => {
         const tab = serviceTabForService(s);
         tabs.add(tab);
@@ -1216,7 +1255,7 @@
         const cat = db.categories.find(c => String(c.name_ar || "") === String(name || ""));
         if (cat) { tabs.add(serviceTabForSlug(cat.slug)); categoryIds.add(Number(cat.id)); }
       });
-      if (!tabs.size) tabs.add("women");
+      if (!tabs.size) tabs.add("general");
       return { tabs, categoryIds };
     }
     function bindServiceCategoryGroups() {
@@ -1303,7 +1342,7 @@
       const completionPct = Math.round(((completion.length - missing.length) / completion.length) * 100);
       const completionCard = missing.length ? `<div class="p-4 rounded-2xl bg-[#FFF8E7] border border-[#C89D54]/60 text-sm"><div class="flex items-center justify-between gap-3"><strong class="text-[#4A332A]">أكملي بيانات متجرك</strong><span class="font-extrabold text-[#6D1A36]">${completionPct}%</span></div><div class="h-2 mt-2 rounded-full bg-[#EFE0C3] overflow-hidden"><div class="h-full bg-[#C89D54]" style="width:${completionPct}%"></div></div><p class="mt-2 text-xs text-[#735447]">ينقصك: ${esc(missing.join("، "))}</p></div>` : "";
       const statusBanner = prof.verification_status === "pending" ? '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm font-bold">متجرك قيد المراجعة، لن يظهر للزوار حتى تعتمده الإدارة، ويمكنك تجهيز بياناتك ومنتجاتك الآن</div>' : prof.verification_status === "rejected" ? '<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold">لم يُعتمد متجرك، عدّلي بياناتك ثم أعيدي الإرسال</div>' : "";
-      const storeHtml = `${statusBanner}${noticeHtml}${completionCard}<div class="bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA]"><form id="storeProfileForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs">
+      const storeHtml = `${statusBanner}${noticeHtml}${completionCard}${prof.verification_status === "approved" ? '<div class="p-4 rounded-2xl bg-[#FFF9F1] border border-[#E8DACA] flex flex-wrap items-center justify-between gap-3"><div><strong class="block text-sm text-[#4A332A]">مشاركة رابط متجري</strong><span class="text-xs text-[#735447]">شاركي رابط متجرك العام مع عميلاتك</span></div><button type="button" id="shareOwnedStoreBtn" class="px-4 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-extrabold">↗ مشاركة رابط متجري</button></div>' : ''}<div class="bg-[#FBF7F2] p-4 rounded-2xl border border-[#E8DACA]"><form id="storeProfileForm" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs">
         <input name="business_name" required maxlength="100" value="${esc(prof.business_name || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم المتجر" />
         <input name="city" maxlength="80" value="${esc(prof.city || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" placeholder="المدينة" />
         <input name="district" maxlength="80" value="${esc(prof.district || "")}" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border" placeholder="الحي (اختياري)" />
@@ -1326,6 +1365,12 @@
       const empty = '<p class="text-sm text-[#735447]">لا توجد منتجات بعد.</p>';
       let body = view === "store" ? storeHtml : view === "add" ? addHtml : view === "sales" ? `<h2 class="text-xl font-extrabold text-[#4A332A]">💰 مبيعاتي</h2><p class="text-xs text-[#735447]">حسب أسعار المنتجات التي علّمتِها مباعة، وليست مبيعات مؤكدة أو طلبات مدفوعة.</p>${sold.length ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${Object.entries(totals).map(([c,n]) => `<div class="p-3 rounded-xl bg-[#FBF7F2] border"><strong>${n}</strong><div class="text-xs">${esc(c)}</div></div>`).join("")}</div><div class="space-y-2">${sold.map(x => `<div class="p-3 rounded-xl bg-white border flex justify-between gap-2 text-sm"><span>${esc(x.name)}</span><strong>${esc(x.price)} ${esc(x.currency)}</strong></div>`).join("")}</div>` : '<p class="text-sm text-[#735447]">لم تعلّمي أي منتج كمباع بعد.</p>'}` : view === "returns" ? '<h2 class="text-xl font-extrabold text-[#4A332A]">↩️ المرتجعات</h2><p class="text-sm text-[#735447]">لا يوجد نظام طلبات أو مرتجعات في المنصة حالياً. إن واجهتِ مشكلة مع زبونة فتواصلي مع الدعم.</p><button type="button" data-merchant-support class="px-4 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">فتح الدعم</button>' : view === "top" ? `<h2 class="text-xl font-extrabold text-[#4A332A]">⭐ الأكثر مبيعاً وطلباً</h2><p class="text-sm text-[#735447]">الأكثر مبيعاً: ترتيب المنتجات المعلّمة مباعة فقط، دون ادعاء كميات.</p>${sold.length ? `<div class="space-y-2">${sold.slice().sort((a,b) => Number(b.price||0)-Number(a.price||0)).map(x => `<div class="p-3 rounded-xl bg-white border flex justify-between"><span>${esc(x.name)}</span><strong>${esc(x.price)} ${esc(x.currency)}</strong></div>`).join("")}</div>` : '<p class="text-sm text-[#735447]">لا توجد منتجات معلّمة مباعة بعد.</p>'}<p class="mt-4 text-sm text-[#735447]">إحصاءات الطلب والزيارات ستظهر هنا قريباً.</p>` : `<h2 class="text-xl font-extrabold text-[#4A332A]">🛍️ منتجاتي (${rows.length})</h2><a href="/dashboard?view=add" data-merchant-view="add" class="merchant-shortcut btn-primary inline-block px-4 py-2 rounded-xl text-xs font-bold">➕ إضافة منتج</a>${rows.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${productCards}</div>` : empty}`;
       box.innerHTML = body;
+      if (view === "store" && prof.verification_status === "approved") {
+        const shareButton = document.getElementById("shareOwnedStoreBtn");
+        if (shareButton) shareButton.onclick = () => {
+          if (window.StoreShare) void window.StoreShare.share(storeShareLink(m.id), prof.business_name || m.business_name || "متجري", shareButton, showToast);
+        };
+      }
       const setInlineImageError = (scope, message) => { const el = scope && scope.querySelector("[data-image-error]"); if (el) { el.textContent = message || ""; el.classList.toggle("hidden", !message); } };
       box.querySelectorAll('[data-merchant-support]').forEach(b => b.onclick = () => navigate("messages"));
       bindEmailInput(document.querySelector('#storeProfileForm input[name="store_email"]'));
@@ -1406,6 +1451,7 @@
         h.querySelectorAll("[data-shop-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.shopStore }); window.scrollTo(0, 0); }; });
         h.querySelectorAll("[data-shop-all]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: null }); window.scrollTo(0, 0); }; });
         h.querySelectorAll(".shop-head-contact").forEach(b => { b.onclick = () => showMerchantContact(b.dataset.shopMid, b.dataset.shopName); });
+        h.querySelectorAll("[data-store-share]").forEach(b => { b.onclick = () => { const mid = b.dataset.storeShareId; const m = merchantRecord(mid); if (m && window.StoreShare) void window.StoreShare.share(storeShareLink(mid), m.business_name || m.display_name || "متجر سودانيز تاتش", b, showToast); }; });
         h.querySelectorAll("[data-my-store]").forEach(b => { b.onclick = () => navigate("dashboard", { merchantView: "store" }); });
         h.querySelectorAll("[data-my-store-add]").forEach(b => { b.onclick = () => navigate("dashboard", { merchantView: "add" }); });
       };
@@ -1424,7 +1470,7 @@
         const isOwner = !!owner.data;
         const products = shopData.filter(x => String(x.merchant_id) === String(sel));
         const emptyMessage = isOwner ? "لا توجد منتجات بعد. أضف أول منتج إلى متجرك." : "هذا المتجر يجهّز منتجاته، عودوا قريباً.";
-        h.innerHTML = '<div class="glass-card rounded-2xl overflow-hidden">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" class="w-full h-32 sm:h-44 object-cover" />' : '<div class="w-full h-20 bg-gradient-to-r from-[#EFE0C3] to-[#D9B87C]"></div>') + '<div class="p-5 flex flex-wrap items-center gap-4">' + merchantAvatarHtml(m) + '<div class="flex-1 min-w-[200px]"><div class="text-xl font-extrabold text-[#4A332A]">' + esc(m.business_name || m.display_name || "متجر") + '</div>' + (m.city ? '<div class="text-xs text-[#735447]">📍 ' + esc(m.city) + (m.district ? " - " + esc(m.district) : "") + "</div>" : "") + (m.description ? '<div class="text-xs leading-relaxed text-[#4A332A] mt-1">' + esc(m.description) + "</div>" : "") + storeLinksHtml(m) + storeQrHtml(m) + '</div><div class="flex flex-wrap gap-2">' + (isOwner ? '<button type="button" data-my-store="1" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">أكملي بيانات متجرك</button><button type="button" data-my-store-add="1" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">إضافة منتج</button>' : '') + '<button type="button" data-shop-mid="' + esc(sel) + '" data-shop-name="' + esc(m.business_name || m.display_name || "متجر") + '" class="shop-head-contact btn-primary px-4 py-2 rounded-xl text-xs font-bold">📞 تواصل مع البائع</button><button type="button" data-shop-all="1" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">← كل المتاجر</button></div></div>' + (products.length ? '' : '<div class="px-5 pb-5 text-sm text-[#735447]">' + emptyMessage + '</div>') + '</div>';
+        h.innerHTML = '<div class="glass-card rounded-2xl overflow-hidden">' + (m.cover_url ? '<img src="' + esc(m.cover_url) + '" class="w-full h-32 sm:h-44 object-cover" />' : '<div class="w-full h-20 bg-gradient-to-r from-[#EFE0C3] to-[#D9B87C]"></div>') + '<div class="p-5 flex flex-wrap items-center gap-4">' + merchantAvatarHtml(m) + '<div class="flex-1 min-w-[200px]"><div class="text-xl font-extrabold text-[#4A332A]">' + esc(m.business_name || m.display_name || "متجر") + '</div>' + (m.city ? '<div class="text-xs text-[#735447]">📍 ' + esc(m.city) + (m.district ? " - " + esc(m.district) : "") + "</div>" : "") + (m.description ? '<div class="text-xs leading-relaxed text-[#4A332A] mt-1">' + esc(m.description) + "</div>" : "") + storeLinksHtml(m) + storeQrHtml(m) + '</div><div class="flex flex-wrap gap-2">' + '<button type="button" data-store-share="1" data-store-share-id="' + esc(sel) + '" class="px-4 py-2 rounded-xl border border-[#C89D54] bg-[#FFF9F1] text-[#6D1A36] text-xs font-extrabold" title="مشاركة رابط المتجر">↗ مشاركة</button>' + (isOwner ? '<button type="button" data-my-store="1" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">أكملي بيانات متجرك</button><button type="button" data-my-store-add="1" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">إضافة منتج</button>' : '') + '<button type="button" data-shop-mid="' + esc(sel) + '" data-shop-name="' + esc(m.business_name || m.display_name || "متجر") + '" class="shop-head-contact btn-primary px-4 py-2 rounded-xl text-xs font-bold">📞 تواصل مع البائع</button><button type="button" data-shop-all="1" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">← كل المتاجر</button></div></div>' + (products.length ? '' : '<div class="px-5 pb-5 text-sm text-[#735447]">' + emptyMessage + '</div>') + '</div>';
         bind();
       });
     }
@@ -1502,14 +1548,28 @@ const rtDate = d => { try { return new Date(d).toLocaleDateString("ar-SA-u-nu-la
 const rtDrawShop0 = drawShop;
 drawShop = function () { rtDrawShop0.apply(this, arguments); void rtDecorate(); };
 async function rtDecorate() {
-  const grid = document.getElementById("shopGrid"); if (!grid || !supabaseClient) return;
+  const grid = document.getElementById("shopGrid"); if (!grid) return;
   const sel = appState.shopMerchant;
-  try {
-    const ids = [...new Set(shopData.map(p => p.merchant_id))];
-    const r = await supabaseClient.rpc("stores_rating_summary", { p_merchant_ids: ids });
-    if (r.data) rtSt.sum = r.data;
-  } catch (e) {}
+  let directoryRatingStatus = "loading";
+  if (!supabaseClient) directoryRatingStatus = "error";
+  else {
+    try {
+      const ids = [...new Set(shopMerchants.map(m => m.id))];
+      const r = await supabaseClient.rpc("stores_rating_summary", { p_merchant_ids: ids });
+      if (r.error || !r.data || typeof r.data !== "object") throw (r.error || new Error("rating summary unavailable"));
+      rtSt.sum = r.data;
+      directoryRatingStatus = "loaded";
+    } catch (e) { directoryRatingStatus = "error"; }
+  }
   if (document.getElementById("shopGrid") !== grid) return;
+  window.__storeDirectoryRatingStatus = directoryRatingStatus;
+  window.__storeDirectoryRatingSummary = directoryRatingStatus === "loaded" ? rtSt.sum : null;
+  try {
+    window.dispatchEvent(new CustomEvent("store-directory:ratings", {
+      detail: { status: directoryRatingStatus, summary: window.__storeDirectoryRatingSummary }
+    }));
+  } catch (e) {}
+  if (!supabaseClient) return;
   grid.querySelectorAll("button[data-shop-store]").forEach(b => { const sp = document.createElement("span"); sp.className = "block mt-0.5"; sp.innerHTML = rtChip(rtSt.sum[b.dataset.shopStore]); b.after(sp); });
   if (!sel) { const hd = document.getElementById("shopStoreHead"); if (hd) hd.querySelectorAll("button[data-shop-store]").forEach(b => { b.insertAdjacentHTML("beforeend", " " + rtChip(rtSt.sum[b.dataset.shopStore])); }); return; }
   let psum = {}, my = { store: null, products: {} };
@@ -1841,18 +1901,33 @@ function purgeDemoProv() {
     }
     async function loadShop() {
       const search = document.getElementById("shopSearch"); if (search) { search.oninput = drawShop; search.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); drawShop(); search.blur(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); } }; } const shopBtn = document.getElementById("shopSearchBtn"); if (shopBtn) shopBtn.onclick = () => { drawShop(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); }; const shopSel = document.getElementById("shopCountry"); const shopCountryIcon = document.getElementById("shopCountryTrigger"); if (shopSel) { shopSel.onchange = () => { const c = COUNTRY_LIST.find(x => x.code === shopSel.value); if (shopCountryIcon) shopCountryIcon.textContent = c ? c.flag : "🌍"; drawShop(); }; if (shopCountryIcon) shopCountryIcon.onclick = () => { if (shopSel.showPicker) shopSel.showPicker(); else shopSel.click(); }; }
-      if (!supabaseClient) return;
+      if (!supabaseClient) { window.__storeDirectoryMerchants = []; window.__storeDirectoryMerchantError = true; window.dispatchEvent(new CustomEvent("store-directory:merchants")); return; }
       const [pr, mr] = await Promise.all([
         supabaseClient.from("products").select("id, merchant_id, name, description, category, audience, price, currency, image_url, status").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(200),
-        supabaseClient.from("merchants").select("id, business_name, display_name, city, district, description, avatar_url, cover_url").eq("verification_status", "approved").order("is_featured", { ascending: false }).order("created_at", { ascending: false }).limit(200)
+        (async () => {
+          const all = []; let from = 0; const pageSize = 500;
+          while (true) {
+            const page = await supabaseClient.from("merchants").select("id, business_name, display_name, city, district, description, avatar_url, cover_url").eq("verification_status", "approved").order("is_featured", { ascending: false }).order("created_at", { ascending: false }).range(from, from + pageSize - 1);
+            if (page.error) return page;
+            const rows = page.data || [];
+            all.push(...rows);
+            if (rows.length < pageSize) break;
+            from += pageSize;
+          }
+          return { data: all, error: null };
+        })()
       ]);
       const grid = document.getElementById("shopGrid");
-      if (pr.error) { if (grid) grid.textContent = "تعذر تحميل المتجر: " + pr.error.message; return; }
+      if (pr.error && grid) grid.textContent = "تعذر تحميل المنتجات: " + pr.error.message;
       shopMerchants = mr.data || [];
+      window.__storeDirectoryMerchants = shopMerchants;
+      window.__storeDirectoryMerchantError = !!mr.error;
+      window.dispatchEvent(new CustomEvent("store-directory:merchants"));
       const names = {};
       shopMerchants.forEach(x => { names[x.id] = x; shopFeat[x.id] = isFeat(x); });
-      shopData = pr.data.map(p => ({ ...p, merchantName: names[p.merchant_id]?.business_name || names[p.merchant_id]?.display_name || "", merchantCity: names[p.merchant_id]?.city || "", merchantDesc: names[p.merchant_id]?.description || "", merchantAvatar: names[p.merchant_id]?.avatar_url || "", merchantCover: names[p.merchant_id]?.cover_url || "", merchantDistrict: names[p.merchant_id]?.district || "", merchantEmail: "", merchantLinks: {}, merchantQr: "" }));
+      shopData = (pr.data || []).map(p => ({ ...p, merchantName: names[p.merchant_id]?.business_name || names[p.merchant_id]?.display_name || "", merchantCity: names[p.merchant_id]?.city || "", merchantDesc: names[p.merchant_id]?.description || "", merchantAvatar: names[p.merchant_id]?.avatar_url || "", merchantCover: names[p.merchant_id]?.cover_url || "", merchantDistrict: names[p.merchant_id]?.district || "", merchantEmail: "", merchantLinks: {}, merchantQr: "" }));
       drawShop();
+      if (pr.error && grid) grid.textContent = "تعذر تحميل المنتجات: " + pr.error.message;
       if (window.productPageDataReady) window.productPageDataReady();
     }
     const storeViewed = new Set();
@@ -1875,6 +1950,11 @@ function purgeDemoProv() {
     const SITE_URL = "https://www.sudanesetouch.com/";
     const INSTAGRAM_URL = "https://www.instagram.com/sudanese_touch/";
     function storeLink(mid) { return SITE_URL + "#store=" + mid; }
+    function storeShareLink(mid) {
+      const id = String(mid || "");
+      if (window.STORE_RICH_CARDS_ENABLED === true) return window.location.origin + "/s/" + encodeURIComponent(id);
+      return window.location.origin + "/#store=" + encodeURIComponent(id);
+    }
     function moderatorLink(id) { return SITE_URL.replace(/\/$/, "") + "/#ref=" + id; }
     async function openChatWithMerchant(merchantId, name) {
       const r = await supabaseClient.rpc("admin_start_merchant_conversation", { p_merchant_id: merchantId });
@@ -2328,7 +2408,7 @@ function purgeDemoProv() {
       wa.addEventListener("click", () => setTimeout(() => pop.remove(), 300));
       document.body.appendChild(pop);
     });
-    const AOV_TABS = [["summary", "📊 ملخص"], ["product-review", "🛍️ مراجعة المنتجات"], ["clients", "العملاء"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
+    const AOV_TABS = [["summary", "📊 ملخص"], ["sales", "💰 المبيعات"], ["product-review", "🛍️ مراجعة المنتجات"], ["clients", "العملاء"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
     const AOV_COLS = {
       clients: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الجوال", x => aovLtr(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحجوزات", x => aovN(x.bookings_as_client)], ["التسجيل", x => aovD(x.created_at)], ["آخر دخول", x => aovD(x.last_sign_in_at || x.last_login_at)], ["الحالة", x => aovSt(x.account_status)]],
       providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovMail(x.email)], ["الجوال", x => aovTel(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التقييم", x => aovN(x.rating)], ["الحجوزات", x => aovN(x.bookings_as_provider)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("provider", x.provider_id, x.provider_status)]],
@@ -2364,8 +2444,15 @@ function purgeDemoProv() {
       ads: [["العنوان", x => esc(x.title || "-")], ["المعلن", x => esc(x.advertiser_name || "-")], ["الموضع", x => esc(x.placement || "-")], ["الحالة", x => aovSt(x.status)], ["التاريخ", x => aovD(x.created_at)], ["إجراء", x => modCanApprove ? aovAct("ad", x.id, x.status) : "-"]],
       bazaars: [["الاسم", x => esc(x.name || "-")], ["المنظِّمة", x => esc(x.organizer_name || "-")], ["المكان", x => esc((x.venue || "-") + " / " + (x.city || "-"))], ["من", x => aovD(x.starts_at)], ["إلى", x => aovD(x.ends_at)], ["الحالة", x => aovSt(x.status)]]
     };
+    function isFullAdminUser() { const u = currentUser(); return !!u && u.role === "admin"; }
     function isModUser() { const u = currentUser(); return !!u && u.role === "moderator"; }
     function aovVisibleTabs() {
+      if (isFullAdminUser()) {
+        const tabs = AOV_TABS.filter(t => t[0] !== "sales");
+        const sales = AOV_TABS.find(t => t[0] === "sales");
+        if (sales) tabs.splice(1, 0, sales);
+        return tabs;
+      }
       if (!isModUser()) return AOV_TABS;
       const u = currentUser(); const perms = Array.isArray(u.permissions) ? u.permissions : [];
       return AOV_TABS.filter(t => t[0] === "staff" || (MOD_TAB_PERM[t[0]] && perms.includes(MOD_TAB_PERM[t[0]])));
@@ -2552,6 +2639,16 @@ function purgeDemoProv() {
       const body = document.getElementById("admOvBody"); if (!body) return;
       document.querySelectorAll(".adm-ov-tab").forEach(b => { b.className = "adm-ov-tab px-3 py-1.5 rounded-xl text-[11px] font-bold " + (b.dataset.t === aovTab ? "bg-[#4A332A] text-white" : "bg-[#EFE0C3] text-[#4A332A]"); });
       body.textContent = "جاري التحميل...";
+      if (aovTab === "sales") {
+        if (!isFullAdminUser()) { body.textContent = "هذا القسم متاح للمديرة الرئيسية فقط."; return; }
+        const salesModule = window.LamsaSalesManagement;
+        if (!salesModule || typeof salesModule.renderAdminSales !== "function") {
+          body.textContent = "تعذر تحميل وحدة المبيعات. أعيدي تحميل الصفحة ثم حاولي مجدداً.";
+          return;
+        }
+        await salesModule.renderAdminSales(body, supabaseClient);
+        return;
+      }
       if (aovTab === "product-review") { await renderAdmProductReview(body); return; }
       if (aovTab === "summary") {
         const r = await supabaseClient.rpc("admin_overview");
@@ -3072,11 +3169,16 @@ async function showDisputeDetail(id, box) {
         if (p && !p.is_demo) p.reviews_count = db.reviews.filter(r => r.provider_id === id && !r.is_hidden).length;
       });
     }
-    const VISITOR_PROVIDER_COLUMNS = "id, user_id, display_name, bio, service_categories, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, created_at";
+    const VISITOR_PROVIDER_COLUMNS = "id, display_name, bio, service_categories, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, audience, created_at";
     const VISITOR_SERVICE_COLUMNS = "id, provider_id, title, description, category, price, currency, duration_minutes, image_url, discount_percent, ends_at, status, audience";
     async function selProv(cols) {
+      const { data: authState, error: authStateError } = await supabaseClient.auth.getSession();
+      const hasSignedInSession = !authStateError && !!authState?.session?.user?.id;
+      if (!hasSignedInSession) {
+        return await supabaseClient.from("service_providers").select(VISITOR_PROVIDER_COLUMNS);
+      }
       let r = await supabaseClient.from("service_providers").select(cols);
-      if (r.error && /permission denied/i.test(r.error.message || "")) {
+      if (r.error) {
         r = await supabaseClient.from("service_providers").select(VISITOR_PROVIDER_COLUMNS);
       }
       return r;
@@ -3092,7 +3194,7 @@ async function showDisputeDetail(id, box) {
       coreSyncInFlight = (async () => {
         try {
           const [{ data: remoteProviders, error: pe }, { data: remoteServices, error: se }, { data: remoteWorks }, { data: merchantRows }, { data: merchantProducts }] = await Promise.all([
-            selProv("id, user_id, display_name, bio, service_categories, contact_phone, working_hours, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused"),
+            selProv("id, user_id, display_name, bio, service_categories, contact_phone, working_hours, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, audience"),
             selPublishedServices(),
             supabaseClient.from("portfolio_items").select("id, provider_id, image_url, caption, created_at"),
             supabaseClient.from("merchants").select("id, business_name, display_name"),
@@ -3117,7 +3219,7 @@ async function showDisputeDetail(id, box) {
             const cityName = row.city || local.city || "";
             const normalizedName = normalizeProviderName(row.display_name);
             const isStoreProvider = explicitStoreProviderIds.has(String(row.id).slice(0, 8)) || merchantNames.has(normalizedName);
-            Object.assign(local, { subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", contact_phone: row.user_id === currentAuthId ? (ownerPrivate.contact_phone || local.contact_phone || "") : (local.contact_phone || ""), working_hours: row.user_id === currentAuthId ? (ownerPrivate.working_hours || local.working_hours || "") : (local.working_hours || ""), specialties: Array.isArray(row.service_categories) ? row.service_categories : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ""), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false, is_store_provider: isStoreProvider });
+            Object.assign(local, { audience: row.audience || "all", subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", contact_phone: row.user_id === currentAuthId ? (ownerPrivate.contact_phone || local.contact_phone || "") : (local.contact_phone || ""), working_hours: row.user_id === currentAuthId ? (ownerPrivate.working_hours || local.working_hours || "") : (local.working_hours || ""), specialties: Array.isArray(row.service_categories) ? row.service_categories : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ""), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false, is_store_provider: isStoreProvider });
           });
           if (Array.isArray(remoteProviders)) {
             const remoteIds = new Set(remoteProviders.map(r => r.id));
@@ -4110,11 +4212,15 @@ async function showDisputeDetail(id, box) {
     }
     function setRouteMeta(route) {
       const meta = ROUTE_META[route] || ROUTE_META.home;
-      const path = ROUTE_PATHS[route] || "/";
+      const publicProvider = route === "provider" && window.__PROVIDER_PUBLIC_ID ? db.providerProfiles.find(p => String(p.supabase_id || "").toLowerCase() === String(window.__PROVIDER_PUBLIC_ID).toLowerCase()) : null;
+      const path = publicProvider ? "/p/" + window.__PROVIDER_PUBLIC_ID : (ROUTE_PATHS[route] || "/");
       const url = "https://www.sudanesetouch.com" + path;
-      document.title = meta.title;
-      routeMetaEl('meta[name="description"]', "meta", { name: "description" }).content = meta.description;
-      routeMetaEl('meta[property="og:title"]', "meta", { property: "og:title" }).content = meta.title;
+      const title = publicProvider ? (publicProvider.display_name + " | سودانيز تاتش") : meta.title;
+      const description = publicProvider ? ([...(Array.isArray(publicProvider.specialties) ? publicProvider.specialties : []), publicProvider.city || ""].filter(Boolean).slice(0, 3).join(" · ") || meta.description) : meta.description;
+      document.title = title;
+      routeMetaEl('meta[name="description"]', "meta", { name: "description" }).content = description;
+      routeMetaEl('meta[property="og:title"]', "meta", { property: "og:title" }).content = title;
+      routeMetaEl('meta[property="og:description"]', "meta", { property: "og:description" }).content = description;
       routeMetaEl('meta[property="og:url"]', "meta", { property: "og:url" }).content = url;
       routeMetaEl('link[rel="canonical"]', "link", { rel: "canonical" }).href = url;
       const robots = route === "dashboard" || route === "messages" || route === "provider" ? "noindex,nofollow" : "index,follow";
@@ -4131,13 +4237,15 @@ async function showDisputeDetail(id, box) {
     function applyInitialPathRoute() {
       const h = window.location.hash || "";
       const protectedHash = h.startsWith("#invite=") || h.startsWith("#open_invite=") || h.startsWith("#ref=") || hasAuthRecoveryHash();
-      const route = !protectedHash ? routeFromPath(window.location.pathname) : null;
+      const providerPathMatch = !protectedHash && window.location.pathname.match(/^\/p\/([0-9a-f-]{36})\/?$/i);
+      window.__PROVIDER_PUBLIC_ID = providerPathMatch ? providerPathMatch[1] : null;
+      const route = providerPathMatch ? "provider" : (!protectedHash ? routeFromPath(window.location.pathname) : null);
       appState.route = route || "home";
       const initialView = new URLSearchParams(window.location.search).get("view") || "home";
       appState.clientView = route === "dashboard" ? initialView : "home";
       appState.merchantView = route === "dashboard" ? initialView : "home";
       if (route === "dashboard" && !currentUser()) { appState.route = "home"; window.__routeLoginPending = true; }
-      const path = ROUTE_PATHS[appState.route] || "/";
+      const path = window.__PROVIDER_PUBLIC_ID ? "/p/" + window.__PROVIDER_PUBLIC_ID : (ROUTE_PATHS[appState.route] || "/");
       try { history.replaceState({ st: JSON.stringify(appState), d: 0 }, "", path + window.location.search + window.location.hash); } catch (e) {}
     }
     var navDepth = 0, navRestoring = false;
@@ -4275,6 +4383,7 @@ async function showDisputeDetail(id, box) {
       } catch (e) { msg("تعذر تفعيل الإشعارات على هذا الجهاز."); }
     }
     function navigate(route, extra = {}) {
+      if (route !== "provider" && route !== "explore") appState.womenSectionEntered = false;
       appState.route = route;
       Object.assign(appState, extra);
       usageLogView(route);
@@ -4290,6 +4399,10 @@ async function showDisputeDetail(id, box) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       navPush();
     }
+    window.__storeDirectoryNavigate = function (merchantId) {
+      navigate("shop", { shopMerchant: String(merchantId) });
+      window.scrollTo(0, 0);
+    };
 
     // =========================================================================
     // 3. HOME VIEW
@@ -4297,13 +4410,24 @@ async function showDisputeDetail(id, box) {
     function renderHome() {
       const approvedProviders = db.providerProfiles.filter(p => {
         const u = db.users.find(x => x.id === p.user_id);
-        return p.approval_status === "approved" && (p.is_demo || (u ? u.is_active : !!p.supabase_id)) && !p.subscription_paused;
+        const services = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
+        return p.approval_status === "approved" && (p.is_demo || (u ? u.is_active : !!p.supabase_id)) &&
+          !p.subscription_paused && !providerIsWomenOnly(p);
       });
       const HIDE_DEMO = [2, 4, 7, 8, 10]; const topProviders = [...approvedProviders].filter(p => !(p.is_demo && HIDE_DEMO.includes(p.id))).sort((a, b) => ((b.supabase_id ? 1 : 0) - (a.supabase_id ? 1 : 0)) || (b.is_promoted - a.is_promoted) || (b.avg_rating - a.avg_rating)).slice(0, 8);
       const nearbyProviders = approvedProviders.filter(p => p.city === db.selectedCity);
-      const latestWorks = [...db.portfolio].filter(w => { const pv = db.providerProfiles.find(p => p.id === w.provider_id); return !!pv && pv.approval_status === "approved"; }).reverse().slice(0, 4);
-      const activeCats = db.categories.filter(c => c.is_active);
-      const activePromos = db.promotions.filter(p => p.is_active);
+      const latestWorks = [...db.portfolio].filter(w => {
+        const pv = db.providerProfiles.find(p => p.id === w.provider_id);
+        const services = db.services.filter(s => s.provider_id === w.provider_id && s.supabase_id);
+        return !!pv && pv.approval_status === "approved" && !providerIsWomenOnly(pv);
+      }).reverse().slice(0, 4);
+      const activeCats = db.categories.filter(c => c.is_active && serviceTabForSlug(c.slug) !== "women");
+      const activePromos = db.promotions.filter(p => {
+        if (!p.is_active || !p.provider_id) return !!p.is_active;
+        const provider = db.providerProfiles.find(x => x.id === p.provider_id);
+        const services = db.services.filter(x => x.provider_id === p.provider_id && x.supabase_id);
+        return !provider || !providerIsWomenOnly(provider, services);
+      });
 
       return `
         <!-- G128: Community hero, search, audience and entry cards -->
@@ -4495,7 +4619,11 @@ async function showDisputeDetail(id, box) {
       return `<div class="${classes} bg-gradient-to-br from-[#6D1A36] via-[#B3746E] to-[#E6C98A] flex items-center justify-center text-white text-5xl font-extrabold" aria-label="${esc(p.display_name)}">${esc(initial)}</div>`;
     }
     function renderProviderCard(p) {
-      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && (!window.audienceMatches || window.audienceMatches(s)));
+      const providerServices = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
+      const womenProvider = providerIsWomenOnly(p);
+      const inWomenSection = appState.route === "explore" && appState.serviceTab === "women";
+      const svcs = providerServices.filter(s => womenProvider || (inWomenSection ? serviceIsWomenOnly(s) : !serviceIsWomenOnly(s)))
+        .filter(s => !window.audienceMatches || window.audienceMatches(s));
       const minPrice = svcs.length ? Math.min(...svcs.map(s => s.price_sar)) : null;
       const isFav = db.favorites.includes(p.id);
       const isOwner = !!(currentUser() && currentUser().auth_user_id && p.auth_user_id === currentUser().auth_user_id);
@@ -4540,7 +4668,8 @@ async function showDisputeDetail(id, box) {
         if (!(Number(sv.discount_percent) > 0) || sv.is_demo) return false;
         if (sv.offer_ends_at && new Date(sv.offer_ends_at).getTime() < now) return false;
         const p = db.providerProfiles.find(function (x) { return x.id === sv.provider_id; });
-        return !!p && p.approval_status === "approved" && !p.is_demo && !p.subscription_paused;
+        return !!p && p.approval_status === "approved" && !p.is_demo && !p.subscription_paused &&
+          !serviceIsWomenOnly(sv) && !providerIsWomenOnly(p);
       });
     }
     function renderOffersPage() {
@@ -4608,9 +4737,11 @@ async function showDisputeDetail(id, box) {
         if (f.city && p.city !== f.city) return false;
         if (f.district && normDistrict(p.district) !== f.district) return false;
         if (f.minRating && p.avg_rating < Number(f.minRating)) return false;
-        const liveSvcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id && (!window.audienceMatches || window.audienceMatches(s)));
+        const allProviderServices = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
+        const liveSvcs = servicesVisibleInExploreTab(p, allProviderServices, appState.serviceTab)
+          .filter(s => !window.audienceMatches || window.audienceMatches(s));
         const { tabs, categoryIds } = providerTabsAndCategories(p, liveSvcs);
-        if (!tabs.has(appState.serviceTab)) return false;
+        if (appState.serviceTab === "all" ? !(tabs.has("men") || tabs.has("general")) : !tabs.has(appState.serviceTab)) return false;
         if (f.categoryId && !categoryIds.has(Number(f.categoryId))) return false;
         if (f.maxPrice && !liveSvcs.some(s => s.price_sar <= Number(f.maxPrice))) return false;
         if (f.q) {
@@ -4621,7 +4752,7 @@ async function showDisputeDetail(id, box) {
         }
         return true;
       }).sort((a, b) => (b.is_promoted ? 1 : 0) - (a.is_promoted ? 1 : 0));
-      const activeServiceCategories = db.categories.filter(c => c.is_active && serviceTabForSlug(c.slug) === appState.serviceTab);
+      const activeServiceCategories = db.categories.filter(c => c.is_active && (appState.serviceTab === "all" ? serviceTabForSlug(c.slug) !== "women" : serviceTabForSlug(c.slug) === appState.serviceTab));
 
       return `
         <style>
@@ -4637,8 +4768,9 @@ async function showDisputeDetail(id, box) {
         </style>
         <section class="max-w-7xl mx-auto px-4 py-8 space-y-6">
           <div class="glass-card p-5 rounded-3xl space-y-4">
-            <div class="grid grid-cols-3 gap-2 sm:gap-3" role="tablist" aria-label="تبويبات الخدمات">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3" role="tablist" aria-label="تبويبات الخدمات">
               ${[
+                { key: "all", icon: "🌍", title: "الكل", desc: "الخدمات الرجالية والعامة" },
                 { key: "women", icon: "🌸", title: "خدمات نساء", desc: "حناء ونقش وشعر ومكياج وعناية بالبشرة" },
                 { key: "men", icon: "💈", title: "خدمات رجال", desc: "حلاقة ومساج وتجهيز عريس" },
                 { key: "general", icon: "🌍", title: "خدمات عامة", desc: "توصيل وشحن وتصوير وتجهيز مناسبات وطب وتجميل" }
@@ -4662,7 +4794,7 @@ async function showDisputeDetail(id, box) {
           </select>
           <select id="fltCat" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs">
                 <option value="">كل التصنيفات</option>
-                ${db.categories.filter(c => c.is_active).map(c => `<option value="${c.id}" ${Number(dr.categoryId) === c.id ? "selected" : ""}>${c.name_ar}</option>`).join("")}
+                ${db.categories.filter(c => c.is_active && (appState.serviceTab === "all" ? serviceTabForSlug(c.slug) !== "women" : serviceTabForSlug(c.slug) === appState.serviceTab)).map(c => `<option value="${c.id}" ${Number(dr.categoryId) === c.id ? "selected" : ""}>${c.name_ar}</option>`).join("")}
               </select>
               <select id="fltRating" class="service-filter-field px-3 py-2 rounded-xl bg-[#FBF7F2] border border-[#E2D3C1] text-xs">
                 <option value="">كل التقييمات</option>
@@ -4930,19 +5062,9 @@ async function showDisputeDetail(id, box) {
       return ASSETS.logo;
     }
     function providerPhotoCls(p, base) { return providerPhoto(p) === ASSETS.logo ? base.replace("object-cover", "object-contain bg-[#FBF7F2] p-2") : base; }
-    function serviceVisual(s, p) {
-      if (s.image_url) return '<img src="' + esc(s.image_url) + '" alt="' + esc(s.title) + '" loading="lazy" class="w-full h-44 object-cover" />';
-      const slug = (((db.categories || []).find(c => c.id === s.category_id)) || {}).slug || "";
-      const t = (s.title || "") + " " + (s.description || "") + " " + slug;
-      let img = "", em = "✨";
-      if (/رموش|عيون|حواجب|lash|brow/i.test(t)) em = "👁️";
-      else if (/مكياج|عرائس|makeup|bridal/i.test(t)) img = ASSETS.makeup;
-      else if (/حنة|حنه|نقش|حناء|henna/i.test(t)) img = ASSETS.henna;
-      else if (/شعر|ضفائر|ضفير|جدائل|تسريح|hair/i.test(t)) img = ASSETS.hair;
-      else if (/أظافر|اظافر|مانيكير|بديكير|nail/i.test(t)) img = ASSETS.nails;
-      else if (/بشرة|دلكة|جسم|skin|body/i.test(t)) em = "🧴";
-      if (img) return '<img src="' + esc(img) + '" alt="' + esc(s.title) + '" loading="lazy" class="w-full h-44 object-cover" />';
-      return '<div class="w-full h-44 bg-gradient-to-br from-[#F6E3E0] to-[#EFE0C3] flex items-center justify-center text-6xl">' + em + "</div>";
+    function serviceVisual(s) {
+      if (!s || !s.image_url) return "";
+      return '<img src="' + esc(s.image_url) + '" alt="' + esc(s.title) + '" loading="lazy" class="w-full h-44 object-cover" />';
     }
     function servicePriceHtml(s, p) {
       const cur = esc(currencyForProvider(p)); const base = Number(s.price_sar) || 0; const d = Number(s.discount_percent) || 0;
@@ -4953,7 +5075,11 @@ async function showDisputeDetail(id, box) {
     function renderProviderDetail() {
       const p = db.providerProfiles.find(x => x.id === appState.selectedProviderId);
       if (!p) return `<div class="p-8 text-center">لم يتم العثور على مقدم الخدمة.</div>`;
-      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
+      if (providerIsWomenOnly(p) && (appState.serviceTab !== "women" || !appState.womenSectionEntered)) {
+        return `<section class="max-w-3xl mx-auto px-4 py-12"><div class="glass-card rounded-3xl p-8 text-center space-y-4"><div class="text-4xl">🌸</div><h1 class="text-xl font-extrabold text-[#4A332A]">هذا الملف متاح داخل قسم خدمات النساء</h1><p class="text-sm text-[#735447]">للوصول إلى مقدمات الخدمة النسائية، افتحي قسم خدمات نساء أولاً.</p><button type="button" data-service-tab="women" class="btn-primary px-5 py-3 rounded-xl text-sm font-bold">الدخول إلى خدمات النساء</button></div></section>`;
+      }
+      const svcs = db.services.filter(s => s.provider_id === p.id && s.supabase_id &&
+        (providerIsWomenOnly(p) ? s.audience !== "men" : appState.serviceTab === "women" ? serviceIsWomenOnly(s) : !serviceIsWomenOnly(s)));
       const works = db.portfolio.filter(w => w.provider_id === p.id);
       const revs = db.reviews.filter(r => r.provider_id === p.id && !r.is_hidden);
       const isOwner = !!(currentUser() && currentUser().auth_user_id && p.auth_user_id === currentUser().auth_user_id);
@@ -4983,6 +5109,8 @@ async function showDisputeDetail(id, box) {
               <div class="pt-2 flex flex-wrap gap-3">
                 ${svcs.length ? '<button type="button" id="provBookScroll" class="btn-rose px-4 py-2 rounded-xl text-sm font-bold">🗓️ احجزي الآن</button>' : '<span class="px-4 py-2 rounded-xl bg-[#F3EAE0] text-[#735447] text-sm font-bold">الحجز متاح بعد إضافة الخدمات</span>'}
                 ${isOwner ? '<a href="/dashboard" data-nav="dashboard" class="px-4 py-2 rounded-xl border border-[#C89D54] text-[#4A332A] text-sm font-bold">إكمال/تعديل ملفي</a>' : ''}
+                <button type="button" data-share-provider-profile="${p.supabase_id || ""}" class="px-4 py-2 rounded-xl bg-[#6D1A36] text-white text-sm font-bold">واتساب</button>
+                <button type="button" data-copy-public-provider="${p.supabase_id || ""}" class="px-4 py-2 rounded-xl border border-[#6D1A36] text-[#6D1A36] text-sm font-bold" aria-live="polite">نسخ الرابط</button>
                 <button id="msgProviderBtn" data-sbid="${p.supabase_id || ""}" data-uid="${p.auth_user_id || ""}" class="px-4 py-2 rounded-xl border border-[#4A332A] text-sm font-bold hover:bg-[#F3EAE0]">💬 مراسلة مقدم الخدمة</button>
                 <button data-waitlist-prov="${p.id}" class="waitlist-prov-btn px-4 py-2 rounded-xl bg-[#EFE0C3] text-sm font-bold text-[#4A332A] hover:bg-[#E6C98A]">🔔 قائمة الانتظار الذكية</button>
                 <span class="text-xs text-[#735447] self-center">🔒 رقم الهاتف محمي ولا يُعرض للعامة</span>
@@ -4993,7 +5121,7 @@ async function showDisputeDetail(id, box) {
           <!-- Services -->
           <div class="space-y-4">
             <h2 id="provServices" class="text-xl font-extrabold text-[#4A332A]">قائمة الخدمات والأسعار</h2>${svcs.length ? "" : '<p class="text-sm text-[#735447]">لم تُضف الخدمات بعد</p><p class="text-xs text-[#735447]">الحجز متاح بعد إضافة الخدمات</p>'}
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
               ${svcs.map(s => `
                 <div class="glass-card rounded-2xl overflow-hidden flex flex-col">
                   ${serviceVisual(s, p)}
@@ -5585,6 +5713,7 @@ async function showDisputeDetail(id, box) {
             <div class="space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-2xl font-extrabold text-[#4A332A]">📋 ملفي</h2>
+                ${p.supabase_id ? '<button type="button" data-copy-provider-link="'+esc(p.supabase_id)+'" class="px-3 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">🔗 شاركي ملفك</button>' : ''}
                 <span class="text-sm font-bold text-[#735447]">ملفك مكتمل بنسبة <strong>${providerProfileCompletion(p, mySvcs, myWorks)}%</strong></span>
               </div>
               <div class="h-3 w-full rounded-full bg-[#F3EAE0] overflow-hidden" role="progressbar" aria-label="اكتمال الملف" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${providerProfileCompletion(p, mySvcs, myWorks)}">
@@ -6157,6 +6286,7 @@ function merchantDashboardView() {
                         <img src="${esc(thumb)}" alt="${esc(p.display_name)}" class="w-14 h-14 rounded-2xl object-cover border border-[#C89D54]/50 bg-white shrink-0" />
                         <div class="min-w-0">
                           <div class="font-bold text-sm text-[#4A332A]">${esc(p.display_name)} <span class="text-xs font-normal text-[#735447]">(${esc(p.city)})</span></div>
+                          ${p.approval_status === "approved" && p.subscription_paused !== true && p.supabase_id ? '<button type="button" data-copy-provider-link="'+esc(p.supabase_id)+'" class="mt-1 px-2 py-1 rounded-lg bg-[#6D1A36] text-white text-[11px] font-bold">نسخ رابط الملف</button>' : '<span class="mt-1 inline-block text-[11px] text-[#735447]">غير متاح بعد</span>'}
                           <div class="text-xs text-[#735447]">${esc(p.specialty_title || '')} ${u ? `• ${esc(u.email)}` : ""}</div>
                           <div class="text-[11px] text-[#735447]">الحالة: <strong>${p.approval_status}</strong> • الحساب: <strong ${!u && p.auth_user_id ? 'data-prov-auth="' + esc(p.auth_user_id) + '"' : ""}>${u ? (u.is_active ? "نشط" : "معطل") : (p.auth_user_id ? "..." : "غير مربوط")}</strong></div>
                         </div>
@@ -6848,16 +6978,29 @@ function merchantDashboardView() {
         chatChannel = supabaseClient.channel("msgs-" + me).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, p => {
           const m = p.new; if (!m || m.sender_id === me) return;
           const box = document.getElementById("chatMsgs");
-          if (box && box.dataset.cid === m.conversation_id) { chatAppend(box, m, me); supabaseClient.rpc("mark_conversation_read", { p_conversation_id: m.conversation_id }); }
+          if (box && box.dataset.cid === m.conversation_id) { chatAppend(box, m, me); if (verifiedAdminUserId !== me) supabaseClient.rpc("mark_conversation_read", { p_conversation_id: m.conversation_id }); }
           else if (currentUser() && currentUser().role === "admin") chatToastNext = true; else showToast("💬 رسالة جديدة");
           refreshChatUnread();
         }).subscribe();
       }
     }
+    async function loadChatMessages(cid, includeImage) {
+      const withFlag = includeImage
+        ? "id, conversation_id, sender_id, body, sender_is_admin, image_path, created_at"
+        : "id, conversation_id, sender_id, body, sender_is_admin, created_at";
+      const withoutFlag = withFlag.replace(", sender_is_admin", "");
+      let result = await supabaseClient.from("messages").select(withFlag).eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
+      if (result.error && /sender_is_admin|column .* does not exist/i.test(String(result.error.message || ""))) {
+        result = await supabaseClient.from("messages").select(withoutFlag).eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
+      }
+      return result;
+    }
     function chatAppend(box, m, me) {
       const mine = m.sender_id === me;
+      const adminSender = m.sender_is_admin === true;
       const d = document.createElement("div");
-      d.className = "p-2.5 rounded-xl text-xs " + (mine ? "bg-[#EFE0C3] mr-8" : "bg-[#F3EAE0] ml-8");
+      d.className = "p-2.5 rounded-xl text-xs " + (adminSender ? "bg-[#E8E8F8] border border-[#8B83C7] " + (mine ? "mr-8" : "ml-8") : (mine ? "bg-[#EFE0C3] mr-8" : "bg-[#F3EAE0] ml-8"));
+      if (adminSender) { const badge = document.createElement("span"); badge.className = "inline-flex items-center rounded-full px-2 py-0.5 mb-1 text-[10px] font-extrabold bg-[#514A8A] text-white"; badge.textContent = "الإدارة"; d.appendChild(badge); }
       const t = document.createElement("div"); t.style.whiteSpace = "pre-wrap"; t.textContent = m.body;
       const tm = document.createElement("div"); tm.className = "text-[10px] text-[#735447] mt-1"; tm.textContent = chatTime(m.created_at);
       if (m.image_path) {
@@ -7080,18 +7223,37 @@ function merchantDashboardView() {
         <h2 class="text-lg font-extrabold text-[#4A332A] mb-1">محادثة مع ${esc(title)}</h2>
         <p class="text-[11px] text-[#735447] mb-3">${staff ? "محادثة داخلية خاصة بفريق العمل." : "اتفقي هنا على الخدمة والسعر والتفاصيل. رقم الهاتف يظهر بعد تأكيد الحجز."}</p>
         <div id="chatMsgs" data-cid="${esc(cid)}" class="space-y-2 max-h-64 overflow-y-auto p-3 rounded-2xl bg-white border mb-3"><p class="text-xs text-[#735447] text-center">جارٍ التحميل...</p></div>
-        <form id="chatSendForm" class="flex gap-2">
+        <form id="chatSendForm" class="hidden gap-2" style="display:none">
           <input name="content" required maxlength="2000" autocomplete="off" placeholder="اكتب رسالتك..." class="flex-1 px-3 py-2 rounded-xl bg-white border text-sm" />
           <button type="submit" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">إرسال</button>
         </form>
       `);
       const box = document.getElementById("chatMsgs");
-      const r = await supabaseClient.from("messages").select("id, conversation_id, sender_id, body, created_at").eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
-      if (r.error) { box.textContent = "تعذر تحميل الرسائل: " + r.error.message; return; }
-      box.innerHTML = "";
-      if (!r.data.length) box.innerHTML = '<p class="text-xs text-[#735447] text-center">ابدئي المحادثة الآن</p>';
-      else r.data.forEach(m => chatAppend(box, m, me));
-      supabaseClient.rpc("mark_conversation_read", { p_conversation_id: cid }).then(refreshChatUnread);
+      const sendForm = document.getElementById("chatSendForm");
+      try {
+        const [conversationResult, adminResult] = await Promise.all([
+          supabaseClient.from("conversations").select("customer_user_id, provider_user_id").eq("id", cid).maybeSingle(),
+          verifiedAdminUserId === me
+            ? Promise.resolve({ data: { user_id: me }, error: null })
+            : supabaseClient.from("platform_admins").select("user_id").eq("user_id", me).maybeSingle()
+        ]);
+        if (!sendForm || !box) return;
+        const isParticipant = !!(conversationResult.data && (conversationResult.data.customer_user_id === me || conversationResult.data.provider_user_id === me));
+        const isPlatformAdmin = !!(adminResult && !adminResult.error && adminResult.data && adminResult.data.user_id === me);
+        if (!isParticipant && !isPlatformAdmin) { box.textContent = "هذه المحادثة للعرض فقط."; return; }
+        const r = await loadChatMessages(cid, false);
+        if (r.error) { box.textContent = "تعذر تحميل الرسائل: " + r.error.message; return; }
+        box.innerHTML = "";
+        if (!r.data.length) box.innerHTML = '<p class="text-xs text-[#735447] text-center">ابدئي المحادثة الآن</p>';
+        else r.data.forEach(m => chatAppend(box, m, me));
+        sendForm.style.display = "flex";
+        sendForm.classList.remove("hidden");
+        if (isParticipant) supabaseClient.rpc("mark_conversation_read", { p_conversation_id: cid }).then(refreshChatUnread);
+      } catch (error) {
+        if (box) box.textContent = "تعذر التحقق من صلاحية المحادثة.";
+        if (sendForm) { sendForm.style.display = "none"; sendForm.classList.add("hidden"); }
+        return;
+      }
       document.getElementById("chatSendForm").onsubmit = async e => {
         e.preventDefault();
         const inp = e.target.elements.content; const body = inp.value.trim(); if (!body) return;
@@ -7099,6 +7261,7 @@ function merchantDashboardView() {
         const ins = await supabaseClient.from("messages").insert({ conversation_id: cid, body }).select("id, conversation_id, sender_id, body, created_at").single();
         inp.disabled = false;
         if (ins.error) { showToast("تعذر إرسال الرسالة: " + ins.error.message, "error"); return; }
+        ins.data.sender_is_admin = verifiedAdminUserId === me;
         if (!box.querySelector(".p-2\\.5")) box.innerHTML = "";
         chatAppend(box, ins.data, me); inp.value = ""; inp.focus();
       };
@@ -7154,7 +7317,7 @@ function merchantDashboardView() {
       } catch (e) { return file; }
     }
     async function openMsgThread(root, me, cid, title) {
-      root.innerHTML = '<div class="glass-card rounded-3xl overflow-hidden flex flex-col"><div class="flex items-center gap-3 p-4 border-b border-[#E8DACA]"><button type="button" id="msgBackBtn" class="px-3 py-1.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">← الرسائل</button><h2 class="font-extrabold text-[#4A332A] text-base truncate">' + esc(title) + '</h2></div><div id="msgWho" class="hidden"></div><div id="chatMsgs" data-cid="' + esc(cid) + '" class="space-y-2 p-4 overflow-y-auto bg-white" style="height:60vh"><p class="text-xs text-[#735447] text-center">جارٍ التحميل...</p></div><form id="msgPageForm" class="flex gap-2 p-3 border-t border-[#E8DACA]"><button type="button" id="msgImgBtn" class="px-3 py-2 rounded-xl bg-[#EFE0C3] text-sm" title="إرفاق صورة">📷</button><input type="file" id="msgImgIn" accept="image/jpeg,image/png,image/webp" class="hidden" /><input name="content" required maxlength="2000" autocomplete="off" placeholder="اكتب رسالتك..." class="flex-1 px-3 py-2 rounded-xl bg-white border text-sm" /><button type="submit" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">إرسال</button></form></div>';
+      root.innerHTML = '<div class="glass-card rounded-3xl overflow-hidden flex flex-col"><div class="flex items-center gap-3 p-4 border-b border-[#E8DACA]"><button type="button" id="msgBackBtn" class="px-3 py-1.5 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-xs font-bold">← الرسائل</button><h2 class="font-extrabold text-[#4A332A] text-base truncate">' + esc(title) + '</h2></div><div id="msgWho" class="hidden"></div><div id="chatMsgs" data-cid="' + esc(cid) + '" class="space-y-2 p-4 overflow-y-auto bg-white" style="height:60vh"><p class="text-xs text-[#735447] text-center">جارٍ التحميل...</p></div><form id="msgPageForm" class="hidden gap-2 p-3 border-t border-[#E8DACA]" style="display:none"><button type="button" id="msgImgBtn" class="px-3 py-2 rounded-xl bg-[#EFE0C3] text-sm" title="إرفاق صورة">📷</button><input type="file" id="msgImgIn" accept="image/jpeg,image/png,image/webp" class="hidden" /><input name="content" required maxlength="2000" autocomplete="off" placeholder="اكتب رسالتك..." class="flex-1 px-3 py-2 rounded-xl bg-white border text-sm" /><button type="submit" class="btn-primary px-4 py-2 rounded-xl text-xs font-bold">إرسال</button></form></div>';
       document.getElementById("msgBackBtn").onclick = () => { appState.msgCid = null; appState.msgTitle = null; void renderMessagesPage(); void refreshChatUnread(); };
       supabaseClient.rpc("my_chat_names").then(function (w) {
         const row = (Array.isArray(w.data) ? w.data : []).find(function (x) { return x.id === cid; });
@@ -7166,9 +7329,28 @@ function merchantDashboardView() {
         el.innerHTML = av + '<div class="min-w-0"><div class="font-extrabold text-[#4A332A] text-sm truncate">' + esc(row.other_name || "") + '</div><div class="text-xs text-[#735447]">' + (bits.length ? esc(bits.join(" · ")) : "") + '</div>' + (row.other_phone ? "" : '<div class="text-[11px] text-[#735447]">الجوال يظهر بعد تأكيد الحجز</div>') + '</div>';
       });
       const box = document.getElementById("chatMsgs");
-      const r = await supabaseClient.from("messages").select("id, conversation_id, sender_id, body, image_path, created_at").eq("conversation_id", cid).order("created_at", { ascending: true }).limit(300);
+      const sendForm = document.getElementById("msgPageForm");
+      const [cvr, adminResult] = await Promise.all([
+        supabaseClient.from("conversations").select("customer_user_id, provider_user_id").eq("id", cid).maybeSingle(),
+        verifiedAdminUserId === me
+          ? Promise.resolve({ data: { user_id: me }, error: null })
+          : supabaseClient.from("platform_admins").select("user_id").eq("user_id", me).maybeSingle()
+      ]);
       if (document.getElementById("chatMsgs") !== box) return;
-      if (r.error) { box.textContent = "تعذر تحميل الرسائل: " + r.error.message; return; }
+      const isParticipant = !!(cvr.data && (cvr.data.customer_user_id === me || cvr.data.provider_user_id === me));
+      const isPlatformAdmin = !!(adminResult && !adminResult.error && adminResult.data && adminResult.data.user_id === me);
+      if (!isParticipant && !isPlatformAdmin) {
+        if (box) box.textContent = "أنتِ تشاهدين هذه المحادثة فقط، لا يمكنك الإرسال فيها.";
+        if (sendForm) { sendForm.style.display = "none"; sendForm.classList.add("hidden"); }
+        return;
+      }
+      const r = await loadChatMessages(cid, true);
+      if (document.getElementById("chatMsgs") !== box) return;
+      if (r.error) {
+        box.textContent = "تعذر تحميل الرسائل: " + r.error.message;
+        if (sendForm) { sendForm.style.display = "none"; sendForm.classList.add("hidden"); }
+        return;
+      }
       box.innerHTML = "";
       if (!r.data.length) { box.dataset.empty = "1"; box.innerHTML = '<p class="text-xs text-[#735447] text-center">ابدئي المحادثة الآن</p>'; }
       let prevDay = "";
@@ -7178,12 +7360,8 @@ function merchantDashboardView() {
         chatAppend(box, m, me);
       });
       box.scrollTop = box.scrollHeight;
-      supabaseClient.rpc("mark_conversation_read", { p_conversation_id: cid }).then(refreshChatUnread);
-      const cvr = await supabaseClient.from("conversations").select("customer_user_id, provider_user_id").eq("id", cid).maybeSingle();
-      if (cvr.data && cvr.data.customer_user_id !== me && cvr.data.provider_user_id !== me) {
-        const fm = document.getElementById("msgPageForm"); if (fm) fm.outerHTML = '<p class="p-3 text-xs text-center text-[#735447] border-t border-[#E8DACA]">أنتِ تشاهدين هذه المحادثة فقط، لا يمكنك الإرسال فيها.</p>';
-        return;
-      }
+      if (isParticipant) supabaseClient.rpc("mark_conversation_read", { p_conversation_id: cid }).then(refreshChatUnread);
+      if (sendForm) { sendForm.style.display = "flex"; sendForm.classList.remove("hidden"); }
       const pick = document.getElementById("msgImgIn"), ibtn = document.getElementById("msgImgBtn");
       ibtn.onclick = () => pick.click();
       pick.onchange = async () => {
@@ -7201,6 +7379,7 @@ function merchantDashboardView() {
         const ins2 = await supabaseClient.from("messages").insert({ conversation_id: cid, body: cbody, image_path: path }).select("id, conversation_id, sender_id, body, image_path, created_at").single();
         ibtn.disabled = false; ibtn.textContent = "📷";
         if (ins2.error) { showToast("تعذر إرسال الصورة: " + ins2.error.message, "error"); return; }
+        ins2.data.sender_is_admin = verifiedAdminUserId === me;
         if (box.dataset.empty) { box.innerHTML = ""; delete box.dataset.empty; }
         chatAppend(box, ins2.data, me); if (cap) cap.value = "";
       };
@@ -7211,6 +7390,7 @@ function merchantDashboardView() {
         const ins = await supabaseClient.from("messages").insert({ conversation_id: cid, body }).select("id, conversation_id, sender_id, body, image_path, created_at").single();
         inp.disabled = false;
         if (ins.error) { showToast("تعذر إرسال الرسالة: " + ins.error.message, "error"); return; }
+        ins.data.sender_is_admin = verifiedAdminUserId === me;
         if (box.dataset.empty) { box.innerHTML = ""; delete box.dataset.empty; }
         chatAppend(box, ins.data, me); inp.value = ""; inp.focus();
       };
@@ -7607,6 +7787,23 @@ function merchantDashboardView() {
     }
 
     function bindEvents() {
+      document.querySelectorAll("[data-copy-provider-link]").forEach(b => { b.onclick = async () => {
+        const url = "https://www.sudanesetouch.com/p/" + b.dataset.copyProviderLink;
+        try { await navigator.clipboard.writeText(url); showToast("تم نسخ رابط الملف"); }
+        catch (e) { const t=document.createElement("textarea"); t.value=url; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); showToast("تم نسخ رابط الملف"); }
+      }; });
+      document.querySelectorAll("[data-copy-public-provider]").forEach(b => { b.onclick = async () => {
+        const url = "https://www.sudanesetouch.com/p/" + b.dataset.copyPublicProvider;
+        try { await navigator.clipboard.writeText(url); }
+        catch (e) { const t=document.createElement("textarea"); t.value=url; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+        const old = b.textContent; b.textContent = "تم النسخ ✓"; b.disabled = true;
+        setTimeout(() => { if (b.isConnected) { b.textContent = old; b.disabled = false; } }, 1800);
+      }; });
+      document.querySelectorAll("[data-share-provider-profile]").forEach(b => { b.onclick = () => {
+        const url = "https://www.sudanesetouch.com/p/" + b.dataset.shareProviderProfile;
+        const text = "تعرفي على ملفي وخدماتي في سودانيز تاتش: " + url;
+        window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+      }; });
       document.querySelectorAll("#editMyProfileBtn").forEach(b => { b.onclick = () => { void openMyProfileEditor(); }; });
       const referralInput = document.getElementById("referralLinkInput");
       const copyReferralBtn = document.getElementById("copyReferralBtn");
@@ -7690,12 +7887,7 @@ function merchantDashboardView() {
               <a href="https://www.tiktok.com/@sudanesetouch" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-4 py-3 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold underline underline-offset-4">صفحة تيك توك</a>
               ${INSTAGRAM_URL ? `<a href="${INSTAGRAM_URL}" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-4 py-3 rounded-xl bg-[#EFE0C3] text-[#4A332A] text-sm font-bold underline underline-offset-4">صفحة انستقرام</a>` : ""}
             </div>`);
-          document.getElementById("footerContactSupportBtn").onclick = () => {
-            closeModal();
-            const now = currentUser();
-            if (now) navigate("messages");
-            else { showLoginModal(); showToast("الدعم متاح عبر رسائل المنصة بعد تسجيل الدخول.", "warn"); }
-          };
+          document.getElementById("footerContactSupportBtn").onclick = () => { closeModal(); if (typeof window.openSupportTickets === "function") window.openSupportTickets(); else showToast("خدمة الدعم غير متاحة حالياً", "error"); };
         };
       });
       document.getElementById("navLogo").onclick = () => navigate("home");
@@ -7730,6 +7922,8 @@ function merchantDashboardView() {
           db.selectedCountry = document.getElementById("heroCountrySelect").value;
           db.selectedCity = document.getElementById("heroCitySelect").value;
           appState.filters.categoryId = document.getElementById("heroTypeSelect").value;
+          const heroCategory = db.categories.find(c => String(c.id) === String(appState.filters.categoryId));
+          appState.serviceTab = heroCategory ? serviceTabForSlug(heroCategory.slug) : "all";
           appState.filters.country = db.selectedCountry;
           appState.filters.city = db.selectedCity;
           appState.filters.q = document.getElementById("heroSearchInput").value.trim();
@@ -7817,7 +8011,12 @@ function merchantDashboardView() {
       });
 
       document.querySelectorAll(".cat-card").forEach(c => {
-        c.onclick = () => { appState.filters.categoryId = c.dataset.cat; navigate("explore"); };
+        c.onclick = () => {
+          appState.filters.categoryId = c.dataset.cat;
+          const category = db.categories.find(x => String(x.id) === String(c.dataset.cat));
+          appState.serviceTab = category ? serviceTabForSlug(category.slug) : "general";
+          navigate("explore");
+        };
       });
       document.querySelectorAll(".view-provider-btn").forEach(b => {
         b.onclick = () => {
@@ -7839,7 +8038,7 @@ function merchantDashboardView() {
 
       // Explore service tabs and filters
       document.querySelectorAll("[data-service-tab]").forEach(b => {
-        b.onclick = () => { appState.serviceTab = b.dataset.serviceTab || "general"; appState.filters.categoryId = ""; appState.fdraft = null; renderMain(); };
+        b.onclick = () => { appState.serviceTab = b.dataset.serviceTab || "general"; appState.womenSectionEntered = appState.serviceTab === "women"; appState.filters.categoryId = ""; appState.fdraft = null; renderMain(); };
       });
       document.querySelectorAll("[data-service-category]").forEach(b => {
         b.onclick = () => {
@@ -8677,7 +8876,14 @@ function merchantDashboardView() {
     renderHeader();
     renderMain();
     if (window.__routeLoginPending) { window.__routeLoginPending = false; setTimeout(() => showLoginModal(), 0); }
-    void syncCoreDataFromSupabase().then(changed => { if (changed) { renderHeader(); renderMain(); } });
+    void syncCoreDataFromSupabase().then(changed => {
+      if (window.__PROVIDER_PUBLIC_ID) {
+        const publicProvider = db.providerProfiles.find(p => String(p.supabase_id || "").toLowerCase() === String(window.__PROVIDER_PUBLIC_ID).toLowerCase());
+        if (publicProvider) { appState.route = "provider"; appState.selectedProviderId = publicProvider.id; }
+        else { appState.route = "explore"; }
+      }
+      if (changed || window.__PROVIDER_PUBLIC_ID) { renderHeader(); renderMain(); }
+    });
     initializeAdminAuth();
     (function openInviteFromHash() {
       const h = window.location.hash || "";
@@ -8844,10 +9050,17 @@ function merchantDashboardView() {
 <script src="assets/js/product-page.js"></script>
 <script src="assets/js/audience.js"></script>
   <link rel="stylesheet" href="assets/css/bottom-nav.css" />
+  <link rel="stylesheet" href="assets/css/store-directory.css" />
   <script src="assets/js/legal-text.js"></script>
   <script src="assets/js/terms-consent.js"></script>
   <script src="assets/js/support-tickets.js"></script>
   <script src="assets/js/private-section.js"></script>
   <script src="assets/js/bottom-nav.js"></script>
+  <script src="assets/js/sales-management.js"></script>
+  <script src="assets/js/store-directory.js"></script>
+  <script src="assets/js/store-rich-cards-config.js"></script>
+  <script src="assets/js/store-sharing.js"></script>
+  <script src="assets/js/new-year-season-2027.config.js"></script>
+  <script src="assets/js/new-year-season-2027.js"></script>
 </body>
 </html>
