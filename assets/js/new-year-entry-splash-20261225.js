@@ -7,6 +7,26 @@
   function mark(){try{localStorage.setItem(C.key,day());}catch(e){}}
   function home(){return location.pathname==="/"&&!new URLSearchParams(location.search).has("view");}
   function styles(done){if(document.querySelector("[data-ny-entry-css]")){done();return;}var l=document.createElement("link");l.rel="stylesheet";l.href=C.css;l.dataset.nyEntryCss="1";l.onload=done;l.onerror=function(){console.error("New Year splash CSS failed to load");};document.head.appendChild(l);}
+  var welcomeGate=null;
+  function gateWelcome(){
+    if(!home()||Date.now()<C.start||Date.now()>=C.end||closed())return null;
+    var pending=null,released=false,observer=null;
+    function release(){
+      if(released)return;released=true;
+      if(observer)observer.disconnect();
+      if(pending&&pending.isConnected===false)document.body.appendChild(pending);
+      pending=null;
+    }
+    function capture(){
+      if(released)return;
+      var welcome=document.getElementById("welcomeSplash");
+      if(welcome){pending=welcome;welcome.remove();}
+    }
+    observer=new MutationObserver(capture);
+    observer.observe(document.body,{childList:true,subtree:true});
+    capture();
+    return release;
+  }
   function mount(){
     if(!home()||closed()||document.querySelector(".st-ny-entry-overlay"))return;
     var o=document.createElement("div");o.className="st-ny-entry-overlay";o.dir="rtl";o.lang="ar";o.innerHTML=
@@ -18,7 +38,7 @@
       '<div class="st-ny-entry-art" aria-hidden="true"><div class="st-ny-entry-art-item st-ny-entry-santa"><img src="'+C.santa+'" alt=""></div><div class="st-ny-entry-art-item st-ny-entry-sleigh"><img src="'+C.sleigh+'" alt=""></div></div>'+
       '<div class="st-ny-entry-actions"><button type="button" class="st-ny-entry-button st-ny-entry-primary" data-entry-action="offer">نزّل عرضك</button><button type="button" class="st-ny-entry-button st-ny-entry-secondary" data-entry-action="product">نزّل منتجاتك</button></div></section>';
     function key(e){if(e.key==="Escape")close();}
-    function close(){mark();o.classList.add("st-ny-entry-closing");document.removeEventListener("keydown",key);setTimeout(function(){o.remove();},180);}
+    function close(){mark();o.classList.add("st-ny-entry-closing");document.removeEventListener("keydown",key);setTimeout(function(){o.remove();if(welcomeGate){welcomeGate();welcomeGate=null;}},180);}
     o.addEventListener("click",function(e){if(e.target===o)close();});
     o.querySelector(".st-ny-entry-close").addEventListener("click",close);
     o.querySelectorAll("[data-entry-action]").forEach(function(b){b.addEventListener("click",function(){var a=b.dataset.entryAction;mark();try{sessionStorage.setItem(C.intent,a);}catch(e){}location.assign(a==="offer"?"/dashboard?view=add-ad":"/dashboard?view=add");});});
@@ -28,7 +48,7 @@
   }
   function consume(){
     var a;try{a=sessionStorage.getItem(C.intent);}catch(e){return;}if(!a)return;
-    var done=false,observer=null,timer=null;
+    var done=false,observer=null;
     function apply(){
       if(done||location.pathname!=="/dashboard")return false;
       var ad=document.getElementById("merchantAddAdForm"),type=document.getElementById("mAdType"),product=document.getElementById("prodAddForm");
@@ -36,17 +56,14 @@
       else if(a==="product"&&product){var name=product.querySelector('input[name="name"]');if(name)name.focus({preventScroll:true});}
       else return false;
       done=true;try{sessionStorage.removeItem(C.intent);}catch(e){}
-      if(observer)observer.disconnect();if(timer)clearTimeout(timer);return true;
+      if(observer)observer.disconnect();return true;
     }
     if(apply())return;
-    var root=document.getElementById("appMain")||document.body;
     if(typeof MutationObserver!=="undefined"){
       observer=new MutationObserver(apply);
-      observer.observe(root,{childList:true,subtree:true});
+      observer.observe(document.body,{childList:true,subtree:true});
     }
-    timer=setTimeout(function(){if(observer)observer.disconnect();},60000);
-    var attempts=0,interval=setInterval(function(){attempts++;if(apply()||attempts>=240)clearInterval(interval);},250);
   }
-  function init(){consume();if(!home())return;var now=Date.now();if(now<C.start||now>=C.end||closed())return;styles(mount);}
+  function init(){consume();if(!home())return;var now=Date.now();if(now<C.start||now>=C.end||closed())return;welcomeGate=gateWelcome();styles(function(){mount();if(!document.querySelector(".st-ny-entry-overlay")&&welcomeGate){welcomeGate();welcomeGate=null;}});}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
