@@ -5,3 +5,8 @@
 .st-contact-invalid:focus{border-color:#b91c1c!important;box-shadow:0 0 0 3px rgba(220,38,38,.12)!important}
 #modalRoot{scroll-padding-block:1.5rem}
 #regCityInput,#stGoogleCity{scroll-margin-block:2rem}
+
+/* The active free-text city field must never inherit the legacy select's hidden state. */
+#regCityInput:not([hidden]):not(.hidden),
+#stGoogleCity:not([hidden]):not(.hidden){display:block!important;visibility:visible!important;opacity:1!important;min-width:0;width:100%}
+#regCityInput:focus-visible,#stGoogleCity:focus-visible{outline:2px solid #6D1A36;outline-offset:2px}
