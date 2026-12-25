@@ -140,7 +140,7 @@ test("browser: mobile real registration grid keeps field errors in their own col
     for (const selector of ['[name="phone"]', "#regCountrySelect", "#regCityInput"]) {
       assert.equal(await page.locator(selector).evaluate(el => el.classList.contains("st-contact-invalid")), true);
     }
-    await page.screenshot({ path: path.join(resultsDir, "registration-mobile.png"), fullPage: true });
+    await page.screenshot({ path: path.join(resultsDir, "registration-mobile.png"), fullPage: false });
 
     await page.locator('[name="phone"]').fill("+12025550123");
     assert.equal(await page.locator('[name="phone"]').getAttribute("aria-invalid"), null);
@@ -197,7 +197,7 @@ test("browser: Google completion UI positions country/city errors and simulates 
     await page.waitForFunction(() => document.activeElement.id === "stGooglePhone");
     const googleFirstRect = await page.locator("#stGooglePhone").evaluate(el => ({ ...el.getBoundingClientRect().toJSON(), viewportHeight: window.innerHeight }));
     assert.ok(googleFirstRect.top >= 0 && googleFirstRect.bottom <= googleFirstRect.viewportHeight, "Google completion must scroll the first invalid field into view");
-    await page.screenshot({ path: path.join(resultsDir, "registration-google-mobile.png"), fullPage: true });
+    await page.screenshot({ path: path.join(resultsDir, "registration-google-mobile.png"), fullPage: false });
     await page.locator("#stGooglePhone").fill("+12025550123");
     await page.locator("#stGoogleCountry").selectOption("US");
     await page.locator("#stGoogleCity").fill("Boston");
