@@ -5,7 +5,7 @@
     id: "new-year-2027",
     name: "ليلة رأس السنة",
     timezone: "local",
-    start: Object.freeze({ year: 2026, month: 12, day: 27, hour: 0, minute: 0, second: 0 }),
+    start: Object.freeze({ year: 2026, month: 12, day: 25, hour: 0, minute: 0, second: 0 }),
     countdownTarget: Object.freeze({ year: 2027, month: 1, day: 1, hour: 0, minute: 0, second: 0 }),
     end: Object.freeze({ year: 2027, month: 1, day: 3, hour: 0, minute: 0, second: 0 }),
     previewQuery: "season-preview",
