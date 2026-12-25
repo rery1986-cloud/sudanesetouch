@@ -26,8 +26,10 @@ async function fixture(viewport) {
         .st-contact-invalid{border-color:red!important}
         .st-contact-error{color:#b91c1c;font-weight:bold}
         .st-contact-field{min-width:0}
+        #modalRoot{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:16px;overflow-y:auto}
+        #modalRoot.flex{display:flex}#modalContent{background:#FBF7F2;border-radius:24px;width:100%;max-width:672px;max-height:90vh;overflow-y:auto;padding:24px;position:relative}
         @media(max-width:420px){body{padding:12px}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}}
-      </style></head><body><main id="fixture"></main></body></html>`);
+      </style></head><body><main id="fixture"></main><div id="modalRoot" class="hidden"><div id="modalContent"></div></div></body></html>`);
     await page.evaluate(() => {
       window.libphonenumber = { parsePhoneNumberFromString(raw) {
         return { number: raw, isValid: () => /^\+[1-9][0-9]{7,14}$/.test(raw), getType: () => "MOBILE" };
@@ -168,8 +170,8 @@ test("browser: Google completion UI positions country/city errors and simulates 
         countries: [{ code: "US", name: "United States", cities: [] }],
         appUser: { role: "client", account_type: "client" },
         allowRoleSelection: false,
-        openModal: html => document.body.insertAdjacentHTML("beforeend", html),
-        closeModal: () => document.querySelector("#stGoogleCompletion")?.remove(),
+        openModal: html => { const root = document.querySelector("#modalRoot"); document.querySelector("#modalContent").innerHTML = '<button id="closeModalBtn" type="button" aria-label="إغلاق">✕</button>' + html; root.classList.remove("hidden"); root.classList.add("flex"); document.body.style.overflow = "hidden"; },
+        closeModal: () => { const root = document.querySelector("#modalRoot"); root.classList.add("hidden"); root.classList.remove("flex"); document.body.style.overflow = ""; },
         supabaseClient: {
           rpc: async (name, args) => { window.__rpcCalls.push({ name, args }); return { data: { completed: true }, error: null }; },
           auth: { signOut: async () => ({ error: null }), getUser: async () => ({ data: { user: { id: "synthetic-session" } }, error: null }) }
