@@ -41,6 +41,7 @@ test("Google completion calls the server and is driven by durable profile state"
   assert.match(index, /openGoogleCompletion/);
   assert.match(ui, /supabaseClient\.rpc\("complete_my_registration"/);
   assert.match(migration, /registration_contact_required boolean NOT NULL DEFAULT false/);
+  assert.match(migration, /source_value = 'admin_invite'/);
   assert.match(migration, /registration_contact_required = false/);
   assert.doesNotMatch(index, /createdAt > Date\.now\(\) - 2 \* 60 \* 1000/);
 });
