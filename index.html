@@ -30,6 +30,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="assets/css/registration-required-contact.css" />
   <script src="assets/js/registration-required-contact.js"></script>
+  <script src="assets/js/provider-contact-phone.js"></script>
   <script src="assets/js/new-year-entry-fullscreen-20261225.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -5722,7 +5723,7 @@ async function showDisputeDetail(id, box) {
                 </select>
                 <input name="district" list="dlDistricts" autocomplete="off" value="${esc(p.district)}" class="px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="الحي (اختر أو اكتب)" />
               </div>
-              <input name="contact_phone" value="${esc(p.contact_phone || user.phone_private || "")}" dir="ltr" inputmode="tel" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="رقم التواصل / واتساب بصيغة دولية" />
+              <input name="contact_phone" value="${esc(window.SudanesetouchProviderContact.businessPhone(p))}" dir="ltr" inputmode="tel" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="رقم التواصل / واتساب بصيغة دولية" />
               <input name="working_hours" value="${esc(p.working_hours || "")}" class="w-full px-3 py-2 rounded-xl bg-[#FBF7F2] border text-sm" placeholder="أوقات العمل والمواعيد المتاحة" />
               <div class="space-y-2">
                 <span class="text-xs font-bold text-[#735447]">التخصصات</span>
