@@ -1177,7 +1177,7 @@
       filters: { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
       dashboardTab: "overview",
       chatWithUserId: null,
-      serviceTab: "all",
+      serviceTab: "women",
       womenSectionEntered: false,
       merchantView: "home"
     };
@@ -1947,6 +1947,68 @@ function purgeDemoProv() {
       const dial = WA_DIAL[c.code]; if (!dial) return d;
       if (d.startsWith(dial) && d.length >= dial.length + 8) return d;
       return dial + d.replace(/^0/, "");
+    }
+    // Booking WhatsApp: strict normalization (no guessing a country for local numbers).
+    function normalizeWhatsAppNumber(phone, city, countryCode) {
+      const raw = String(phone || "").trim().replace(/[٠-٩۰-۹]/g, ch => String("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹".indexOf(ch) % 10));
+      const d = raw.replace(/[^0-9]/g, "");
+      const valid = n => /^[1-9]\d{7,14}$/.test(n) ? n : "";
+      if (!d) return "";
+      if (raw.startsWith("+")) return valid(d);
+      if (d.startsWith("00")) return valid(d.slice(2));
+      const byCity = COUNTRY_LIST.find(x => (x.cities || []).includes(city)) || COUNTRY_LIST.find(x => x.name === city);
+      const code = byCity ? byCity.code : (WA_DIAL[countryCode] ? countryCode : "");
+      const dial = code ? WA_DIAL[code] : "";
+      if (!dial) return "";
+      if (d.startsWith(dial) && d.length >= dial.length + 7) return valid(d);
+      if (d.startsWith("0")) return valid(dial + d.slice(1));
+      return valid(dial + d);
+    }
+    function buildBookingWhatsAppMessage(b) {
+      // Same identity framing as the store/admin WhatsApp messages: brand header
+      // + site link. wa.me carries text only, so the logo image itself stays in
+      // the on-site panel; the brand appears here as text.
+      const lines = ["Sudanese Touch", "سودانيز تاتش", "", "السلام عليكم " + (b.providerName || "مقدم الخدمة") + "،", "أنا " + (b.clientName || "عميل") + "، حجزت خدمة عبر سودانيز تاتش."];
+      if (b.bookingNumber) lines.push("رقم الحجز: #" + b.bookingNumber);
+      if (b.serviceTitle) lines.push("الخدمة: " + b.serviceTitle);
+      if (b.date || b.time) lines.push("الموعد: " + [b.date, b.time].filter(Boolean).join(" الساعة "));
+      if (b.location) lines.push("المكان: " + b.location);
+      if (b.price) lines.push("السعر: " + b.price);
+      if (b.statusLabel) lines.push("حالة الحجز: " + b.statusLabel);
+      if (b.notes) lines.push("ملاحظات: " + b.notes);
+      lines.push("أرجو تأكيد الحجز، شكراً لك.", "", "https://www.sudanesetouch.com/");
+      return lines.join("\n");
+    }
+    function buildBookingWhatsAppUrl(phone, city, countryCode, booking) {
+      const n = normalizeWhatsAppNumber(phone, city, countryCode);
+      return n ? "https://wa.me/" + n + "?text=" + encodeURIComponent(buildBookingWhatsAppMessage(booking || {})) : "";
+    }
+    // Post-booking panel: opens only after the booking is saved on the server.
+    function bookingWhatsAppPanelHtml(b, waUrl) {
+      b = b || {};
+      const rows = [
+        ["مقدم الخدمة", b.providerName], ["الخدمة", b.serviceTitle],
+        ["الموعد", [b.date, b.time].filter(Boolean).join(" • ")], ["المكان", b.location],
+        ["السعر", b.price], ["مرجع الحجز", b.bookingNumber ? "#" + b.bookingNumber : ""],
+        ["حالة الحجز", b.statusLabel], ["ملاحظات", b.notes]
+      ].filter(r => String(r[1] ?? "").trim());
+      return `
+        <section role="dialog" aria-modal="true" aria-labelledby="bkWaTitle" dir="rtl" class="text-center space-y-4">
+          <img src="assets/logo.jpg" alt="شعار سودانيز تاتش" class="w-20 h-20 rounded-full object-cover mx-auto border-2 border-[#C89D54]/60 shadow" />
+          <div class="space-y-1">
+            <h2 id="bkWaTitle" tabindex="-1" class="text-xl font-extrabold text-[#4A332A]">أكمل الحجز عبر واتساب</h2>
+            <p class="text-sm text-[#735447]">✅ تم إرسال طلب الحجز${b.bookingNumber ? " #" + esc(b.bookingNumber) : ""} وبانتظار قبول ${esc(b.providerName || "مقدم الخدمة")}.${waUrl ? " ادخلي إلى واتساب مقدم الخدمة وأرسلي تفاصيل الحجز الجاهزة لتأكيده." : " يمكنك مراسلة مقدم الخدمة داخل المنصة لمتابعة الحجز."}</p>
+          </div>
+          <dl class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-right">
+            ${rows.map(r => `<div class="p-3 rounded-2xl bg-white/70 border border-[#E8DACA]"><dt class="text-[11px] font-bold text-[#735447]">${esc(r[0])}</dt><dd class="text-sm font-extrabold text-[#4A332A] break-words">${esc(r[1])}</dd></div>`).join("")}
+          </dl>
+          ${waUrl ? `<a id="bkDoneWa" href="${esc(waUrl)}" target="_blank" rel="noopener" class="block w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-extrabold shadow">💬 الدخول إلى واتساب مقدم الخدمة</a>` : `<p class="p-3 rounded-2xl bg-[#F3EAE0] text-sm font-bold text-[#735447]">لا يتوفر رقم واتساب لمقدم الخدمة الآن، راسليها داخل المنصة.</p>`}
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="bkDoneMsg" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">💬 مراسلة داخل المنصة</button>
+            <button type="button" id="bkDoneList" class="btn-rose py-2.5 rounded-xl text-sm font-bold">حجوزاتي</button>
+          </div>
+          <button type="button" id="bkDoneClose" class="w-full py-2 text-sm font-bold text-[#735447]">متابعة التصفح</button>
+        </section>`;
     }
     const SITE_URL = "https://www.sudanesetouch.com/";
     const INSTAGRAM_URL = "https://www.instagram.com/sudanese_touch/";
@@ -4242,6 +4304,7 @@ async function showDisputeDetail(id, box) {
       window.__PROVIDER_PUBLIC_ID = providerPathMatch ? providerPathMatch[1] : null;
       const route = providerPathMatch ? "provider" : (!protectedHash ? routeFromPath(window.location.pathname) : null);
       appState.route = route || "home";
+      appState.womenSectionEntered = appState.route === "explore" && appState.serviceTab === "women";
       const initialView = new URLSearchParams(window.location.search).get("view") || "home";
       appState.clientView = route === "dashboard" ? initialView : "home";
       appState.merchantView = route === "dashboard" ? initialView : "home";
@@ -4387,6 +4450,7 @@ async function showDisputeDetail(id, box) {
       if (route !== "provider" && route !== "explore") appState.womenSectionEntered = false;
       appState.route = route;
       Object.assign(appState, extra);
+      if (route === "explore") appState.womenSectionEntered = appState.serviceTab === "women";
       usageLogView(route);
       renderAnnouncementBar();
     if (window.location.hash && window.location.hash.startsWith("#open_invite=")) {
@@ -4741,6 +4805,7 @@ async function showDisputeDetail(id, box) {
         const allProviderServices = db.services.filter(s => s.provider_id === p.id && s.supabase_id);
         const liveSvcs = servicesVisibleInExploreTab(p, allProviderServices, appState.serviceTab)
           .filter(s => !window.audienceMatches || window.audienceMatches(s));
+        if (appState.serviceTab !== "women" && providerIsWomenOnly(p)) return false;
         const { tabs, categoryIds } = providerTabsAndCategories(p, liveSvcs);
         if (appState.serviceTab === "all" ? !(tabs.has("men") || tabs.has("general")) : !tabs.has(appState.serviceTab)) return false;
         if (f.categoryId && !categoryIds.has(Number(f.categoryId))) return false;
@@ -4771,8 +4836,8 @@ async function showDisputeDetail(id, box) {
           <div class="glass-card p-5 rounded-3xl space-y-4">
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3" role="tablist" aria-label="تبويبات الخدمات">
               ${[
-                { key: "all", icon: "🌍", title: "الكل", desc: "الخدمات الرجالية والعامة" },
                 { key: "women", icon: "🌸", title: "خدمات نساء", desc: "حناء ونقش وشعر ومكياج وعناية بالبشرة" },
+                { key: "all", icon: "🌍", title: "رجال وعامة", desc: "الخدمات الرجالية والعامة" },
                 { key: "men", icon: "💈", title: "خدمات رجال", desc: "حلاقة ومساج وتجهيز عريس" },
                 { key: "general", icon: "🌍", title: "خدمات عامة", desc: "توصيل وشحن وتصوير وتجهيز مناسبات وطب وتجميل" }
               ].map(tab => `<button type="button" role="tab" data-service-tab="${tab.key}" class="glass-card min-w-0 rounded-2xl p-2.5 sm:p-4 text-right transition border-2 ${appState.serviceTab === tab.key ? "border-[#C89D54] bg-[#F8E8E5]" : "border-transparent"}" aria-selected="${appState.serviceTab === tab.key ? "true" : "false"}"><span class="block text-lg sm:text-2xl mb-1">${tab.icon}</span><strong class="block text-[11px] sm:text-sm font-extrabold text-[#4A332A]">${tab.title}</strong><span class="block mt-1 text-[9px] sm:text-xs leading-4 text-[#735447]" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${tab.desc}</span></button>`).join("")}
@@ -4814,7 +4879,7 @@ async function showDisputeDetail(id, box) {
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]"><p class="font-bold">لا يوجد مقدمو خدمة في هذا القسم بعد، وسنضيفهم قريباً.</p><span class="block mt-2 text-xs">جرّب تبويباً آخر أو عد لاحقاً.</span></div>`}
+            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]"><p class="font-bold">لا يوجد مقدمو خدمة في هذا القسم بعد، وسنضيفهم قريباً.</p><span class="block mt-2 text-xs">${appState.serviceTab === "women" ? "جرّبي تبويباً آخر أو عودي لاحقاً." : "مقدمات خدمات النساء موجودات في قسم «خدمات نساء» حفاظاً على خصوصيتهن. جرّب تبويباً آخر أو عد لاحقاً."}</span></div>`}
           </div>
         </section>
       `;
@@ -6853,20 +6918,30 @@ function merchantDashboardView() {
           title: "طلب حجز جديد", body: `لديك طلب حجز جديد على ${svc.title} من ${user.full_name}`, is_read: false
         });
         saveDB();
-        const bkNum = serverRes.booking_number ? "#" + serverRes.booking_number : "";
-        openModal(`
-          <div class="text-center space-y-3">
-            <div class="text-4xl">✅</div>
-            <h2 class="text-xl font-extrabold text-[#4A332A]">تم إرسال طلب الحجز ${esc(bkNum)}</h2>
-            <p class="text-sm text-[#735447]">بانتظار قبول ${esc(prov.display_name)}. يظهر رقم جوالها لك بعد قبولها للحجز، وتقدرين تراسلها الآن داخل المنصة.</p>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="bkDoneMsg" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">💬 مراسلة مقدم الخدمة</button>
-              <button type="button" id="bkDoneList" class="btn-rose py-2.5 rounded-xl text-sm font-bold">حجوزاتي</button>
-            </div>
-          </div>
-        `);
-        document.getElementById("bkDoneMsg").onclick = () => { closeModal(); void openChatWithProvider(prov.supabase_id); };
-        document.getElementById("bkDoneList").onclick = () => { closeModal(); navigate("dashboard"); };
+        let waPhone = String(prov.contact_phone || "").trim();
+        if (supabaseClient && serverRes.id) { try { const br = await supabaseClient.rpc("get_booking_provider_contact", { p_booking_id: serverRes.id }); if (br && br.data) waPhone = String(br.data).trim(); } catch (e) {} }
+        if (!waPhone && supabaseClient && prov.supabase_id) { try { const cr = await supabaseClient.rpc("get_provider_contact", { p_provider_id: prov.supabase_id }); if (cr && cr.data) waPhone = String(cr.data).trim(); } catch (e) {} }
+        const bookingInfo = {
+          providerName: prov.display_name, clientName: user.full_name, bookingNumber: serverRes.booking_number,
+          serviceTitle: svc.title, date: fd.get("booking_date"), time: fd.get("booking_time"),
+          location: (fd.get("location_type") === "home" ? "في منزلي" : "عند مقدم الخدمة") + (fd.get("address") ? " (" + fd.get("address") + ")" : ""),
+          price: (serverRes.total_amount != null ? serverRes.total_amount : svc.price_sar) + " " + (serverRes.currency || currencyForProvider(prov)),
+          statusLabel: (BOOKING_STATUS_MAP[serverRes.status || "pending"] || BOOKING_STATUS_MAP.pending).label,
+          notes: String(fd.get("notes") || "").trim()
+        };
+        const waUrl = buildBookingWhatsAppUrl(waPhone, prov.city, prov.country, bookingInfo);
+        openModal(bookingWhatsAppPanelHtml(bookingInfo, waUrl));
+        const bkRoot = document.getElementById("modalRoot");
+        const closeBkPanel = () => { document.removeEventListener("keydown", bkEsc); bkRoot.onclick = null; closeModal(); };
+        const bkEsc = e => { if (e.key === "Escape") closeBkPanel(); };
+        document.addEventListener("keydown", bkEsc);
+        bkRoot.onclick = e => { if (e.target === bkRoot) closeBkPanel(); };
+        document.getElementById("closeModalBtn").onclick = closeBkPanel;
+        document.getElementById("bkDoneClose").onclick = closeBkPanel;
+        document.getElementById("bkDoneMsg").onclick = () => { closeBkPanel(); void openChatWithProvider(prov.supabase_id); };
+        document.getElementById("bkDoneList").onclick = () => { closeBkPanel(); navigate("dashboard"); };
+        const bkFocus = document.getElementById("bkDoneWa") || document.getElementById("bkWaTitle");
+        if (bkFocus) bkFocus.focus({ preventScroll: true });
       };
       document.getElementById("bookingForm").onsubmit = e => {
         e.preventDefault();
@@ -6888,7 +6963,7 @@ function merchantDashboardView() {
             ${code ? `<div>🎁 كود الخصم: <strong>${esc(code)}</strong> (يُحتسب عند التأكيد)</div>` : ""}
             <div>💰 السعر: <strong>${esc(svc.price_sar + " " + currencyForProvider(prov))}</strong></div>
           </div>
-          <p class="text-[11px] text-[#735447]">🔒 رقم جوال مقدم الخدمة يظهر لك بعد قبولها للحجز. تقدرين تراسلها داخل المنصة في أي وقت.</p>
+          <p class="text-[11px] text-[#735447]">بعد إرسال الحجز يظهر زر واتساب لإرسال تفاصيله لمقدم الخدمة إن توفر رقمها، وتقدرين تراسلها داخل المنصة في أي وقت.</p>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" id="bkBack" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">رجوع وتعديل</button>
             <button type="button" id="bkConfirm" class="btn-rose py-2.5 rounded-xl text-sm font-bold">✓ تأكيد الحجز</button>
@@ -7222,7 +7297,7 @@ function merchantDashboardView() {
       const me = chatMe(); if (!supabaseClient || !me) return;
       openModal(`
         <h2 class="text-lg font-extrabold text-[#4A332A] mb-1">محادثة مع ${esc(title)}</h2>
-        <p class="text-[11px] text-[#735447] mb-3">${staff ? "محادثة داخلية خاصة بفريق العمل." : "اتفقي هنا على الخدمة والسعر والتفاصيل. رقم الهاتف يظهر بعد تأكيد الحجز."}</p>
+        <p class="text-[11px] text-[#735447] mb-3">${staff ? "محادثة داخلية خاصة بفريق العمل." : "اتفقي هنا على الخدمة والسعر والتفاصيل. رقم الهاتف لا يظهر للعامة، ويظهر لصاحب الحجز عبر واتساب بعد إتمام الحجز."}</p>
         <div id="chatMsgs" data-cid="${esc(cid)}" class="space-y-2 max-h-64 overflow-y-auto p-3 rounded-2xl bg-white border mb-3"><p class="text-xs text-[#735447] text-center">جارٍ التحميل...</p></div>
         <form id="chatSendForm" class="hidden gap-2" style="display:none">
           <input name="content" required maxlength="2000" autocomplete="off" placeholder="اكتب رسالتك..." class="flex-1 px-3 py-2 rounded-xl bg-white border text-sm" />
@@ -7327,7 +7402,7 @@ function merchantDashboardView() {
         if (row.other_phone) bits.push("📞 " + row.other_phone);
         const av = row.other_avatar ? '<img src="' + esc(row.other_avatar) + '" alt="" class="w-12 h-12 rounded-full object-cover shrink-0" />' : '<div class="w-12 h-12 shrink-0 rounded-full bg-[#EFE0C3] text-[#4A332A] font-extrabold flex items-center justify-center">' + esc(String(row.other_name || "؟").charAt(0)) + '</div>';
         el.className = "flex items-center gap-3 px-4 py-3 bg-[#FBF5EA] border-b border-[#E8DACA]";
-        el.innerHTML = av + '<div class="min-w-0"><div class="font-extrabold text-[#4A332A] text-sm truncate">' + esc(row.other_name || "") + '</div><div class="text-xs text-[#735447]">' + (bits.length ? esc(bits.join(" · ")) : "") + '</div>' + (row.other_phone ? "" : '<div class="text-[11px] text-[#735447]">الجوال يظهر بعد تأكيد الحجز</div>') + '</div>';
+        el.innerHTML = av + '<div class="min-w-0"><div class="font-extrabold text-[#4A332A] text-sm truncate">' + esc(row.other_name || "") + '</div><div class="text-xs text-[#735447]">' + (bits.length ? esc(bits.join(" · ")) : "") + '</div>' + (row.other_phone ? "" : '<div class="text-[11px] text-[#735447]">الجوال لا يظهر للعامة</div>') + '</div>';
       });
       const box = document.getElementById("chatMsgs");
       const sendForm = document.getElementById("msgPageForm");
@@ -7924,7 +7999,7 @@ function merchantDashboardView() {
           db.selectedCity = document.getElementById("heroCitySelect").value;
           appState.filters.categoryId = document.getElementById("heroTypeSelect").value;
           const heroCategory = db.categories.find(c => String(c.id) === String(appState.filters.categoryId));
-          appState.serviceTab = heroCategory ? serviceTabForSlug(heroCategory.slug) : "all";
+          appState.serviceTab = heroCategory ? serviceTabForSlug(heroCategory.slug) : "women";
           appState.filters.country = db.selectedCountry;
           appState.filters.city = db.selectedCity;
           appState.filters.q = document.getElementById("heroSearchInput").value.trim();
@@ -8881,7 +8956,7 @@ function merchantDashboardView() {
       if (window.__PROVIDER_PUBLIC_ID) {
         const publicProvider = db.providerProfiles.find(p => String(p.supabase_id || "").toLowerCase() === String(window.__PROVIDER_PUBLIC_ID).toLowerCase());
         if (publicProvider) { appState.route = "provider"; appState.selectedProviderId = publicProvider.id; }
-        else { appState.route = "explore"; }
+        else { appState.route = "explore"; appState.womenSectionEntered = appState.serviceTab === "women"; }
       }
       if (changed || window.__PROVIDER_PUBLIC_ID) { renderHeader(); renderMain(); }
     });
