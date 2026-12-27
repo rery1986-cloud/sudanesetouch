@@ -1177,7 +1177,7 @@
       filters: { country: "", city: "", district: "", categoryId: "", maxPrice: "", minRating: "", q: "" },
       dashboardTab: "overview",
       chatWithUserId: null,
-      serviceTab: "women",
+      serviceTab: "all",
       womenSectionEntered: false,
       merchantView: "home"
     };
@@ -4304,7 +4304,6 @@ async function showDisputeDetail(id, box) {
       window.__PROVIDER_PUBLIC_ID = providerPathMatch ? providerPathMatch[1] : null;
       const route = providerPathMatch ? "provider" : (!protectedHash ? routeFromPath(window.location.pathname) : null);
       appState.route = route || "home";
-      appState.womenSectionEntered = appState.route === "explore" && appState.serviceTab === "women";
       const initialView = new URLSearchParams(window.location.search).get("view") || "home";
       appState.clientView = route === "dashboard" ? initialView : "home";
       appState.merchantView = route === "dashboard" ? initialView : "home";
@@ -4450,7 +4449,6 @@ async function showDisputeDetail(id, box) {
       if (route !== "provider" && route !== "explore") appState.womenSectionEntered = false;
       appState.route = route;
       Object.assign(appState, extra);
-      if (route === "explore") appState.womenSectionEntered = appState.serviceTab === "women";
       usageLogView(route);
       renderAnnouncementBar();
     if (window.location.hash && window.location.hash.startsWith("#open_invite=")) {
@@ -4836,9 +4834,9 @@ async function showDisputeDetail(id, box) {
           <div class="glass-card p-5 rounded-3xl space-y-4">
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3" role="tablist" aria-label="تبويبات الخدمات">
               ${[
-                { key: "women", icon: "🌸", title: "خدمات نساء", desc: "حناء ونقش وشعر ومكياج وعناية بالبشرة" },
-                { key: "all", icon: "🌍", title: "رجال وعامة", desc: "الخدمات الرجالية والعامة" },
-                { key: "men", icon: "💈", title: "خدمات رجال", desc: "حلاقة ومساج وتجهيز عريس" },
+                { key: "all", icon: "🌍", title: "الكل", desc: "الخدمات الرجالية والعامة" },
+                { key: "women", icon: "🌸", title: "خدمات نسائية", desc: "حناء ونقش وشعر ومكياج وعناية بالبشرة" },
+                { key: "men", icon: "💈", title: "خدمات رجالية", desc: "حلاقة ومساج وتجهيز عريس" },
                 { key: "general", icon: "🌍", title: "خدمات عامة", desc: "توصيل وشحن وتصوير وتجهيز مناسبات وطب وتجميل" }
               ].map(tab => `<button type="button" role="tab" data-service-tab="${tab.key}" class="glass-card min-w-0 rounded-2xl p-2.5 sm:p-4 text-right transition border-2 ${appState.serviceTab === tab.key ? "border-[#C89D54] bg-[#F8E8E5]" : "border-transparent"}" aria-selected="${appState.serviceTab === tab.key ? "true" : "false"}"><span class="block text-lg sm:text-2xl mb-1">${tab.icon}</span><strong class="block text-[11px] sm:text-sm font-extrabold text-[#4A332A]">${tab.title}</strong><span class="block mt-1 text-[9px] sm:text-xs leading-4 text-[#735447]" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${tab.desc}</span></button>`).join("")}
             </div>
@@ -4879,7 +4877,7 @@ async function showDisputeDetail(id, box) {
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]"><p class="font-bold">لا يوجد مقدمو خدمة في هذا القسم بعد، وسنضيفهم قريباً.</p><span class="block mt-2 text-xs">${appState.serviceTab === "women" ? "جرّبي تبويباً آخر أو عودي لاحقاً." : "مقدمات خدمات النساء موجودات في قسم «خدمات نساء» حفاظاً على خصوصيتهن. جرّب تبويباً آخر أو عد لاحقاً."}</span></div>`}
+            ${results.length ? results.map(renderProviderCard).join("") : `<div class="col-span-full text-center py-12 glass-card rounded-3xl text-[#735447]"><p class="font-bold">لا يوجد مقدمو خدمة في هذا القسم بعد، وسنضيفهم قريباً.</p><span class="block mt-2 text-xs">جرّب تبويباً آخر أو عد لاحقاً.</span></div>`}
           </div>
         </section>
       `;
@@ -7999,7 +7997,7 @@ function merchantDashboardView() {
           db.selectedCity = document.getElementById("heroCitySelect").value;
           appState.filters.categoryId = document.getElementById("heroTypeSelect").value;
           const heroCategory = db.categories.find(c => String(c.id) === String(appState.filters.categoryId));
-          appState.serviceTab = heroCategory ? serviceTabForSlug(heroCategory.slug) : "women";
+          appState.serviceTab = heroCategory ? serviceTabForSlug(heroCategory.slug) : "all";
           appState.filters.country = db.selectedCountry;
           appState.filters.city = db.selectedCity;
           appState.filters.q = document.getElementById("heroSearchInput").value.trim();
@@ -8956,7 +8954,7 @@ function merchantDashboardView() {
       if (window.__PROVIDER_PUBLIC_ID) {
         const publicProvider = db.providerProfiles.find(p => String(p.supabase_id || "").toLowerCase() === String(window.__PROVIDER_PUBLIC_ID).toLowerCase());
         if (publicProvider) { appState.route = "provider"; appState.selectedProviderId = publicProvider.id; }
-        else { appState.route = "explore"; appState.womenSectionEntered = appState.serviceTab === "women"; }
+        else { appState.route = "explore"; }
       }
       if (changed || window.__PROVIDER_PUBLIC_ID) { renderHeader(); renderMain(); }
     });
