@@ -143,22 +143,22 @@
           '<p class="text-[11px] text-[#735447]">أقسام منظمة فوق الوظائف الخادمية الحالية — بلا أرقام وهمية.</p></div>' +
           '<input type="search" data-sa-search class="w-full sm:w-72 px-3 py-2 rounded-xl bg-white border border-[#E8DACA] text-xs" placeholder="بحث إداري: قسم أو كلمة (مثال: منتجات / sales)…" aria-label="بحث إداري موحّد" />' +
         "</div>" +
-        '<div class="flex flex-col lg:flex-row gap-4">' +
-          '<nav data-sa-nav class="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible lg:w-60 shrink-0 pb-1 lg:pb-0 lg:border-l lg:border-[#E8DACA] lg:pl-3" aria-label="أقسام مركز الإدارة">' +
+        '<div class="flex flex-col md:flex-row gap-4">' +
+          '<nav data-sa-nav class="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible md:w-60 shrink-0 pb-1 md:pb-0 md:border-l md:border-[#E8DACA] md:pl-3" aria-label="أقسام مركز الإدارة">' +
             (function () {
               var html = "", lastGroup = null;
               sections.forEach(function (s) {
                 if (s.group && s.group !== lastGroup) {
                   lastGroup = s.group;
-                  html += '<div class="hidden lg:block text-[10px] font-extrabold text-[#A08B7A] mt-3 mb-1 first:mt-0">' + esc(s.group) + "</div>";
+                  html += '<div class="hidden md:block text-[10px] font-extrabold text-[#A08B7A] mt-3 mb-1 first:mt-0">' + esc(s.group) + "</div>";
                 }
-                html += '<button type="button" data-sa-section="' + esc(s.id) + '" class="sa-nav-btn whitespace-nowrap lg:whitespace-normal text-right px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2">' +
+                html += '<button type="button" data-sa-section="' + esc(s.id) + '" class="sa-nav-btn whitespace-nowrap md:whitespace-normal text-right px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2">' +
                   '<span>' + esc(s.icon) + "</span><span class=\"flex-1\">" + esc(s.ar) + "</span>" +
                   (s.badge ? '<span class="px-2 py-0.5 rounded-full bg-[#F5D67B] text-[#6D5410] text-[9px] font-extrabold">' + esc(s.badge) + "</span>" : "") +
                   '<span data-sa-badge="' + esc(s.id) + '" class="hidden px-1.5 py-0.5 rounded-full bg-[#F5D67B] text-[#6D5410] text-[10px] font-extrabold"></span>' +
-                  '<span class="hidden lg:inline text-[9px] font-normal opacity-60" dir="ltr">' + esc(s.id) + "</span></button>";
+                  '<span class="hidden md:inline text-[9px] font-normal opacity-60" dir="ltr">' + esc(s.id) + "</span></button>";
                 if (Array.isArray(s.subs)) {
-                  html += '<div data-sa-subs="' + esc(s.id) + '" class="hidden lg:flex-col gap-0.5 pr-4">' +
+                  html += '<div data-sa-subs="' + esc(s.id) + '" class="hidden md:flex-col gap-0.5 pr-4">' +
                     s.subs.map(function (sub) {
                       return '<button type="button" data-sa-sub="' + esc(sub[0]) + '" data-sa-sub-section="' + esc(s.id) + '" class="text-right px-2 py-1 rounded-lg text-[11px] text-[#735447] hover:bg-[#FBF7F2]">' + esc(sub[1]) + "</button>";
                     }).join("") + "</div>";
@@ -179,7 +179,7 @@
     function paint() {
       navBtns.forEach(function (b) {
         var on = b.dataset.saSection === activeId;
-        b.className = "sa-nav-btn whitespace-nowrap lg:whitespace-normal text-right px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2 " +
+        b.className = "sa-nav-btn whitespace-nowrap md:whitespace-normal text-right px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2 " +
           (on ? "bg-[#6D1A36] text-white border-[#6D1A36]" : "bg-transparent text-[#4A332A] border-transparent hover:bg-[#FBF7F2]");
         if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
       });
@@ -197,7 +197,7 @@
       }
       Array.prototype.forEach.call(el.querySelectorAll("[data-sa-subs]"), function (box) {
         var show = box.dataset.saSubs === activeId;
-        box.className = (show ? "hidden lg:flex" : "hidden") + " lg:flex-col gap-0.5 pr-4";
+        box.className = (show ? "hidden md:flex" : "hidden") + " md:flex-col gap-0.5 pr-4";
       });
       var mfaBtn = head ? head.querySelector("[data-sa-mfa]") : null;
       if (mfaBtn) mfaBtn.onclick = function () {

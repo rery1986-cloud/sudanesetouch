@@ -51,9 +51,14 @@
       return "other";
     } catch (e) { return "direct"; }
   }
-  var clientRef = null, registeredFn = null, started = false;
+  var clientRef = null, registeredFn = null, started = false, lastPage = null, lastPageAt = 0;
   function send(page, label) {
     try {
+      var now = Date.now();
+      if (page !== "__heartbeat") {
+        if (page === lastPage && now - lastPageAt < 2000) return;
+        lastPage = page; lastPageAt = now;
+      }
       var id = sessionId();
       if (!clientRef || !id) return;
       void clientRef.rpc("log_visitor_event", {
