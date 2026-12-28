@@ -1489,7 +1489,7 @@
             </div>
           </div>
           <div id="shopCatIcons" class="shop-category-icons" aria-label="تصنيفات المتجر"></div>
-          <div id="shopStoreHead"></div><p id="shopCount" class="text-xs font-bold text-[#735447]" aria-live="polite"></p><div id="shopGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"><p class="text-sm text-[#735447]">جاري التحميل...</p></div>
+          <div id="shopStoreHead"></div><div id="shopStoreAds" class="space-y-3"></div><p id="shopCount" class="text-xs font-bold text-[#735447]" aria-live="polite"></p><div id="shopGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"><p class="text-sm text-[#735447]">جاري التحميل...</p></div>
         </section>`;
     }
     function storeQrHtml(m) { return m.merchantQr ? '<div class="mt-2 inline-block text-center"><img src="' + esc(m.merchantQr) + '" alt="QR" class="w-24 h-24 rounded-xl border border-[#E8DACA] bg-white object-contain" /><div class="text-[10px] text-[#735447] mt-1">امسحي الرمز لزيارة حسابنا</div></div>' : ""; }
@@ -1934,20 +1934,31 @@ function purgeDemoProv() {
     function isFeat(m) { return !!(m && m.is_featured && (!m.featured_until || String(m.featured_until) >= new Date().toISOString().slice(0, 10))); }
     function soldLast(list) { return list.map((p, i) => [p, i]).sort((a, b) => ((a[0].status === "sold" ? 1 : 0) - (b[0].status === "sold" ? 1 : 0)) || (a[1] - b[1])).map(x => x[0]); }
     function featSort(list) { return list.map((p, i) => [p, i]).sort((a, b) => ((shopFeat[b[0].merchant_id] ? 1 : 0) - (shopFeat[a[0].merchant_id] ? 1 : 0)) || (a[1] - b[1])).map(x => x[0]); }
+    let homeBigIdx = 0, homeBigTimer = null;
     async function drawHomeBig() {
       const box = document.getElementById("homeBigAds"); if (!box) return;
       const ads = (await loadPlacedAds()).filter(x => x.meta.placements.includes("big"));
       if (!ads.length) { box.innerHTML = ""; return; }
       const sec = document.getElementById("homeOffersSec"); if (sec) sec.classList.remove("hidden");
-      box.innerHTML = ads.map((x, i) => {
-        const mt = x.meta || {}; const until = x.ends_at ? new Date(x.ends_at).toLocaleDateString("ar-SA", { dateStyle: "medium" }) : "";
-        return '<div data-bigad="' + i + '" class="md:col-span-2 rounded-3xl overflow-hidden bg-gradient-to-l from-[#4A332A] to-[#6E4E42] text-[#FBF7F2] shadow-lg border border-[#C89D54]/40 cursor-pointer">'
-          + (x.image_url ? '<img src="' + esc(x.image_url) + '" alt="" class="w-full max-h-[34rem] object-contain bg-[#2E1F19]" />' : "")
+      homeBigIdx = 0;
+      const paint = () => {
+        const x = ads[homeBigIdx % ads.length]; const mt = x.meta || {};
+        const until = x.ends_at ? new Date(x.ends_at).toLocaleDateString("ar-SA", { dateStyle: "medium" }) : "";
+        const dots = ads.length > 1 ? '<div class="flex items-center gap-1.5 pt-1">' + ads.map((_, i) => '<button type="button" data-bigdot="' + i + '" aria-label="إعلان ' + (i + 1) + '" class="w-2 h-2 rounded-full ' + (i === homeBigIdx % ads.length ? "bg-[#E6C98A]" : "bg-white/35") + '"></button>').join("") + "</div>" : "";
+        box.innerHTML = '<div class="md:col-span-2 rounded-3xl overflow-hidden bg-gradient-to-l from-[#4A332A] to-[#6E4E42] text-[#FBF7F2] shadow-lg border border-[#C89D54]/40">'
+          + (mt.video_url
+            ? '<video src="' + esc(mt.video_url) + '" muted playsinline loop autoplay controls preload="metadata" class="w-full max-h-[34rem] object-contain bg-[#2E1F19]"></video>'
+            : (x.image_url ? '<img src="' + esc(x.image_url) + '" alt="" class="w-full max-h-[34rem] object-contain bg-[#2E1F19]" />' : ""))
           + '<div class="p-5 space-y-2"><div class="flex items-center justify-between gap-2"><span class="px-3 py-1 rounded-full bg-[#C98E88] text-white text-xs font-bold">إعلان ممول</span>' + (mt.owner_name ? '<span class="text-xs text-[#E8DACA]">' + esc(mt.owner_name) + "</span>" : "") + "</div>"
           + '<h3 class="text-xl font-bold text-[#E6C98A]">' + esc(x.title) + "</h3>" + (x.description ? '<p class="text-sm text-[#F3EAE0]">' + esc(x.description) + "</p>" : "")
-          + '<div class="flex items-center justify-between text-xs text-[#E8DACA]"><span>' + (until ? "ساري حتى: " + esc(until) : "") + '</span><span class="px-3 py-1.5 rounded-xl bg-white/15 font-bold">التفاصيل ←</span></div></div></div>';
-      }).join("");
-      box.querySelectorAll("[data-bigad]").forEach(el => { el.onclick = () => adOfferPopup(ads[Number(el.dataset.bigad)]); });
+          + '<div class="flex items-center justify-between text-xs text-[#E8DACA]"><span>' + (until ? "ساري حتى: " + esc(until) : "") + '</span><button type="button" data-bigopen="1" class="px-3 py-1.5 rounded-xl bg-white/15 font-bold">التفاصيل ←</button></div>'
+          + dots + "</div></div>";
+        box.querySelectorAll("[data-bigdot]").forEach(b => { b.onclick = ev => { ev.stopPropagation(); homeBigIdx = Number(b.dataset.bigdot); paint(); }; });
+        box.querySelectorAll("[data-bigopen]").forEach(b => { b.onclick = ev => { ev.stopPropagation(); adOfferPopup(x); }; });
+      };
+      paint();
+      if (homeBigTimer) clearInterval(homeBigTimer);
+      if (ads.length > 1) homeBigTimer = setInterval(() => { if (!document.getElementById("homeBigAds")) { clearInterval(homeBigTimer); return; } homeBigIdx = (homeBigIdx + 1) % ads.length; paint(); }, 8000);
     }
     async function drawHomeShop() {
       const box = document.getElementById("homeShopGrid"); if (!box || !supabaseClient) return;
@@ -2287,6 +2298,240 @@ function purgeDemoProv() {
         } catch (e) { reject(e); }
       });
     }
+    // ===== صفحة الإعلانات للإدارة (/admin/ads) — مرحلة أولى، واجهة فقط =====
+    let admAdsRows = [], admAdsFilter = "all", admAdsMerchants = [];
+    function admAdsIsAdmin() { const u = currentUser(); return !!(u && u.role === "admin" && u.auth_user_id && supabaseClient); }
+    function admAdsState(x) {
+      const now = new Date();
+      if (x.status === "pending") return "pending";
+      if (x.status === "paused") return "paused";
+      if (x.status === "rejected") return "rejected";
+      if (x.status === "active") {
+        if (x.ends_at && new Date(x.ends_at) <= now) return "ended";
+        if (x.starts_at && new Date(x.starts_at) > now) return "scheduled";
+        return "running";
+      }
+      if (x.status === "ended") return "ended";
+      return x.status || "draft";
+    }
+    const ADM_ADS_ST = { running: "شغال", scheduled: "مجدول", pending: "بانتظار موافقتك", ended: "منتهي", paused: "موقوف", rejected: "مرفوض", draft: "مسودة" };
+    function renderAdminAdsPage() {
+      if (!admAdsIsAdmin()) return '<section class="max-w-3xl mx-auto px-4 py-10"><div class="glass-card p-6 rounded-3xl text-center space-y-2"><h1 class="text-xl font-extrabold text-[#4A332A]">📢 صفحة الإعلانات</h1><p class="text-sm text-[#735447]">هذه الصفحة للإدارة فقط. سجّلي الدخول بحساب الإدارة ثم عودي هنا.</p></div></section>';
+      const inp = 'class="w-full px-3 py-2 rounded-xl bg-white border text-xs"';
+      return '<section class="max-w-7xl mx-auto px-4 py-6 space-y-4">'
+        + '<div class="glass-card p-5 rounded-3xl flex flex-wrap items-center justify-between gap-3"><div><h1 class="text-2xl font-extrabold text-[#4A332A]">📢 صفحة الإعلانات</h1><p class="text-xs text-[#735447]">نشر مباشر من الإدارة، واعتماد طلبات التجار ومقدمي الخدمة، بالأماكن والمدة والسعر.</p></div>'
+        + '<button type="button" id="admAdsNewBtn" class="px-5 py-2.5 rounded-xl bg-[#6D1A36] text-white text-sm font-extrabold">+ إعلان جديد</button></div>'
+        + '<form id="admAdsForm" class="hidden glass-card p-5 rounded-3xl space-y-3 text-xs">'
+        + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">'
+        + '<label class="font-bold">صاحب الإعلان<select id="admAdsOwnerKind" ' + inp + '><option value="merchant">متجر داخل المنصة</option><option value="external">معلن من خارج المنصة</option></select></label>'
+        + '<label class="font-bold" id="admAdsStoreWrap">المتجر<select id="admAdsStore" ' + inp + '><option value="">جاري تحميل المتاجر…</option></select></label>'
+        + '<label class="font-bold hidden" id="admAdsExtNameWrap">اسم المعلن<input id="admAdsExtName" maxlength="100" ' + inp + ' placeholder="اسم المعلن الخارجي" /></label>'
+        + '<label class="font-bold hidden" id="admAdsExtWaWrap">واتساب المعلن أو رابطه<input id="admAdsExtWa" maxlength="300" dir="ltr" ' + inp + ' placeholder="9665xxxxxxxx أو https://" /></label>'
+        + '<label class="font-bold">العنوان<input id="admAdsTitle" required maxlength="100" ' + inp + ' placeholder="عنوان الإعلان" /></label>'
+        + '<label class="font-bold">رابط اختياري<input id="admAdsLink" maxlength="300" dir="ltr" ' + inp + ' placeholder="https://" /></label>'
+        + '</div>'
+        + '<label class="font-bold block">النص<textarea id="admAdsDesc" rows="3" maxlength="500" ' + inp + ' placeholder="نص الإعلان"></textarea></label>'
+        + '<div><div class="font-bold mb-1">مكان الظهور</div><div class="flex flex-wrap gap-3">' + [["big", "بانر الرئيسية"], ["ticker", "الشريط المتحرك"], ["offers", "صفحة العروض"], ["store", "صفحة المتجر"]].map(p => '<label class="flex items-center gap-1"><input type="checkbox" class="admAdsPl" value="' + p[0] + '"' + (p[0] === "big" ? " checked" : "") + ' /> ' + p[1] + '</label>').join("") + '</div></div>'
+        + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">'
+        + '<label class="font-bold">صورة من الجهاز<input id="admAdsImgFile" type="file" accept="image/jpeg,image/png,image/webp" class="block mt-1 text-[11px]" /></label>'
+        + '<label class="font-bold">أو رابط صورة<input id="admAdsImgUrl" maxlength="500" dir="ltr" ' + inp + ' placeholder="https://" /></label>'
+        + '<label class="font-bold">فيديو من الجهاز (mp4 أو webm حتى 50 ميغابايت)<input id="admAdsVidFile" type="file" accept="video/mp4,video/webm" class="block mt-1 text-[11px]" /></label>'
+        + '<label class="font-bold">أو رابط فيديو<input id="admAdsVidUrl" maxlength="500" dir="ltr" ' + inp + ' placeholder="https://" /></label>'
+        + '<label class="font-bold">تاريخ البداية<input id="admAdsStarts" type="datetime-local" ' + inp + ' /></label>'
+        + '<label class="font-bold">تاريخ النهاية<input id="admAdsEnds" type="datetime-local" ' + inp + ' /></label>'
+        + '<label class="font-bold">السعر المتفق عليه (ريال)<input id="admAdsPrice" type="number" min="0" step="any" dir="ltr" ' + inp + ' /></label>'
+        + '<label class="flex items-center gap-2 font-bold pt-5"><input type="checkbox" id="admAdsPaid" /> مدفوع</label>'
+        + '</div>'
+        + '<div id="admAdsPreview" class="p-3 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA]"></div>'
+        + '<div class="flex flex-wrap gap-2"><button type="submit" id="admAdsCreate" class="px-5 py-2.5 rounded-xl bg-[#6D1A36] text-white text-sm font-extrabold">نشر الإعلان مباشرة</button>'
+        + '<button type="button" id="admAdsCancel" class="px-4 py-2.5 rounded-xl bg-[#EFE0C3] text-xs font-bold">إلغاء</button></div>'
+        + '</form>'
+        + '<div id="admAdsChips" class="flex flex-wrap gap-1.5"></div>'
+        + '<div id="admAdsList" class="glass-card p-5 rounded-3xl text-xs text-[#735447]">جاري تحميل الإعلانات…</div>'
+        + '</section>';
+    }
+    function admAdsChipsHtml() {
+      const counts = { all: admAdsRows.length };
+      admAdsRows.forEach(x => { const s = admAdsState(x); counts[s] = (counts[s] || 0) + 1; });
+      return [["all", "الكل"], ["running", "شغال"], ["scheduled", "مجدول"], ["pending", "بانتظار موافقتك"], ["ended", "منتهي"], ["paused", "موقوف"], ["rejected", "مرفوض"]]
+        .map(c => '<button type="button" data-admads-chip="' + c[0] + '" class="px-3 py-1.5 rounded-full text-[11px] font-bold ' + (admAdsFilter === c[0] ? "bg-[#4A332A] text-[#EFE0C3]" : "bg-white border border-[#E8DACA] text-[#735447]") + '">' + c[1] + ' (' + (counts[c[0]] || 0) + ')</button>').join("");
+    }
+    function admAdsRowHtml(x) {
+      const m = x.meta || {}, st = admAdsState(x);
+      const media = m.video_url ? '<video src="' + esc(m.video_url) + '" muted playsinline preload="metadata" class="w-16 h-16 rounded-xl object-cover bg-black shrink-0"></video>'
+        : (x.image_url ? '<img src="' + esc(x.image_url) + '" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0" />' : '<div class="w-16 h-16 rounded-xl bg-[#EFE0C3] flex items-center justify-center text-xl shrink-0">📢</div>');
+      const dt = v => v ? esc(new Date(v).toLocaleDateString("ar-SA", { dateStyle: "medium" })) : "-";
+      const btn = (act, label, cls) => '<button type="button" data-admads-act="' + act + '" data-admads-id="' + esc(x.id) + '" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ' + cls + '">' + label + '</button>';
+      return '<div class="flex flex-wrap items-center gap-3 py-3 border-t border-[#E8DACA]">' + media
+        + '<div class="flex-1 min-w-[220px]"><div class="flex flex-wrap items-center gap-2"><span class="font-extrabold text-[#4A332A]">' + esc(x.title) + '</span>'
+        + '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + (st === "running" ? "bg-emerald-100 text-emerald-800" : st === "pending" ? "bg-amber-100 text-amber-900" : st === "rejected" ? "bg-rose-100 text-rose-800" : "bg-stone-200 text-stone-700") + '">' + esc(ADM_ADS_ST[st] || st) + '</span></div>'
+        + '<div class="text-[11px] text-[#735447] mt-0.5">' + esc(m.owner_name || "بدون صاحب") + (m.owner_kind === "external" ? " (خارجي)" : "") + ' • ' + esc((Array.isArray(m.placements) ? m.placements : []).map(k => AD_PL_AR[k] || k).join("، ") || "بدون أماكن")
+        + ' • ' + dt(x.starts_at) + ' ← ' + dt(x.ends_at)
+        + ' • ' + (Number(m.price) > 0 ? esc(String(Number(m.price))) + ' ريال' : 'مجاني') + (m.paid ? ' • مدفوع ✓' : (Number(m.price) > 0 ? ' • غير مدفوع' : '')) + '</div>'
+        + (x.description ? '<div class="text-[11px] text-[#735447] truncate">' + esc(x.description) + '</div>' : '') + '</div>'
+        + '<div class="flex flex-wrap gap-1.5">' + btn("preview", "معاينة", "bg-[#EFE0C3] text-[#4A332A]") + btn("edit", "تعديل", "bg-white border border-[#E8DACA]")
+        + (st === "pending" ? btn("active", "اعتماد ونشر", "bg-emerald-100 text-emerald-800") + btn("rejected", "رفض", "bg-rose-100 text-rose-800") : "")
+        + (st === "running" || st === "scheduled" ? btn("paused", "إيقاف", "bg-stone-200 text-stone-700") : "")
+        + (st === "paused" ? btn("active", "تشغيل", "bg-emerald-100 text-emerald-800") : "")
+        + '</div></div>';
+    }
+    function admAdsPaint() {
+      const chips = document.getElementById("admAdsChips"), list = document.getElementById("admAdsList");
+      if (!list) return;
+      if (chips) { chips.innerHTML = admAdsChipsHtml(); chips.querySelectorAll("[data-admads-chip]").forEach(b => { b.onclick = () => { admAdsFilter = b.dataset.admadsChip; admAdsPaint(); }; }); }
+      const rows = admAdsFilter === "all" ? admAdsRows : admAdsRows.filter(x => admAdsState(x) === admAdsFilter);
+      list.innerHTML = rows.length ? rows.map(admAdsRowHtml).join("") : '<p class="text-xs text-[#735447]">لا توجد إعلانات في هذه الحالة.</p>';
+      list.querySelectorAll("[data-admads-act]").forEach(b => { b.onclick = () => void admAdsAction(b.dataset.admadsAct, b.dataset.admadsId, b); });
+    }
+    async function admAdsLoad() {
+      if (!admAdsIsAdmin()) return;
+      const list = document.getElementById("admAdsList"); if (!list) return;
+      const r = await supabaseClient.from("advertisements").select("id, title, description, image_url, target_url, status, created_at, starts_at, ends_at, advertiser_user_id, meta").order("created_at", { ascending: false }).limit(200);
+      if (!document.getElementById("admAdsList")) return;
+      if (r.error) { list.textContent = "تعذر تحميل الإعلانات: " + r.error.message; return; }
+      admAdsRows = r.data || [];
+      admAdsPaint();
+    }
+    async function admAdsAction(act, id, btn) {
+      const x = admAdsRows.find(z => String(z.id) === String(id)); if (!x) return;
+      if (act === "preview") { adPreviewModal(x); return; }
+      if (act === "edit") { void admAdOpen(x.id); return; }
+      if (act === "active" && adMetaTargetsWomenProvider(x.meta)) return showToast("ممنوع نشر إعلان عام يستهدف أو يخص مقدمة نسائية/غير موثقة حفاظاً على خصوصية النساء", "error");
+      const label = { active: "اعتماد ونشر الإعلان؟", paused: "إيقاف الإعلان؟", rejected: "رفض الإعلان؟" }[act];
+      if (label && !confirm(label)) return;
+      if (btn) btn.disabled = true;
+      const rr = await supabaseClient.rpc("set_ad_status", { p_ad_id: x.id, p_status: act });
+      if (rr.error) { if (btn) btn.disabled = false; return showToast("تعذر التحديث: " + rr.error.message, "error"); }
+      placedAdsCache = null;
+      showToast(act === "active" ? "تم نشر الإعلان" : act === "paused" ? "تم إيقاف الإعلان" : "تم رفض الإعلان");
+      try { await syncServerAds(); } catch (e) {}
+      await admAdsLoad();
+    }
+    async function admAdsUpload(file, kind) {
+      const me = adMe();
+      const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "video/webm" ? "webm" : file.type === "video/mp4" ? "mp4" : "jpg";
+      const path = me.auth_user_id + "/admads" + kind + Date.now() + Math.floor(Math.random() * 1000) + "." + ext;
+      const up = await supabaseClient.storage.from("media").upload(path, file, { contentType: file.type, upsert: false });
+      if (up.error) throw new Error(up.error.message);
+      return supabaseClient.storage.from("media").getPublicUrl(path).data.publicUrl;
+    }
+    function admAdsPreviewPaint() {
+      const box = document.getElementById("admAdsPreview"); if (!box) return;
+      const title = document.getElementById("admAdsTitle").value.trim(), desc = document.getElementById("admAdsDesc").value.trim();
+      const imgF = document.getElementById("admAdsImgFile").files[0], imgU = document.getElementById("admAdsImgUrl").value.trim();
+      const vidF = document.getElementById("admAdsVidFile").files[0], vidU = document.getElementById("admAdsVidUrl").value.trim();
+      const img = imgF ? URL.createObjectURL(imgF) : imgU, vid = vidF ? URL.createObjectURL(vidF) : vidU;
+      box.innerHTML = '<div class="text-[11px] font-extrabold text-[#735447] mb-1">معاينة قبل النشر</div>'
+        + '<div class="rounded-2xl overflow-hidden bg-gradient-to-l from-[#4A332A] to-[#6E4E42] text-[#FBF7F2]">'
+        + (vid ? '<video src="' + esc(vid) + '" muted playsinline loop autoplay controls class="w-full max-h-56 object-contain bg-black"></video>' : (img ? '<img src="' + esc(img) + '" alt="" class="w-full max-h-56 object-contain bg-[#2E1F19]" />' : ""))
+        + '<div class="p-4 space-y-1"><span class="px-3 py-1 rounded-full bg-[#C98E88] text-white text-[11px] font-bold">إعلان ممول</span>'
+        + '<h3 class="text-lg font-bold text-[#E6C98A]">' + esc(title || "عنوان الإعلان") + '</h3>'
+        + (desc ? '<p class="text-xs text-[#F3EAE0]">' + esc(desc) + '</p>' : "") + '</div></div>';
+    }
+    async function admAdsCreate(e) {
+      e.preventDefault();
+      if (!admAdsIsAdmin()) return showToast("صفحة الإعلانات للإدارة فقط", "error");
+      const btn = document.getElementById("admAdsCreate");
+      const kind = document.getElementById("admAdsOwnerKind").value;
+      const storeSel = document.getElementById("admAdsStore");
+      const store = admAdsMerchants.find(m => String(m.id) === String(storeSel.value));
+      const extName = document.getElementById("admAdsExtName").value.trim();
+      const extWa = document.getElementById("admAdsExtWa").value.trim();
+      const title = document.getElementById("admAdsTitle").value.trim();
+      const desc = document.getElementById("admAdsDesc").value.trim();
+      const link = document.getElementById("admAdsLink").value.trim();
+      const places = Array.from(document.querySelectorAll(".admAdsPl:checked")).map(c => c.value);
+      const starts = document.getElementById("admAdsStarts").value, ends = document.getElementById("admAdsEnds").value;
+      const priceV = document.getElementById("admAdsPrice").value.trim();
+      if (!title) return showToast("العنوان مطلوب", "error");
+      if (!places.length) return showToast("اختر مكان ظهور واحداً على الأقل", "error");
+      if (kind === "merchant" && !store) return showToast("اختر المتجر صاحب الإعلان", "error");
+      if (kind === "external" && !extName) return showToast("اكتب اسم المعلن الخارجي", "error");
+      if (places.includes("store") && kind !== "merchant") return showToast("مكان «صفحة المتجر» يحتاج متجراً داخل المنصة", "error");
+      if (link && !safeAdUrl(link)) return showToast("الرابط يجب أن يبدأ بـ https://", "error");
+      if (starts && ends && new Date(ends) <= new Date(starts)) return showToast("تاريخ النهاية يجب أن يكون بعد تاريخ البداية", "error");
+      const imgF = document.getElementById("admAdsImgFile").files[0], vidF = document.getElementById("admAdsVidFile").files[0];
+      const imgU = document.getElementById("admAdsImgUrl").value.trim(), vidU = document.getElementById("admAdsVidUrl").value.trim();
+      if (imgF && (!["image/jpeg", "image/png", "image/webp"].includes(imgF.type) || imgF.size > 25 * 1024 * 1024)) return showToast("الصورة: JPG أو PNG أو WEBP حتى 25 ميغابايت", "error");
+      if (vidF && (!["video/mp4", "video/webm"].includes(vidF.type) || vidF.size > 50 * 1024 * 1024)) return showToast("الفيديو: mp4 أو webm حتى 50 ميغابايت", "error");
+      if (imgU && !safeAdUrl(imgU)) return showToast("رابط الصورة يجب أن يبدأ بـ https://", "error");
+      if (vidU && !safeAdUrl(vidU)) return showToast("رابط الفيديو يجب أن يبدأ بـ https://", "error");
+      const meta = {
+        ad_type: "general", placements: places, source: "admin",
+        owner_kind: kind, owner_ref: kind === "merchant" ? store.id : "",
+        owner_name: kind === "merchant" ? (store.business_name || store.display_name || "") : extName,
+        owner_whatsapp: kind === "external" ? extWa : "",
+        price: priceV === "" ? null : Number(priceV), paid: !!document.getElementById("admAdsPaid").checked,
+        cta_text: "التفاصيل", target_type: link ? "url" : "ad_detail", target_value: link, video_url: vidU || ""
+      };
+      if (adMetaTargetsWomenProvider(meta)) return showToast("ممنوع نشر إعلان عام يستهدف أو يخص مقدمة نسائية/غير موثقة حفاظاً على خصوصية النساء", "error");
+      btn.disabled = true;
+      try {
+        let imageUrl = imgU || null;
+        if (imgF) imageUrl = await admAdsUpload(imgF, "img");
+        if (vidF) meta.video_url = await admAdsUpload(vidF, "vid");
+        const ins = await supabaseClient.from("advertisements").insert({
+          title: title, description: desc, image_url: imageUrl, target_url: link || null, placement: "general", status: "active",
+          starts_at: starts ? new Date(starts).toISOString() : null, ends_at: ends ? new Date(ends).toISOString() : null, meta: meta
+        }).select("id, status").single();
+        if (ins.error) throw new Error(ins.error.message);
+        placedAdsCache = null;
+        showToast("تم نشر الإعلان مباشرة");
+        document.getElementById("admAdsForm").classList.add("hidden");
+        document.getElementById("admAdsForm").reset();
+        try { await syncServerAds(); } catch (err) {}
+        await admAdsLoad();
+      } catch (err) {
+        showToast("تعذر نشر الإعلان: " + (err && err.message ? err.message : "حاولي مرة أخرى"), "error");
+      } finally { btn.disabled = false; }
+    }
+    function admAdsBindPage() {
+      const form = document.getElementById("admAdsForm"); if (!form || form.dataset.bound) return;
+      form.dataset.bound = "1";
+      const newBtn = document.getElementById("admAdsNewBtn");
+      if (newBtn) newBtn.onclick = () => { form.classList.toggle("hidden"); admAdsPreviewPaint(); };
+      const cancel = document.getElementById("admAdsCancel");
+      if (cancel) cancel.onclick = () => form.classList.add("hidden");
+      const kindSel = document.getElementById("admAdsOwnerKind");
+      const syncKind = () => {
+        const ext = kindSel.value === "external";
+        document.getElementById("admAdsStoreWrap").classList.toggle("hidden", ext);
+        document.getElementById("admAdsExtNameWrap").classList.toggle("hidden", !ext);
+        document.getElementById("admAdsExtWaWrap").classList.toggle("hidden", !ext);
+      };
+      kindSel.onchange = syncKind; syncKind();
+      form.addEventListener("input", admAdsPreviewPaint);
+      form.addEventListener("change", admAdsPreviewPaint);
+      form.onsubmit = e => void admAdsCreate(e);
+      admAdsPreviewPaint();
+      if (admAdsIsAdmin()) {
+        supabaseClient.from("merchants").select("id, business_name, display_name").eq("is_available", true).order("business_name").limit(300).then(r => {
+          admAdsMerchants = r.error ? [] : (r.data || []);
+          const sel = document.getElementById("admAdsStore"); if (!sel) return;
+          sel.innerHTML = admAdsMerchants.length
+            ? admAdsMerchants.map(m => '<option value="' + esc(m.id) + '">' + esc(m.business_name || m.display_name || m.id) + '</option>').join("")
+            : '<option value="">لا توجد متاجر متاحة</option>';
+        }, () => {});
+      }
+    }
+    async function fillStoreAds() {
+      const box = document.getElementById("shopStoreAds"); if (!box) return;
+      const sel = appState.shopMerchant;
+      if (!sel) { box.innerHTML = ""; return; }
+      const ads = (await loadPlacedAds()).filter(x => x.meta.placements.includes("store") && String(x.meta.owner_ref || "") === String(sel));
+      if (!document.getElementById("shopStoreAds") || appState.shopMerchant !== sel) return;
+      if (!ads.length) { box.innerHTML = ""; return; }
+      box.innerHTML = '<section class="pt-2"><div class="text-[11px] font-extrabold text-[#6D1A36] mb-2">📢 إعلانات المتجر</div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">'
+        + ads.map((x, i) => {
+          const mt = x.meta || {};
+          return '<div data-storead="' + i + '" class="rounded-2xl overflow-hidden bg-white border border-[#E8DACA] cursor-pointer">'
+            + (mt.video_url ? '<video src="' + esc(mt.video_url) + '" muted playsinline loop autoplay controls preload="metadata" class="w-full max-h-48 object-contain bg-black"></video>'
+              : (x.image_url ? '<img src="' + esc(x.image_url) + '" alt="" class="w-full max-h-48 object-cover" />' : ""))
+            + '<div class="p-3"><div class="font-extrabold text-sm text-[#4A332A]">' + esc(x.title) + '</div>'
+            + (x.description ? '<div class="text-[11px] text-[#735447]">' + esc(x.description) + '</div>' : "") + '</div></div>';
+        }).join("") + '</div></section>';
+      box.querySelectorAll("[data-storead]").forEach(el => { el.onclick = ev => { if (ev.target.closest("video")) return; adOfferPopup(ads[Number(el.dataset.storead)]); }; });
+    }
     function adMe() { const u = currentUser(); return u && u.auth_user_id ? u : null; }
     async function syncServerAds() {
       if (!supabaseClient) return false;
@@ -2391,7 +2636,7 @@ function purgeDemoProv() {
         saveDB(); renderMain(); showToast("تم رفع الفيديو");
       };
     }
-    const AD_PLACES = [["ticker", "شريط متحرك في الرئيسية"], ["big", "بطاقة كبيرة في وسط الرئيسية"], ["offers", "بطاقة في صفحة العروض"]];
+    const AD_PLACES = [["ticker", "شريط متحرك في الرئيسية"], ["big", "بانر الرئيسية (صورة أو فيديو)"], ["offers", "بطاقة في صفحة العروض"], ["store", "صفحة المتجر"]];
     const AD_ST_AR = { pending: "بانتظار الاعتماد", active: "معتمد ومنشور", rejected: "مرفوض", paused: "موقوف", ended: "منتهي", draft: "مسودة" };
     let placedAdsCache = null, placedAdsAt = 0;
     function safeAdUrl(u) { return /^https?:\/\//i.test(String(u || "")) ? String(u) : ""; }
@@ -2578,7 +2823,7 @@ function purgeDemoProv() {
         els.forEach(e => { const v = m.get(e.getAttribute("data-prov-auth")); e.textContent = v === true ? "نشط" : (v === false ? "معطل" : "غير معروف"); });
       } catch (e) {}
     }
-    const AD_PL_AR = { ticker: "شريط متحرك في الرئيسية", big: "بطاقة كبيرة في وسط الرئيسية", offers: "بطاقة في صفحة العروض" };
+    const AD_PL_AR = { ticker: "شريط متحرك في الرئيسية", big: "بانر الرئيسية", offers: "بطاقة في صفحة العروض", store: "صفحة المتجر" };
     const AD_DURS = [[7, "أسبوع"], [14, "أسبوعان"], [30, "شهر"], [60, "شهران"], [90, "3 أشهر"]];
     const AD_ST_CLS = { pending: "bg-amber-100 text-amber-900", active: "bg-emerald-100 text-emerald-800", rejected: "bg-rose-100 text-rose-800", paused: "bg-stone-200 text-stone-700", ended: "bg-stone-200 text-stone-700", draft: "bg-stone-200 text-stone-700" };
     function admAdDt(v) { return v ? esc(new Date(v).toLocaleString("ar")) : "-"; }
@@ -4593,8 +4838,9 @@ async function showDisputeDetail(id, box) {
       }
     }
 
-    const ROUTE_PATHS = Object.freeze({ home: "/", explore: "/experts", offers: "/offers", shop: "/store", dashboard: "/dashboard", messages: "/messages", privacy: "/privacy", terms: "/terms" });
+    const ROUTE_PATHS = Object.freeze({ home: "/", explore: "/experts", offers: "/offers", shop: "/store", dashboard: "/dashboard", messages: "/messages", privacy: "/privacy", terms: "/terms", admin_ads: "/admin/ads" });
     const ROUTE_META = {
+      admin_ads: { title: "الإعلانات | سودانيز تاتش", description: "إدارة إعلانات المنصة: النشر المباشر، الأماكن، المدة، السعر، والمعاينة." },
       home: { title: "سودانيز تاتش | سوق سوداني للجمال والمتجر والخدمات", description: "سودانيز تاتش سوق سوداني مفتوح للجميع لاكتشاف خدمات الجمال والمتاجر والمنتجات والبازارات." },
       explore: { title: "مقدمو خدمات الجمال السودانيون | سودانيز تاتش", description: "اكتشف مقدمي خدمات الجمال السودانيين وخدمات الحنة والمكياج والشعر واحجز بسهولة." },
       offers: { title: "العروض والبازارات | سودانيز تاتش", description: "تصفح أحدث العروض والبازارات والفرص المميزة من البائعين ومقدمي الخدمات السودانيين." },
@@ -6455,6 +6701,8 @@ function merchantDashboardView() {
             </div>
           </div>
 
+          ${isSuperAdmin ? '<div class="flex flex-wrap gap-2"><a href="/admin/ads" data-nav="admin_ads" class="nav-btn px-4 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-extrabold">📢 صفحة الإعلانات</a></div>' : ""}
+
           ${me && me.role === "moderator" ? renderReferralCard(me) : ""}
 
           <div id="adminOverviewBox" class="glass-card p-5 rounded-3xl border border-[#C89D54]/50 text-xs text-[#735447]">جاري تحميل لوحة الإحصائيات...</div>
@@ -7983,7 +8231,13 @@ function merchantDashboardView() {
         wrap.innerHTML = "";
         return;
       }
-      const allActive = getVisualAds().filter(a => a.is_active !== false && !(!a.supabase_id && a.title === "بازار لمسة الشتوي للجمال والعطور") && (!a.request_ad || (appState.route === "home" && (a.placements || []).some(p => p === "ticker" || p === "home"))));
+      const allActive = getVisualAds().filter(a => {
+        if (a.is_active === false) return false;
+        if (!a.supabase_id && a.title === "بازار لمسة الشتوي للجمال والعطور") return false;
+        const pls = Array.isArray(a.placements) ? a.placements : [];
+        if (pls.length) return appState.route === "home" && pls.some(p => p === "ticker" || p === "home");
+        return !a.request_ad;
+      });
       if (!allActive.length) {
         wrap.innerHTML = "";
         return;
@@ -8193,12 +8447,15 @@ function merchantDashboardView() {
       else if (appState.route === "shop") main.innerHTML = renderShop();
       else if (appState.route === "privacy") main.innerHTML = renderPrivacy();
       else if (appState.route === "terms") main.innerHTML = renderTerms();
+      else if (appState.route === "admin_ads") main.innerHTML = renderAdminAdsPage();
       else if (appState.route === "messages") main.innerHTML = '<div id="msgPage" class="max-w-3xl mx-auto"></div>';
       if (appState.route === "shop" && window.productPageRouteHook) window.productPageRouteHook();
       if (appState.route !== "home") { main.insertAdjacentHTML("afterbegin", '<div class="max-w-7xl mx-auto px-4 pt-3"><button type="button" id="navBackBtn" class="px-3 py-1.5 rounded-xl bg-white border border-[#E8DACA] text-sm font-bold text-[#4A332A]">→ رجوع</button></div>'); const nb = document.getElementById("navBackBtn"); if (nb) nb.onclick = () => { if (navDepth > 0) history.back(); else navigate("home"); }; }
       bindEvents();
       bindServiceCategoryGroups();
       if (appState.route === "shop") void loadShop();
+      if (appState.route === "shop") void fillStoreAds();
+      if (document.getElementById("admAdsList")) { admAdsBindPage(); void admAdsLoad(); }
       if (appState.route === "messages") void renderMessagesPage();
       if (document.getElementById("offerForm") || document.querySelector("[data-offer-stop]")) bindOfferForm();
       const merchantUser = currentUser();
