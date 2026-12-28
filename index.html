@@ -1360,38 +1360,46 @@
     const SHOP_CAT_ICON = { "أزياء وعبايات": "👗", "الثوب السوداني": "👘", "باقات العروس والجرتق": "👑", "مكياج": "💄", "براندات": "🏷️", "عطور وبخور": "🌸", "عناية بالبشرة والجسم": "🧴", "شعر": "💇", "أكل وأسر منتجة": "🍲", "هدايا ومناسبات": "🎁", "هاند ميد": "🧶", "أواني منزلية": "🍽️", "ثوب وعمة ومركوب": "👘", "حلاقة ولحية": "💈", "عطور وعود رجالي": "🪔", "تجهيز العريس": "🤵", "ساعات وإكسسوارات": "⌚", "عناية رجالية بالبشرة": "🧴", "إلكترونيات": "🔌", "جوالات": "📱", "ملابس نسائية": "👚", "فساتين": "👗", "عبايات": "🧥", "مقاسات كبيرة": "📏", "ملابس نوم وداخلي": "🛌", "ملابس رجالية": "👔", "أطفال": "🧒", "أحذية": "👟", "حقائب": "👜", "مجوهرات وإكسسوارات": "💍", "منزل ومعيشة": "🏠", "منزل ومطبخ": "🍳", "أجهزة منزلية": "📺", "أطعمة سودانية": "🍲", "أقمشة وتقليدي": "🧵", "مستلزمات سيارات": "🚗", "رياضة ولياقة": "🏋️", "ألعاب": "🧸", "أدوات مكتبية": "✏️", "مستلزمات حيوانات أليفة": "🐾", "أخرى": "✨" };
     const catLbl = c => (SHOP_CAT_ICON[c] ? SHOP_CAT_ICON[c] + " " : "") + c;
     const shopCatOf = p => (SHOP_CATS.includes(p && p.category) ? p.category : "أخرى");
-    // أقسام المتجر: كل قسم يجمع عدة تصنيفات، والقسم لا يظهر إلا إذا كان فيه منتجات.
-    const SHOP_SECTION_DEFS = [
-      { id: "ramadan", ar: "منتجات رمضانية", icon: "🌙", cats: ["منتجات رمضانية"] },
-      { id: "food", ar: "أكل وأسر منتجة", icon: "🍲", cats: ["أكل وأسر منتجة", "أطعمة سودانية"] },
-      { id: "perfume", ar: "عطور وبخور", icon: "🌸", cats: ["عطور وبخور", "عطور وعود رجالي"] },
-      { id: "fashion", ar: "أزياء وثياب", icon: "👗", cats: ["أزياء وعبايات", "الثوب السوداني", "ثوب وعمة ومركوب", "أقمشة وتقليدي", "ملابس نسائية", "فساتين", "عبايات", "مقاسات كبيرة", "ملابس نوم وداخلي", "ملابس رجالية", "أطفال", "أحذية", "حقائب", "براندات"] },
-      { id: "beauty", ar: "مكياج وعناية", icon: "🧴", cats: ["مكياج", "عناية بالبشرة والجسم", "شعر", "عناية رجالية بالبشرة", "حلاقة ولحية"] },
-      { id: "gifts", ar: "هدايا ومناسبات", icon: "🎁", cats: ["هدايا ومناسبات", "باقات العروس والجرتق", "تجهيز العريس", "مجوهرات وإكسسوارات", "ساعات وإكسسوارات", "هاند ميد"] },
-      { id: "home", ar: "منزل ومعيشة", icon: "🏠", cats: ["منزل ومعيشة", "منزل ومطبخ", "أواني منزلية", "أجهزة منزلية"] },
-      { id: "tech", ar: "إلكترونيات", icon: "📱", cats: ["إلكترونيات", "جوالات"] },
-      { id: "more", ar: "المزيد", icon: "✨", cats: ["أخرى", "رياضة ولياقة", "ألعاب", "أدوات مكتبية", "مستلزمات سيارات", "مستلزمات حيوانات أليفة"] }
-    ];
+    // تصنيف العرض: المنتج المصنّف «أخرى» لكن اسمه ثوب/توب يُعرض ضمن «الثوب السوداني».
+    // لا يغيّر بيانات المنتج نفسه، فقط مكان ظهوره وعدّ الأقسام والفلترة.
+    const SHOP_THOBE_RE = /(^|[\s،,.\-()\/])(?:ال)?(?:ثوب|توب)(?=$|[\s،,.\-()\/])/;
+    const shopCatShow = p => {
+      const c = shopCatOf(p);
+      if (c !== "أخرى") return c;
+      const n = String((p && p.name) || "").replace(/[\u064B-\u0652\u0670\u0640]/g, "");
+      return SHOP_THOBE_RE.test(n) ? "الثوب السوداني" : c;
+    };
+    // فتح المتجر على تصنيف من رابط: /store?cat=<التصنيف>
+    shopCat = (() => { try { const c = new URLSearchParams(window.location.search).get("cat") || ""; return SHOP_CATS.includes(c) ? c : ""; } catch (e) { return ""; } })();
+    // أقسام المتجر: قسم لكل تصنيف من قائمة التصنيفات نفسها، بالترتيب نفسه،
+    // والقسم لا يظهر إلا إذا كان فيه منتجات. لا دمج، و«وصل حديثاً» في الرئيسية فقط.
     let shopExpandedSec = {};
-    function shopSectionOf(cat) {
-      for (const s of SHOP_SECTION_DEFS) if (s.cats.includes(cat)) return s.id;
-      return "more";
+    // ترتيب أقسام المتجر: العطور أولاً، ثم الأزياء والعبايات، ثم الثوب السوداني،
+    // ثم بقية التصنيفات، والأسر المنتجة آخراً.
+    const SHOP_SECTION_LAST = ["أكل وأسر منتجة", "أطعمة سودانية", "هاند ميد"];
+    const SHOP_SECTION_ORDER = ["عطور وبخور", "أزياء وعبايات", "الثوب السوداني"]
+      .concat(SHOP_CATS.filter(c => ["عطور وبخور", "أزياء وعبايات", "الثوب السوداني"].indexOf(c) < 0 && SHOP_SECTION_LAST.indexOf(c) < 0))
+      .concat(SHOP_SECTION_LAST);
+    function shopCountAr(n) {
+      if (n === 1) return "منتج واحد";
+      if (n === 2) return "منتجان";
+      if (n <= 10) return n + " منتجات";
+      return n + " منتجاً";
     }
     function shopSectionsHtml(list, emptyHtml, cardHtml) {
       const groups = {};
-      list.forEach(p => { const id = shopSectionOf(shopCatOf(p)); (groups[id] = groups[id] || []).push(p); });
-      const newest = list.slice().sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)).slice(0, 4);
+      list.forEach(p => { const c = shopCatShow(p); (groups[c] = groups[c] || []).push(p); });
       const blocks = [];
-      const head = (title, icon, count, id) => '<div class="flex items-center justify-between mb-2"><h2 class="text-base font-extrabold text-[#4A332A]">' + icon + " " + title +
-        ' <span class="text-[11px] font-bold text-[#735447]">' + count + " منتج</span></h2>" +
-        (count > 4 ? '<button type="button" data-shop-sec-more="' + id + '" class="text-[11px] font-extrabold text-[#6D1A36]">' + (shopExpandedSec[id] ? "أقل ←" : "عرض المزيد ←") + "</button>" : "") + "</div>";
-      if (newest.length) blocks.push('<section class="shop-sec">' + head("وصل حديثاً", "✨", newest.length, "new") +
-        '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">' + newest.map(p => cardHtml(p)).join("") + "</div></section>");
-      SHOP_SECTION_DEFS.forEach(sec => {
-        const items = groups[sec.id] || [];
+      SHOP_SECTION_ORDER.forEach(cat => {
+        const items = groups[cat] || [];
         if (!items.length) return;
-        const shown = shopExpandedSec[sec.id] ? items : items.slice(0, 4);
-        blocks.push('<section class="shop-sec" data-shop-sec="' + sec.id + '">' + head(sec.ar, sec.icon, items.length, sec.id) +
+        const shown = shopExpandedSec[cat] ? items : items.slice(0, 4);
+        blocks.push('<section class="shop-sec" data-shop-sec="' + esc(cat) + '">' +
+          '<div class="flex items-center justify-between mb-2">' +
+          '<button type="button" data-shop-sec-open="' + esc(cat) + '" class="text-base font-extrabold text-[#4A332A] text-right">' + esc(catLbl(cat)) +
+          ' <span class="text-[11px] font-bold text-[#735447]">' + shopCountAr(items.length) + "</span></button>" +
+          (items.length > 4 ? '<button type="button" data-shop-sec-more="' + esc(cat) + '" class="text-[11px] font-extrabold text-[#6D1A36]">' + (shopExpandedSec[cat] ? "أقل ←" : "عرض المزيد ←") + "</button>" : "") +
+          "</div>" +
           '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">' + shown.map(p => cardHtml(p)).join("") + "</div></section>");
       });
       return blocks.join("") || emptyHtml;
@@ -1642,7 +1650,7 @@
       if (shopCat === "براندات" && !appState.shopMerchant && supabaseClient) { drawShopBrands(grid); return; }
       const q = (document.getElementById("shopSearch")?.value || "").trim().toLowerCase();
       const qt = normAr(q).split(/\s+/).filter(Boolean); const cSel = shopCountrySel;
-      const list = shopData.filter(p => (!appState.shopMerchant || p.merchant_id === appState.shopMerchant) && (!shopCat || shopCatOf(p) === shopCat) && (!cSel || shopCountryCode(p) === cSel) && (!qt.length || (hay => qt.every(t => hay.includes(t)))(normAr([p.name, p.category, p.description, p.merchantName, p.merchantCity, p.merchantDistrict, (COUNTRIES_DATA[shopCountryCode(p)] || {}).name].join(" ")))));
+      const list = shopData.filter(p => (!appState.shopMerchant || p.merchant_id === appState.shopMerchant) && (!shopCat || shopCatShow(p) === shopCat) && (!cSel || shopCountryCode(p) === cSel) && (!qt.length || (hay => qt.every(t => hay.includes(t)))(normAr([p.name, p.category, p.description, p.merchantName, p.merchantCity, p.merchantDistrict, (COUNTRIES_DATA[shopCountryCode(p)] || {}).name].join(" ")))));
       drawShopHead();
       const countEl = document.getElementById("shopCount");
       if (countEl) countEl.textContent = shopData.length ? "عرض " + list.length + " من " + shopData.length + " منتج" + (cSel ? " في " + getCountryObj(cSel).flag + " " + getCountryObj(cSel).name : " في كل الدول") : "";
@@ -1651,7 +1659,7 @@
           ${p.image_url ? `<button type="button" data-product-id="${esc(p.id)}" class="block w-full"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-48 object-cover" /></button>` : `<button type="button" data-product-id="${esc(p.id)}" class="block w-full"><div class="w-full h-48 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-4xl">🛍️</div></button>`}
           <div class="p-4 space-y-1.5 flex-1 flex flex-col">
             <button type="button" data-product-id="${esc(p.id)}" class="font-extrabold text-[#4A332A] text-right">${esc(p.name)}${p.status === "sold" ? ' <span class="text-xs text-emerald-700">✅ تم البيع</span>' : ""}</button>
-            <div class="text-xs text-[#735447]"><button type="button" data-shop-store="${esc(p.merchant_id)}" class="font-bold underline">${esc(p.merchantName || "البائع")}</button>${shopCountryCode(p) ? " · " + getCountryObj(shopCountryCode(p)).flag + " " + esc(p.merchantCountryName || getCountryObj(shopCountryCode(p)).name) : ""}${p.merchantCity ? " · " + esc(p.merchantCity) : ""}${" · " + esc(catLbl(shopCatOf(p)))}</div>
+            <div class="text-xs text-[#735447]"><button type="button" data-shop-store="${esc(p.merchant_id)}" class="font-bold underline">${esc(p.merchantName || "البائع")}</button>${shopCountryCode(p) ? " · " + getCountryObj(shopCountryCode(p)).flag + " " + esc(p.merchantCountryName || getCountryObj(shopCountryCode(p)).name) : ""}${p.merchantCity ? " · " + esc(p.merchantCity) : ""}${" · " + esc(catLbl(shopCatShow(p)))}</div>
             <div class="text-xs leading-relaxed text-[#4A332A] flex-1">${esc(p.description || "")}</div>
             <div class="text-base font-extrabold text-[#6D1A36]">${esc(p.price)} ${esc(p.currency)}</div>
             ${p.status === "sold" ? '<div class="py-2 rounded-xl text-xs font-bold text-center bg-[#EFE0C3] text-[#735447]">تم البيع</div>' : `<div class="grid grid-cols-2 gap-2"><button type="button" data-add-cart="1" data-pid="${esc(p.id)}" data-name="${esc(p.name)}" data-price="${esc(p.price)}" data-currency="${esc(p.currency)}" data-mid="${esc(p.merchant_id)}" data-store="${esc(p.merchantName || "البائع")}" data-image="${esc(p.image_url || "")}" class="py-2 rounded-xl text-xs font-bold border border-[#4A332A] bg-white">🛒 أضف للسلة</button><button data-shop-mid="${esc(p.merchant_id)}" data-shop-pid="${esc(p.id)}" data-shop-name="${esc(p.merchantName || "البائع")}" class="shop-contact-btn btn-primary py-2 rounded-xl text-xs font-bold">📞 تواصل مع البائع</button></div>`}
@@ -1671,6 +1679,7 @@
       grid.querySelectorAll("[data-shop-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.shopStore }); window.scrollTo(0, 0); }; });
       grid.querySelectorAll("[data-clear-country]").forEach(b => { b.onclick = () => setShopCountry(""); });
       grid.querySelectorAll("[data-shop-sec-more]").forEach(b => { b.onclick = () => { const id = b.dataset.shopSecMore; if (id === "new") return; shopExpandedSec[id] = !shopExpandedSec[id]; void drawShop(); }; });
+      grid.querySelectorAll("[data-shop-sec-open]").forEach(b => { b.onclick = () => { shopCat = b.dataset.shopSecOpen; void drawShop(); const c = document.getElementById("shopCount"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }; });
       if (window.productPageBindCards) window.productPageBindCards(grid);
     }
 const rtSt = { sum: {}, psum: {}, my: null, pick: 0 };

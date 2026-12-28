@@ -66,7 +66,7 @@
     });
     if (!names.length) return "";
     return section("أقسام المنتجات", '<div class="hm-scroll hm-category-scroll">' + names.map(function (name) {
-      return '<a href="/store" data-nav="shop" class="hm-category-chip"><span>' + escapeValue(name) + '</span><b>عرض المنتجات</b></a>';
+      return '<a href="/store?cat=' + encodeURIComponent(name) + '" data-nav="shop" class="hm-category-chip"><span>' + escapeValue(name) + '</span><b>عرض المنتجات</b></a>';
     }).join("") + '</div>');
   }
 
@@ -76,21 +76,28 @@
       '<div class="hm-card-content"><h3>' + escapeValue(product.name) + '</h3>' + priceHtml(product) + '</div></a>';
   }
 
+  var HOME_GROUP_ORDER = ["عطور وبخور", "أزياء وعبايات", "الثوب السوداني"];
+  var HOME_PRODUCER_CATS = ["أكل وأسر منتجة", "أطعمة سودانية", "هاند ميد"];
+  function homeCatOf(product) {
+    return String((product && product.category) || "").trim() || "أخرى";
+  }
   function latestProducts(products) {
     if (!products.length) return "";
-    var order = [];
-    products.forEach(function (product) {
-      var c = String(product.category || "").trim() || "أخرى";
-      if (order.indexOf(c) < 0) order.push(c);
+    var used = {};
+    var blocks = [];
+    HOME_GROUP_ORDER.forEach(function (category) {
+      var items = products.filter(function (product) { return !used[String(product.id)] && homeCatOf(product) === category; }).slice(0, 4);
+      if (!items.length) return;
+      items.forEach(function (product) { used[String(product.id)] = 1; });
+      blocks.push({ title: category, items: items });
     });
-    var groups = order.slice(0, 3).map(function (category) {
-      var items = products.filter(function (product) {
-        return (String(product.category || "").trim() || "أخرى") === category;
-      }).slice(0, 4);
-      return '<div class="hm-subhead" style="font-size:13px;font-weight:800;color:#4A332A;margin:12px 0 6px">' + escapeValue(category) + '</div>' +
-        '<div class="hm-product-grid">' + items.map(productCard).join('') + '</div>';
+    var producers = products.filter(function (product) { return !used[String(product.id)] && HOME_PRODUCER_CATS.indexOf(homeCatOf(product)) >= 0; }).slice(0, 4);
+    if (producers.length) blocks.push({ title: "الأسر المنتجة", items: producers });
+    var html = blocks.map(function (block) {
+      return '<div class="hm-subhead" style="font-size:13px;font-weight:800;color:#4A332A;margin:12px 0 6px">' + escapeValue(block.title) + '</div>' +
+        '<div class="hm-product-grid">' + block.items.map(productCard).join('') + '</div>';
     });
-    return section("وصل حديثاً", groups.join(""));
+    return section("وصل حديثاً", html.join(""));
   }
 
   function featuredStores(merchants) {
@@ -112,7 +119,7 @@
     }).filter(Boolean);
     if (cards.length < 2) return "";
     return section("اكتشف الثقافة السودانية", '<div class="hm-culture-grid">' + cards.slice(0, 6).map(function (card) {
-      return '<a href="/store" data-nav="shop" class="hm-culture-card">' +
+      return '<a href="/store?cat=' + encodeURIComponent(card.category) + '" data-nav="shop" class="hm-culture-card">' +
         imageHtml(card.product.image_url, card.category, "hm-culture-image") +
         '<span>' + escapeValue(card.category) + '</span><b>اكتشف المنتجات ←</b></a>';
     }).join("") + '</div>');
