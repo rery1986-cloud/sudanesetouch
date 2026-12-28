@@ -57,7 +57,7 @@ test("announcement validation + audiences; no public exposure in UI copy", () =>
 });
 
 test("index wires marketing tabs; moderator perm manage_ads; section note honest", () => {
-  assert.ok(index.includes('src="assets/js/admin-marketing.js"'));
+  assert.ok(index.includes('src="/assets/js/admin-marketing.js"'));
   assert.ok(index.includes('["coupons",'));
   assert.ok(index.includes('["announcements",'));
   assert.ok(index.includes('coupons: ["manage_ads"], announcements: ["manage_ads"]'));

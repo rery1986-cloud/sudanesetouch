@@ -1000,7 +1000,7 @@
     }
     return '<section id="commerceInvoicePrint" dir="rtl" style="font-family:sans-serif;color:#4A332A;background:#fff;padding:16px;border:1px solid #E8DACA;border-radius:16px">' +
       '<div style="text-align:center;margin-bottom:12px">' +
-      '<img src="assets/logo.jpg" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover" />' +
+      '<img src="/assets/logo.jpg" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover" />' +
       '<div style="font-weight:800;font-size:18px">سودانيز تاتش — Sudanese Touch</div>' +
       '<div style="font-size:13px;color:#735447">فاتورة رقم ' + E(inv.invoice_number) +
       (inv.issued_at ? " · " + E(dateText(inv.issued_at)) : "") + "</div></div>" +
