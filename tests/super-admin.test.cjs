@@ -113,3 +113,38 @@ test("release readiness: empty shell explains itself, header only for visible se
   assert.ok(shellSrc.includes("لا أقسام متاحة لهذا الحساب بصلاحياته الحالية"));
   assert.ok(shellSrc.includes("sections.forEach(function (x) { if (x.id === activeId) s = x; })"));
 });
+
+test("approve_registrations opens only approval sections/tabs, not sales/revenue/security extras", () => {
+  const approveTabs = ["staff", "merchants", "providers"];
+  const secs = SA.visibleSections({ role: "moderator", permissions: ["approve_registrations"] }, approveTabs).map(s => s.id);
+  assert.deepEqual(secs, ["users", "stores", "services", "security"]);
+  assert.ok(!secs.includes("sales") && !secs.includes("revenue") && !secs.includes("dashboard") && !secs.includes("support") && !secs.includes("marketing"));
+  // تبويبات القسم مقيدة بما هو مرئي فعلاً: لا عملاء/حجوزات/متاجر-إدارة لمشرفة الاعتماد فقط
+  assert.deepEqual(SA.sectionTabs(SA.sectionById("users"), approveTabs), ["providers", "merchants"]);
+  assert.deepEqual(SA.sectionTabs(SA.sectionById("services"), approveTabs), ["providers"]);
+  assert.deepEqual(SA.sectionTabs(SA.sectionById("stores"), approveTabs), ["merchants"]);
+  // بلا تبويبات اعتماد مرئية لا تُفتح الأقسام (fail-closed)
+  assert.deepEqual(SA.visibleSections({ role: "moderator", permissions: ["approve_registrations"] }, ["staff"]).map(s => s.id), ["security"]);
+  // واجهة التبويبات في index تقبل approve_registrations لتبويبي الاعتماد فقط
+  assert.ok(index.includes('merchants: ["manage_merchants", "approve_registrations"]'));
+  assert.ok(index.includes('providers: ["manage_providers", "approve_registrations"]'));
+  assert.ok(index.includes('complaints: ["manage_reports"]'), "الشكاوى لا تُفتح بصلاحية الاعتماد");
+});
+
+test("complaints rewired to support_tickets, no missing RPCs", () => {
+  assert.ok(!index.includes('rpc("admin_list_complaints")'), "لا دالة شكاوى غير موجودة");
+  assert.ok(!index.includes('rpc("submit_complaint")'));
+  assert.ok(!index.includes('rpc("admin_set_complaint_status")'));
+  assert.ok(index.includes('from("support_tickets").select("id, ticket_no, user_id, category, subject, details, status, admin_reply, replied_at, created_at")'));
+  assert.ok(index.includes('from("support_tickets").insert({ category: cCategory, subject: cSubject, details })'));
+  assert.ok(index.includes('from("support_tickets").update({ status: b.dataset.complaintStatus'));
+});
+
+test("frontend selects only granted columns (no country_code/visibility/contact_phone in core selects)", () => {
+  assert.ok(!index.includes("cover_url, country_code, country_name"), "drawHomeBrands بلا أعمدة غير ممنوحة");
+  assert.ok(!index.includes("service_categories, contact_phone, working_hours, city"), "syncCoreData بلا contact_phone/working_hours");
+  const priv = fs.readFileSync(path.join(root, "assets/js/private-section.js"), "utf8");
+  assert.ok(!priv.includes('.eq("visibility"'), "الدليل الخاص لا يفلتر بعمود غير ممنوح");
+  assert.ok(!/select\("[^"]*visibility/.test(priv), "لا select لعمود visibility");
+  assert.ok(priv.includes('row.audience === "women"'), "الدليل الخاص للنساء حصراً");
+});

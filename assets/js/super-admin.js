@@ -10,9 +10,9 @@
   var SECTIONS = [
     { id: "dashboard", ar: "لوحة المؤشرات", en: "Dashboard", icon: "📊", tabs: ["summary"], perm: null, status: "working",
       source: "RPC ‏admin_overview", note: "كل رقم من الخادم؛ لا أرقام محلية أو وهمية." },
-    { id: "users", ar: "إدارة المستخدمين", en: "Users", icon: "👥", tabs: ["clients", "providers", "merchants", "incomplete"], perm: "manage_providers", status: "partial",
+    { id: "users", ar: "إدارة المستخدمين", en: "Users", icon: "👥", tabs: ["clients", "providers", "merchants", "incomplete"], perm: "manage_providers", altPerms: ["approve_registrations"], status: "partial",
       source: "RPC ‏admin_list_users / admin_list_incomplete", note: "اعتماد/رفض مقدمات وتجار يعمل خادمياً؛ إيقاف حساب على الخادم غير متاح بعد." },
-    { id: "stores", ar: "المتاجر والتجار", en: "Stores & Merchants", icon: "🏪", tabs: ["stores", "merchants"], perm: "manage_merchants", status: "working",
+    { id: "stores", ar: "المتاجر والتجار", en: "Stores & Merchants", icon: "🏪", tabs: ["stores", "merchants"], perm: "manage_merchants", altPerms: ["approve_registrations"], status: "working",
       source: "RPC ‏admin_list_merchants وإجراءات المتاجر الموجودة", note: "إنشاء/تعديل/اعتماد/ربط حساب من نفس الوظائف الحالية." },
     { id: "products", ar: "المنتجات", en: "Products", icon: "🛍️", tabs: ["product-review"], perm: null, status: "partial",
       source: "RPC ‏admin_list_pending_products / admin_review_product", note: "مراجعة المعلّقة تعمل؛ قائمة كل المنتجات وسجل قرارات المراجعة غير موجودين بعد." },
@@ -20,10 +20,10 @@
       source: "دفتر المبيعات الخادمي ووحدة التجارة", note: "تواصل واتساب ليس عملية بيع مؤكدة؛ المؤكد إقرار التاجر فقط." },
     { id: "returns", ar: "المرتجعات", en: "Returns", icon: "↩️", tabs: [], perm: null, status: "unavailable",
       source: "لا جدول/دالة مرتجعات إدارية بعد", note: "حالة refunded في دفتر المبيعات ليست دليلاً على تنفيذ رد مالي. القسم يحتاج بناءً خادمياً (P3)." },
-    { id: "services", ar: "الخدمات والحجوزات", en: "Services & Bookings", icon: "📅", tabs: ["bookings", "providers"], perm: "manage_providers", status: "partial",
+    { id: "services", ar: "الخدمات والحجوزات", en: "Services & Bookings", icon: "📅", tabs: ["bookings", "providers"], perm: "manage_providers", altPerms: ["approve_registrations"], status: "partial",
       source: "RPC ‏admin_list_bookings / admin_booking_stats", note: "الحجوزات عرض وإحصاء؛ إلغاء/إعادة جدولة غير متاحين بعد. مقدمات النساء لا يظهرن خارج قسمهن." },
     { id: "support", ar: "خدمة العملاء والشكاوى", en: "Support & Complaints", icon: "🎫", tabs: ["disputes", "complaints", "reviews"], perm: "manage_reports", status: "partial",
-      source: "RPCs النزاعات والشكاوى والتقييمات الموجودة", note: "تذاكر الدعم من مودال الدعم الحالي؛ إسناد/SLA غير موجودين بعد." },
+      source: "نزاعات staff_list_disputes + شكاوى عبر تذاكر الدعم support_tickets + تقييمات", note: "تذاكر الدعم من مودال الدعم الحالي؛ إسناد/SLA غير موجودين بعد." },
     { id: "marketing", ar: "التسويق والإعلانات", en: "Marketing & Ads", icon: "📣", tabs: ["ads", "bazaars", "discounts", "subs"], perm: "manage_ads", status: "partial",
       source: "RPCs الإعلانات والبازارات والخصومات والاشتراكات", note: "اعتماد الإعلانات يعمل؛ كوبون حملة وبث تسويقي غير موجودين بعد." },
     { id: "revenue", ar: "الإيرادات والعمولات", en: "Revenue & Commissions", icon: "🧾", tabs: ["revenue", "subs"], perm: null, status: "partial",
@@ -65,7 +65,12 @@
     var tabs = Array.isArray(visibleTabIds) ? visibleTabIds : null;
     return SECTIONS.filter(function (s) {
       if (s.perm === null) return false;
-      if (s.perm !== "staff" && perms.indexOf(s.perm) === -1) return false;
+      // approve_registrations تفتح أقسام الاعتماد فقط (مستخدمون/متاجر/خدمات)
+      // وبتبويبات الاعتماد المرئية فقط؛ لا تفتح مبيعات/إيرادات/أمناً إضافياً،
+      // والخادم يبقى الحكم النهائي على كل RPC.
+      var alt = Array.isArray(s.altPerms) ? s.altPerms : [];
+      if (s.perm !== "staff" && perms.indexOf(s.perm) === -1 &&
+          !alt.some(function (a) { return perms.indexOf(a) !== -1; })) return false;
       if (tabs && s.tabs.length && !s.tabs.some(function (t) { return tabs.indexOf(t) !== -1; })) return false;
       return true;
     });
