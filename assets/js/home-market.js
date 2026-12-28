@@ -70,13 +70,27 @@
     }).join("") + '</div>');
   }
 
+  function productCard(product) {
+    return '<a href="/store?product=' + encodeURIComponent(product.id) + '" class="hm-product-card">' +
+      (product.image_url ? imageHtml(product.image_url, product.name, "hm-product-image") : '<div class="hm-product-placeholder">🛍️</div>') +
+      '<div class="hm-card-content"><h3>' + escapeValue(product.name) + '</h3>' + priceHtml(product) + '</div></a>';
+  }
+
   function latestProducts(products) {
     if (!products.length) return "";
-    return section("وصل حديثاً", '<div class="hm-product-grid">' + products.slice(0, 8).map(function (product) {
-      return '<a href="/store?product=' + encodeURIComponent(product.id) + '" class="hm-product-card">' +
-        (product.image_url ? imageHtml(product.image_url, product.name, "hm-product-image") : '<div class="hm-product-placeholder">🛍️</div>') +
-        '<div class="hm-card-content"><h3>' + escapeValue(product.name) + '</h3>' + priceHtml(product) + '</div></a>';
-    }).join("") + '</div>');
+    var order = [];
+    products.forEach(function (product) {
+      var c = String(product.category || "").trim() || "أخرى";
+      if (order.indexOf(c) < 0) order.push(c);
+    });
+    var groups = order.slice(0, 3).map(function (category) {
+      var items = products.filter(function (product) {
+        return (String(product.category || "").trim() || "أخرى") === category;
+      }).slice(0, 4);
+      return '<div class="hm-subhead" style="font-size:13px;font-weight:800;color:#4A332A;margin:12px 0 6px">' + escapeValue(category) + '</div>' +
+        '<div class="hm-product-grid">' + items.map(productCard).join('') + '</div>';
+    });
+    return section("وصل حديثاً", groups.join(""));
   }
 
   function featuredStores(merchants) {
