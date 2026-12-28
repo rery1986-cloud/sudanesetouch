@@ -150,15 +150,18 @@
       var products = productResponse.data || [];
       var merchantIds = Array.from(new Set(products.map(function (product) { return product.merchant_id; }).filter(Boolean)));
       var merchantResponse = merchantIds.length ? await sb.from("merchants")
-        .select("id, business_name, display_name, city, avatar_url, is_featured, featured_until, verification_status")
+        .select("id, business_name, display_name, city, avatar_url, is_featured, featured_until, verification_status, is_available")
+        .eq("is_available", true)
         .in("id", merchantIds) : { data: [], error: null };
       var merchants = merchantResponse.data || [];
       var merchantById = {};
       merchants.forEach(function (merchant) { merchantById[String(merchant.id)] = merchant; });
+      if (!merchantResponse.error) products = products.filter(function (product) { return merchantById[String(product.merchant_id)]; });
 
       var featuredResponse = await sb.from("merchants")
         .select("id, business_name, display_name, city, avatar_url, is_featured, featured_until, verification_status")
         .eq("verification_status", "approved")
+        .eq("is_available", true)
         .eq("is_featured", true)
         .not("avatar_url", "is", null)
         .limit(100);

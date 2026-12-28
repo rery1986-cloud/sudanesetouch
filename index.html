@@ -951,7 +951,7 @@
           { id: 30, slug: "education", name_ar: "التعليم والتدريب", icon: "🎓", desc_ar: "دروس خصوصية، لغات، قرآن، دورات حاسب، تدريب مهني ومهارات وقيادة", is_active: true },
           { id: 31, slug: "commercial", name_ar: "الخدمات التجارية", icon: "🏪", desc_ar: "تسويق للمتاجر، إدارة متاجر إلكترونية، تعبئة وتغليف، تخزين، تجهيز الطلبات، إدارة مخزون، مشتريات، توريد للشركات", is_active: true },
           { id: 32, slug: "care-help", name_ar: "الرعاية والمساعدة", icon: "🤝", desc_ar: "رعاية أطفال، جليسة أطفال، رعاية كبار السن، رعاية حيوانات أليفة، بستنة وتنسيق حدائق", is_active: true },
-          { id: 33, slug: "cleaning", name_ar: "تنظيف", icon: "🧹", desc_ar: "تنظيف المنازل والمباني والمستشفيات والبنوك والمساجد والمكاتب", is_active: true }
+          { id: 33, slug: "cleaning", name_ar: "نظافة", icon: "🧹", desc_ar: "تنظيف المنازل والمباني والمستشفيات والبنوك والمساجد والمكاتب", is_active: true }
         ],
         users: [
           { id: 1, full_name: "إدارة منصة لمسة", email: "admin@lamsa.sa", phone_private: "+966500000001", password: null, role: "admin", city: "الرياض", is_active: true, is_demo: true },
@@ -1167,7 +1167,8 @@
             init.providerProfiles.forEach(p => { if (!parsed.providerProfiles.some(x => x.id === p.id)) parsed.providerProfiles.push(p); });
             init.services.forEach(sv => { if (!parsed.services.some(x => x.id === sv.id)) parsed.services.push(sv); });
             if (!Array.isArray(parsed.categories)) parsed.categories = [];
-            init.categories.forEach(c => { if (!parsed.categories.some(x => x.slug === c.slug)) parsed.categories.push(c); });
+            init.categories.forEach(c => { const existingCat = parsed.categories.find(x => x.slug === c.slug); if (!existingCat) parsed.categories.push(c); else if (c.slug === "cleaning") existingCat.name_ar = c.name_ar; });
+            parsed.providerProfiles.forEach(p => { if (Array.isArray(p.specialties)) p.specialties = p.specialties.map(x => x === "تنظيف" ? "نظافة" : x); });
             return parsed;
           }
         }
@@ -1916,13 +1917,13 @@ function purgeDemoProv() {
       const pr = await supabaseClient.from("products").select("id, merchant_id, name, price, currency, image_url, created_at, status, audience").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(150);
       if (pr.error || !(pr.data || []).length) { const sec = document.getElementById("homeShopSec"); if (sec) sec.classList.add("hidden"); return; }
       const ids = Array.from(new Set(pr.data.map(p => p.merchant_id)));
-      const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, city, is_featured, featured_until, cover_url, avatar_url").in("id", ids);
+      const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, city, is_featured, featured_until, cover_url, avatar_url").eq("is_available", true).in("id", ids);
       const ms = {}; (mr.data || []).forEach(x => { ms[x.id] = x; });
       const co = getCountryObj(db.selectedCountry || "SA");
       let rs = {}; try { const rr = await supabaseClient.rpc("stores_rating_summary", { p_merchant_ids: ids }); if (rr.data) rs = rr.data; } catch (e) {}
       const rk = p => { const s = rs[p.merchant_id]; return s && Number(s.count) ? Number(s.avg) : 0; }, rc = p => { const s = rs[p.merchant_id]; return s ? Number(s.count) || 0 : 0; };
       const score = p => { const m = ms[p.merchant_id] || {}; return (isFeat(m) ? 2 : 0) + ((m.city === co.name || (co.cities || []).includes(m.city)) ? 1 : 0); };
-      const sorted = pr.data.map((p, i) => [p, i]).sort((a, b) => ((a[0].status === "sold" ? 1 : 0) - (b[0].status === "sold" ? 1 : 0)) || ((isFeat(ms[b[0].merchant_id] || {}) ? 1 : 0) - (isFeat(ms[a[0].merchant_id] || {}) ? 1 : 0)) || (rk(b[0]) - rk(a[0])) || (rc(b[0]) - rc(a[0])) || (score(b[0]) - score(a[0])) || (a[1] - b[1])).map(x => x[0]);
+      const sorted = pr.data.filter(p => ms[p.merchant_id]).map((p, i) => [p, i]).sort((a, b) => ((a[0].status === "sold" ? 1 : 0) - (b[0].status === "sold" ? 1 : 0)) || ((isFeat(ms[b[0].merchant_id] || {}) ? 1 : 0) - (isFeat(ms[a[0].merchant_id] || {}) ? 1 : 0)) || (rk(b[0]) - rk(a[0])) || (rc(b[0]) - rc(a[0])) || (score(b[0]) - score(a[0])) || (a[1] - b[1])).map(x => x[0]);
       const per = {}; const pick = [];
       for (const p of sorted) { per[p.merchant_id] = (per[p.merchant_id] || 0) + 1; if (per[p.merchant_id] <= 1) pick.push(p); if (pick.length >= 8) break; }
       box.innerHTML = pick.map(p => { const m = ms[p.merchant_id] || {}; return '<button type="button" data-home-store="' + esc(p.merchant_id) + '" data-home-audience="' + esc(p.audience || "all") + '" class="glass-card rounded-2xl overflow-hidden text-right flex flex-col hover:-translate-y-0.5 transition' + (p.status === "sold" ? " opacity-60" : "") + '">' +
@@ -1932,7 +1933,7 @@ function purgeDemoProv() {
     }
     async function drawHomeBrands() {
       const box = document.getElementById("homeBrandsGrid"); if (!box || !supabaseClient) return;
-      const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, city, district, description, avatar_url, cover_url, country_code, country_name").eq("verification_status", "approved").order("is_featured", { ascending: false }).order("created_at", { ascending: false }).limit(200);
+      const mr = await supabaseClient.from("merchants").select("id, business_name, display_name, city, district, description, avatar_url, cover_url, country_code, country_name").eq("verification_status", "approved").eq("is_available", true).order("is_featured", { ascending: false }).order("created_at", { ascending: false }).limit(200);
       const list = mr.data || [];
       const sec = document.getElementById("homeBrandsSec");
       if (mr.error || !list.length) { if (sec) sec.classList.add("hidden"); return; }
@@ -1949,7 +1950,7 @@ function purgeDemoProv() {
         (async () => {
           const all = []; let from = 0; const pageSize = 500;
           while (true) {
-            const page = await supabaseClient.from("merchants").select("id, business_name, display_name, city, district, description, avatar_url, cover_url").eq("verification_status", "approved").order("is_featured", { ascending: false }).order("created_at", { ascending: false }).range(from, from + pageSize - 1);
+            const page = await supabaseClient.from("merchants").select("id, business_name, display_name, city, district, description, avatar_url, cover_url").eq("verification_status", "approved").eq("is_available", true).order("is_featured", { ascending: false }).order("created_at", { ascending: false }).range(from, from + pageSize - 1);
             if (page.error) return page;
             const rows = page.data || [];
             all.push(...rows);
@@ -1967,7 +1968,7 @@ function purgeDemoProv() {
       window.dispatchEvent(new CustomEvent("store-directory:merchants"));
       const names = {};
       shopMerchants.forEach(x => { names[x.id] = x; shopFeat[x.id] = isFeat(x); });
-      shopData = (pr.data || []).map(p => ({ ...p, merchantName: names[p.merchant_id]?.business_name || names[p.merchant_id]?.display_name || "", merchantCity: names[p.merchant_id]?.city || "", merchantDesc: names[p.merchant_id]?.description || "", merchantAvatar: names[p.merchant_id]?.avatar_url || "", merchantCover: names[p.merchant_id]?.cover_url || "", merchantDistrict: names[p.merchant_id]?.district || "", merchantCountry: names[p.merchant_id]?.country_code || "", merchantCountryName: names[p.merchant_id]?.country_name || "", merchantEmail: "", merchantLinks: {}, merchantQr: "" }));
+      shopData = (pr.data || []).filter(p => names[p.merchant_id]).map(p => ({ ...p, merchantName: names[p.merchant_id]?.business_name || names[p.merchant_id]?.display_name || "", merchantCity: names[p.merchant_id]?.city || "", merchantDesc: names[p.merchant_id]?.description || "", merchantAvatar: names[p.merchant_id]?.avatar_url || "", merchantCover: names[p.merchant_id]?.cover_url || "", merchantDistrict: names[p.merchant_id]?.district || "", merchantCountry: names[p.merchant_id]?.country_code || "", merchantCountryName: names[p.merchant_id]?.country_name || "", merchantEmail: "", merchantLinks: {}, merchantQr: "" }));
       drawShop();
       if (pr.error && grid) grid.textContent = "تعذر تحميل المنتجات: " + pr.error.message;
       if (window.productPageDataReady) window.productPageDataReady();
@@ -3435,12 +3436,12 @@ async function showDisputeDetail(id, box) {
             selProv("id, user_id, display_name, bio, service_categories, contact_phone, working_hours, city, district, is_available, average_rating, avatar_url, verification_status, subscription_paused, audience"),
             selPublishedServices(),
             supabaseClient.from("portfolio_items").select("id, provider_id, image_url, caption, created_at"),
-            supabaseClient.from("merchants").select("id, business_name, display_name"),
+            supabaseClient.from("merchants").select("id, business_name, display_name, is_available"),
             supabaseClient.from("products").select("merchant_id, status").in("status", ["published", "sold"])
           ]);
           if (pe || se) { console.warn("Supabase core read unavailable:", pe?.message || se?.message); return false; }
           const liveMerchantIds = new Set((merchantProducts || []).map(x => String(x.merchant_id)));
-          const merchantNames = new Set((merchantRows || []).filter(x => liveMerchantIds.has(String(x.id))).flatMap(x => [x.business_name, x.display_name]).map(normalizeProviderName).filter(Boolean));
+          const merchantNames = new Set((merchantRows || []).filter(x => x.is_available !== false && liveMerchantIds.has(String(x.id))).flatMap(x => [x.business_name, x.display_name]).map(normalizeProviderName).filter(Boolean));
           const explicitStoreProviderIds = new Set(["901c4a08", "1e308d43", "2be3fec4"]);
           const currentAuthId = currentUser()?.auth_user_id || null;
           let ownerPrivate = {};
@@ -3457,7 +3458,7 @@ async function showDisputeDetail(id, box) {
             const cityName = row.city || local.city || "";
             const normalizedName = normalizeProviderName(row.display_name);
             const isStoreProvider = explicitStoreProviderIds.has(String(row.id).slice(0, 8)) || merchantNames.has(normalizedName);
-            Object.assign(local, { audience: row.audience || "all", subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", contact_phone: row.user_id === currentAuthId ? (ownerPrivate.contact_phone || local.contact_phone || "") : (local.contact_phone || ""), working_hours: row.user_id === currentAuthId ? (ownerPrivate.working_hours || local.working_hours || "") : (local.working_hours || ""), specialties: Array.isArray(row.service_categories) ? row.service_categories : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ""), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false, is_store_provider: isStoreProvider });
+            Object.assign(local, { audience: row.audience || "all", subscription_paused: !!row.subscription_paused, supabase_id: row.id, auth_user_id: row.user_id || local.auth_user_id, user_id: localUserId, display_name: row.display_name, bio: row.bio || "", country: getCountryByCity(cityName), city: cityName, region: getRegionByCity(cityName), district: row.district || "", contact_phone: row.user_id === currentAuthId ? (ownerPrivate.contact_phone || local.contact_phone || "") : (local.contact_phone || ""), working_hours: row.user_id === currentAuthId ? (ownerPrivate.working_hours || local.working_hours || "") : (local.working_hours || ""), specialties: Array.isArray(row.service_categories) ? row.service_categories.map(x => x === "تنظيف" ? "نظافة" : x) : [], avatar_url: (row.avatar_url && /^https?:/.test(row.avatar_url)) ? row.avatar_url : (local.avatar_url || ""), approval_status: row.verification_status, subscription_tier: local.subscription_tier || "free", is_available: row.is_available !== false, avg_rating: Number(row.average_rating || 0), is_demo: false, is_store_provider: isStoreProvider });
           });
           if (Array.isArray(remoteProviders)) {
             const remoteIds = new Set(remoteProviders.map(r => r.id));
@@ -3654,7 +3655,7 @@ async function showDisputeDetail(id, box) {
         }
         if (data?.data) {
           db = shrinkEmbeddedAssets(data.data); purgeDemoProv(); purgeSampleAds(db);
-          try { if (!Array.isArray(db.categories)) db.categories = []; createInitialDB().categories.forEach(c => { if (!db.categories.some(x => x.slug === c.slug)) db.categories.push(c); }); } catch (e) {}
+          try { if (!Array.isArray(db.categories)) db.categories = []; createInitialDB().categories.forEach(c => { const existingCat = db.categories.find(x => x.slug === c.slug); if (!existingCat) db.categories.push(c); else if (c.slug === "cleaning") existingCat.name_ar = c.name_ar; }); (db.providerProfiles || []).forEach(p => { if (Array.isArray(p.specialties)) p.specialties = p.specialties.map(x => x === "تنظيف" ? "نظافة" : x); }); } catch (e) {}
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
           if (typeof render === "function") render();
         }
