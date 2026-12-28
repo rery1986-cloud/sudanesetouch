@@ -26,6 +26,10 @@
     {
       "source": "/dashboard",
       "destination": "/"
+    },
+    {
+      "source": "/admin/ads",
+      "destination": "/"
     }
   ],
   "functions": {
