@@ -950,7 +950,8 @@
           { id: 29, slug: "professional", name_ar: "المهنية والأعمال", icon: "💼", desc_ar: "تصميم جرافيكي ومواقع، برمجة، تسويق إلكتروني، إدارة حسابات التواصل، تصوير ومونتاج، كتابة وترجمة، محاسبة، استشارات إدارية وقانونية، ترجمة معتمدة", is_active: true },
           { id: 30, slug: "education", name_ar: "التعليم والتدريب", icon: "🎓", desc_ar: "دروس خصوصية، لغات، قرآن، دورات حاسب، تدريب مهني ومهارات وقيادة", is_active: true },
           { id: 31, slug: "commercial", name_ar: "الخدمات التجارية", icon: "🏪", desc_ar: "تسويق للمتاجر، إدارة متاجر إلكترونية، تعبئة وتغليف، تخزين، تجهيز الطلبات، إدارة مخزون، مشتريات، توريد للشركات", is_active: true },
-          { id: 32, slug: "care-help", name_ar: "الرعاية والمساعدة", icon: "🤝", desc_ar: "رعاية أطفال، جليسة أطفال، رعاية كبار السن، رعاية حيوانات أليفة، بستنة وتنسيق حدائق", is_active: true }
+          { id: 32, slug: "care-help", name_ar: "الرعاية والمساعدة", icon: "🤝", desc_ar: "رعاية أطفال، جليسة أطفال، رعاية كبار السن، رعاية حيوانات أليفة، بستنة وتنسيق حدائق", is_active: true },
+          { id: 33, slug: "cleaning", name_ar: "تنظيف", icon: "🧹", desc_ar: "تنظيف المنازل والمباني والمستشفيات والبنوك والمساجد والمكاتب", is_active: true }
         ],
         users: [
           { id: 1, full_name: "إدارة منصة لمسة", email: "admin@lamsa.sa", phone_private: "+966500000001", password: null, role: "admin", city: "الرياض", is_active: true, is_demo: true },
@@ -1189,7 +1190,7 @@
     const SERVICE_TAB_CATEGORIES = {
       women: new Set(["henna", "makeup", "hair", "lashes", "brows", "nails", "waxing", "skincare", "bridal", "salons", "spa-relax", "women-photography"]),
       men: new Set(["mens-hair-beard", "grooming", "mens-skincare", "massage", "men-moroccan-bath", "men-nails", "men-personal-care", "men-photography"]),
-      general: new Set(["delivery", "shipping", "photography", "events", "medical", "transport-moving", "home-maintenance", "cars", "professional", "education", "commercial", "care-help"])
+      general: new Set(["delivery", "shipping", "photography", "events", "medical", "transport-moving", "home-maintenance", "cars", "professional", "education", "commercial", "care-help", "cleaning"])
     };
     const SERVICE_TAB_LABELS = { general: "خدمات عامة", men: "خدمات رجال", women: "خدمات نساء" };
     function serviceTabForSlug(slug) {
