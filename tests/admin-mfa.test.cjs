@@ -53,7 +53,7 @@ test("code format: exactly 6 digits, Arabic-Indic digits normalized", () => {
 });
 
 test("gate wiring: admin + moderator only, module loaded before main script", () => {
-  const moduleAt = index.indexOf('<script src="assets/js/admin-mfa.js"></script>');
+  const moduleAt = index.indexOf('<script src="/assets/js/admin-mfa.js"></script>');
   assert.ok(moduleAt > -1, "admin-mfa.js مُحمّلة");
   assert.ok(moduleAt < index.indexOf("async function activateVerifiedAdmin"), "قبل السكربت الرئيسي لتعمل عند استعادة الجلسة");
   assert.ok(index.includes('ensureStaffMfa(authUser, "admin")'), "بوابة في تفعيل الإدارة");

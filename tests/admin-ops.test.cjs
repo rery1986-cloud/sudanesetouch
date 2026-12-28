@@ -41,7 +41,7 @@ test("server errors mapped honestly, unknown shown as-is, missing RPC not claime
 });
 
 test("index wires admin-ops: script, all-products tab, user button, review log", () => {
-  assert.ok(index.includes('src="assets/js/admin-ops.js"'));
+  assert.ok(index.includes('src="/assets/js/admin-ops.js"'));
   assert.ok(index.includes('["all-products",'));
   assert.ok(index.includes("attachUserActiveButtons"));
   assert.ok(index.includes("renderAllProducts"));

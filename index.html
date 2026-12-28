@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#4A332A" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="لمسة" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
-  <link rel="icon" href="assets/logo.jpg" type="image/jpeg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="icon" href="/assets/logo.jpg" type="image/jpeg" />
   <meta name="description" content="سودانيز تاتش | سوق سوداني للجمال والمتجر والخدمات. احجز خدمات الجمال، وتسوق من المنتجات والمتاجر والبازارات." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="لَمْسَة | LAMSA" />
@@ -28,7 +28,7 @@
   <title>سودانيز تاتش | سوق سوداني للجمال والمتجر والخدمات</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/js/new-year-entry-fullscreen-20261225.js"></script>
+  <script src="/assets/js/new-year-entry-fullscreen-20261225.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -180,8 +180,8 @@
       .shop-category-icons { grid-template-rows: repeat(2, minmax(110px, auto)); }
     }
 </style>
-  <link rel="stylesheet" href="assets/css/home-market.css" />
-  <link rel="stylesheet" href="assets/css/new-year-season-2027.css" />
+  <link rel="stylesheet" href="/assets/css/home-market.css" />
+  <link rel="stylesheet" href="/assets/css/new-year-season-2027.css" />
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Top Public Market Bar -->
@@ -287,25 +287,25 @@
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-4 left-4 z-[70] space-y-2"></div>
 
-  <script src="assets/js/supabase-env.js"></script>
-  <script src="assets/js/supabase-config.js"></script>
-  <script src="assets/js/home-market.js"></script>
-  <script src="assets/js/admin-mfa.js"></script>
-  <script src="assets/js/admin-ops.js"></script>
-  <script src="assets/js/admin-support.js"></script>
-  <script src="assets/js/admin-marketing.js"></script>
-  <script src="assets/js/admin-finance.js"></script>
+  <script src="/assets/js/supabase-env.js"></script>
+  <script src="/assets/js/supabase-config.js"></script>
+  <script src="/assets/js/home-market.js"></script>
+  <script src="/assets/js/admin-mfa.js"></script>
+  <script src="/assets/js/admin-ops.js"></script>
+  <script src="/assets/js/admin-support.js"></script>
+  <script src="/assets/js/admin-marketing.js"></script>
+  <script src="/assets/js/admin-finance.js"></script>
   <script>
     // =========================================================================
     // 1. EMBEDDED ASSETS & INITIAL SEED DATA (SEPARATED FROM REAL USERS)
     // =========================================================================
     const ASSETS = {
-      hero: "assets/hero.jpg",
-      henna: "assets/henna.jpg",
-      makeup: "assets/makeup.jpg",
-      hair: "assets/hair.jpg",
-      nails: "assets/nails.jpg",
-      logo: "assets/logo.jpg"
+      hero: "/assets/hero.jpg",
+      henna: "/assets/henna.jpg",
+      makeup: "/assets/makeup.jpg",
+      hair: "/assets/hair.jpg",
+      nails: "/assets/nails.jpg",
+      logo: "/assets/logo.jpg"
     };
     const ASSET_FP = { "jFaoBEYDzIwMjYxMTIxMTczMjIxWjAKBggqhkjOPQQDAgNJADBGAiEA2JD7p|1141591": "hero", "DE0MFqgERgPMjAyNjExMjIxNzQxNDBaMAoGCCqGSM49BAMCA0kAMEYCIQC9D|1109719": "henna", "VqgERgPMjAyNjExMjExNzMyMjFaMAoGCCqGSM49BAMCA0kAMEYCIQDYkPumn|969775": "makeup", "jFaoBEYDzIwMjYxMTIxMTczMjIxWjAKBggqhkjOPQQDAgNJADBGAiEA2JD7p|1065967": "hair", "jFaoBEYDzIwMjYxMTIxMTczMjIxWjAKBggqhkjOPQQDAgNJADBGAiEA2JD7p|1011895": "nails" };
     function shrinkEmbeddedAssets(node) {
@@ -1761,7 +1761,7 @@ document.addEventListener("click", function (ev) {
 });
 let welcomeUnread = 0;
 function adminNoticeCard(x) {
-  return '<div class="p-3 rounded-xl bg-white border-2 border-[#6D1A36] text-sm"><div class="flex items-center gap-2 mb-2"><img src="assets/icon-192.png" alt="" class="w-9 h-9 rounded-full" /><div><div class="font-extrabold text-[#4A332A]">إدارة سودانيز تاتش</div><span class="inline-block px-2 py-0.5 rounded-full bg-[#6D1A36] text-white text-[10px] font-bold">رسالة رسمية من الإدارة</span></div></div><div class="text-[#4A332A] leading-relaxed">' + esc(x.body || "") + '</div><div class="text-[10px] text-[#735447] mt-1">' + esc(new Date(x.created_at).toLocaleString("ar")) + "</div></div>";
+  return '<div class="p-3 rounded-xl bg-white border-2 border-[#6D1A36] text-sm"><div class="flex items-center gap-2 mb-2"><img src="/assets/icon-192.png" alt="" class="w-9 h-9 rounded-full" /><div><div class="font-extrabold text-[#4A332A]">إدارة سودانيز تاتش</div><span class="inline-block px-2 py-0.5 rounded-full bg-[#6D1A36] text-white text-[10px] font-bold">رسالة رسمية من الإدارة</span></div></div><div class="text-[#4A332A] leading-relaxed">' + esc(x.body || "") + '</div><div class="text-[10px] text-[#735447] mt-1">' + esc(new Date(x.created_at).toLocaleString("ar")) + "</div></div>";
 }
 async function adminNoticeInject() {
   const u = currentUser();
@@ -2084,7 +2084,7 @@ function purgeDemoProv() {
       ].filter(r => String(r[1] ?? "").trim());
       return `
         <section role="dialog" aria-modal="true" aria-labelledby="bkWaTitle" dir="rtl" class="text-center space-y-4">
-          <img src="assets/logo.jpg" alt="شعار سودانيز تاتش" class="w-20 h-20 rounded-full object-cover mx-auto border-2 border-[#C89D54]/60 shadow" />
+          <img src="/assets/logo.jpg" alt="شعار سودانيز تاتش" class="w-20 h-20 rounded-full object-cover mx-auto border-2 border-[#C89D54]/60 shadow" />
           <div class="space-y-1">
             <h2 id="bkWaTitle" tabindex="-1" class="text-xl font-extrabold text-[#4A332A]">أكمل الحجز عبر واتساب</h2>
             <p class="text-sm text-[#735447]">✅ تم إرسال طلب الحجز${b.bookingNumber ? " #" + esc(b.bookingNumber) : ""} وبانتظار قبول ${esc(b.providerName || "مقدم الخدمة")}.${waUrl ? " ادخلي إلى واتساب مقدم الخدمة وأرسلي تفاصيل الحجز الجاهزة لتأكيده." : " يمكنك مراسلة مقدم الخدمة داخل المنصة لمتابعة الحجز."}</p>
@@ -2124,7 +2124,7 @@ function purgeDemoProv() {
       ].filter(r => String(r[1] ?? "").trim());
       return `
         <section role="dialog" aria-modal="true" aria-labelledby="poWaTitle" dir="rtl" class="text-center space-y-4">
-          <img src="assets/logo.jpg" alt="شعار سودانيز تاتش" class="w-20 h-20 rounded-full object-cover mx-auto border-2 border-[#C89D54]/60 shadow" />
+          <img src="/assets/logo.jpg" alt="شعار سودانيز تاتش" class="w-20 h-20 rounded-full object-cover mx-auto border-2 border-[#C89D54]/60 shadow" />
           <div class="space-y-1">
             <h2 id="poWaTitle" tabindex="-1" class="text-xl font-extrabold text-[#4A332A]">أكمل الشراء عبر واتساب</h2>
             <p class="text-sm text-[#735447]">✅ تم تسجيل طلبك${o.saleNumber ? " #" + esc(o.saleNumber) : ""} في سودانيز تاتش وبانتظار تأكيد ${esc(o.storeName || "البائع")}.${waUrl ? " ادخلي إلى واتساب البائع وأرسلي تفاصيل الطلب الجاهزة." : " يمكنك متابعة حالة الطلب من «طلباتي»."}</p>
@@ -2168,7 +2168,7 @@ function purgeDemoProv() {
       openModal(`
         <section dir="rtl" class="space-y-4">
           <div class="text-center space-y-1">
-            <img src="assets/logo.jpg" alt="شعار سودانيز تاتش" class="w-16 h-16 rounded-full object-cover mx-auto border-2 border-[#C89D54]/60 shadow" />
+            <img src="/assets/logo.jpg" alt="شعار سودانيز تاتش" class="w-16 h-16 rounded-full object-cover mx-auto border-2 border-[#C89D54]/60 shadow" />
             <h2 class="text-lg font-extrabold text-[#4A332A]">طلب شراء من ${esc(name)}</h2>
             <p class="text-sm text-[#735447]">سجّلي طلبك في سودانيز تاتش أولًا، ثم أكملي مع البائع عبر واتساب. الدفع والاتفاق مع البائع مباشرة.</p>
           </div>
@@ -4954,7 +4954,7 @@ async function showDisputeDetail(id, box) {
     }
     // G52: Web Push. Service worker registration + phone-notification opt-in on user gesture.
     const pushVapidPublicKey = "BMKyb8QVecMF4ty4uY_OgzibfPMwgEx1lr-ioqUjGkfYN8JmLpG-RNaX9NNx2V0rnGMmgM3o7Dvn1F_CHflcjnM";
-    if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); }
+    if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js").catch(() => {}); }
     function pushUrlB64ToU8(base64String) {
       const padding = "=".repeat((4 - base64String.length % 4) % 4);
       const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -5083,7 +5083,7 @@ async function showDisputeDetail(id, box) {
               <h1 class="text-xl sm:text-2xl font-extrabold leading-relaxed" style="font-family: Amiri, serif;">السودان واحد يجمعنا وين ما كنا، ولمتنا واحدة</h1>
               <p class="mt-2 text-sm sm:text-base text-white/90 leading-relaxed">سوق إلكتروني يجمع كل السودانيين من كل دول العالم: متاجر، أسر منتجة، خدمات وبازارات.</p>
             </div>
-            <img src="assets/community.png" alt="مجتمع السودانيين" width="946" height="532" loading="eager" />
+            <img src="/assets/community.png" alt="مجتمع السودانيين" width="946" height="532" loading="eager" />
           </div>
 
           <div class="glass-card mt-4 p-3 rounded-2xl grid grid-cols-1 sm:grid-cols-12 gap-2" dir="rtl">
@@ -5933,7 +5933,7 @@ async function showDisputeDetail(id, box) {
       el.className = "fixed inset-0 z-[90] flex items-center justify-center p-4 bg-[#4A332A]/90 backdrop-blur-sm";
       el.innerHTML = '<div class="relative w-full max-w-md max-h-full overflow-y-auto rounded-3xl bg-[#FBF7F2] p-6 text-center shadow-2xl">'
         + '<button type="button" id="welcomeCloseBtn" aria-label="إغلاق" class="absolute top-3 left-3 w-9 h-9 rounded-full bg-white text-[#4A332A] font-bold">✕</button>'
-        + '<img src="assets/logo.jpg" alt="Sudanese Touch" class="w-40 h-40 mx-auto rounded-3xl object-cover shadow-md mb-4" />'
+        + '<img src="/assets/logo.jpg" alt="Sudanese Touch" class="w-40 h-40 mx-auto rounded-3xl object-cover shadow-md mb-4" />'
         + '<p class="text-xs font-extrabold tracking-[0.25em] text-[#B3746E] mb-1">SUDANESE TOUCH</p>'
         + '<h1 class="text-3xl font-extrabold text-[#4A332A] mb-3">سودانيز تاتش</h1>'
         + '<p class="text-lg font-extrabold text-[#6D1A36] mb-3">السودان واحد يجمعنا وين ما كنا، ولمتنا واحدة.</p>'
@@ -9594,7 +9594,7 @@ function merchantDashboardView() {
       } catch (err) { console.warn("invite link not opened:", err); }
     })();
   </script>
-<script src="assets/js/lightbox.js"></script>
+<script src="/assets/js/lightbox.js"></script>
 <script>
 /* g62-booking-popup: عند وصول طلب حجز جديد تظهر للمقدمة نافذة بتفاصيله وأزرار (مراسلة، تأكيد، رفض، إبقاء قيد الانتظار) */
 (function () {
@@ -9747,22 +9747,22 @@ function merchantDashboardView() {
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(check, 1500); });
 })();
 </script>
-<script src="assets/js/product-page.js"></script>
-<script src="assets/js/audience.js"></script>
-  <link rel="stylesheet" href="assets/css/bottom-nav.css" />
-  <link rel="stylesheet" href="assets/css/store-directory.css" />
-  <script src="assets/js/legal-text.js"></script>
-  <script src="assets/js/terms-consent.js"></script>
-  <script src="assets/js/support-tickets.js"></script>
-  <script src="assets/js/private-section.js"></script>
-  <script src="assets/js/bottom-nav.js"></script>
-  <script src="assets/js/sales-management.js"></script>
-  <script src="assets/js/commerce.js"></script>
-  <script src="assets/js/super-admin.js"></script>
-  <script src="assets/js/store-directory.js"></script>
-  <script src="assets/js/store-rich-cards-config.js"></script>
-  <script src="assets/js/store-sharing.js"></script>
-  <script src="assets/js/new-year-season-2027.config.js"></script>
-  <script src="assets/js/new-year-season-2027.js"></script>
+<script src="/assets/js/product-page.js"></script>
+<script src="/assets/js/audience.js"></script>
+  <link rel="stylesheet" href="/assets/css/bottom-nav.css" />
+  <link rel="stylesheet" href="/assets/css/store-directory.css" />
+  <script src="/assets/js/legal-text.js"></script>
+  <script src="/assets/js/terms-consent.js"></script>
+  <script src="/assets/js/support-tickets.js"></script>
+  <script src="/assets/js/private-section.js"></script>
+  <script src="/assets/js/bottom-nav.js"></script>
+  <script src="/assets/js/sales-management.js"></script>
+  <script src="/assets/js/commerce.js"></script>
+  <script src="/assets/js/super-admin.js"></script>
+  <script src="/assets/js/store-directory.js"></script>
+  <script src="/assets/js/store-rich-cards-config.js"></script>
+  <script src="/assets/js/store-sharing.js"></script>
+  <script src="/assets/js/new-year-season-2027.config.js"></script>
+  <script src="/assets/js/new-year-season-2027.js"></script>
 </body>
 </html>

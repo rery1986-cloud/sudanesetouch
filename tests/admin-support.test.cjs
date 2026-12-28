@@ -57,7 +57,7 @@ test("history lines label actions without exposing ids", () => {
 });
 
 test("index wires support module with legacy fallback; section note honest", () => {
-  assert.ok(index.includes('src="assets/js/admin-support.js"'));
+  assert.ok(index.includes('src="/assets/js/admin-support.js"'));
   assert.ok(index.includes("LamsaAdminSupport.renderSupport"));
   assert.ok(index.includes("sup.missing"));
   // العرض القديم باقٍ: إرسال/قائمة/تحديث حالة مباشرة

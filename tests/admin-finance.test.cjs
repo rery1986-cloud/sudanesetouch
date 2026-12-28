@@ -80,7 +80,7 @@ test("honest labels: attestation not collection, manual paid, refunded", () => {
 });
 
 test("index wires settlements/reports tabs admin-only; section notes honest", () => {
-  assert.ok(index.includes('src="assets/js/admin-finance.js"'));
+  assert.ok(index.includes('src="/assets/js/admin-finance.js"'));
   assert.ok(index.includes('["settlements",'));
   assert.ok(index.includes('["reports",'));
   assert.ok(index.includes("renderSettlements") && index.includes("renderReports"));

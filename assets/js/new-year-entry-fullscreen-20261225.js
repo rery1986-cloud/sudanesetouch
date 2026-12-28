@@ -8,10 +8,10 @@
     seenKey: "st_ny2027_fullscreen_seen",
     intentKey: "st_ny2027_fullscreen_intent",
     dbKey: "lamsa_platform_db_v1",
-    css: "assets/css/new-year-entry-fullscreen-20261225.css",
-    logo: "assets/logo.jpg",
-    santa: "assets/seasons/new-year-2027/santa.png",
-    sleigh: "assets/seasons/new-year-2027/sleigh-gifts.png"
+    css: "/assets/css/new-year-entry-fullscreen-20261225.css",
+    logo: "/assets/logo.jpg",
+    santa: "/assets/seasons/new-year-2027/santa.png",
+    sleigh: "/assets/seasons/new-year-2027/sleigh-gifts.png"
   };
 
   function today() {

@@ -89,7 +89,7 @@ test("shell escapes user text and carries no secrets or merchant-number access",
 });
 
 test("index wires shell with honest returns panel and legacy fallback", () => {
-  assert.ok(index.includes('<script src="assets/js/super-admin.js"></script>'));
+  assert.ok(index.includes('<script src="/assets/js/super-admin.js"></script>'));
   assert.ok(index.includes("window.LamsaSuperAdmin"));
   assert.ok(index.includes("SA.visibleSections(currentUser(), visibleTabIds)"), "الظهور حسب الدور والتبويبات المرئية");
   assert.ok(index.includes("هذا القسم غير متاح بعد"), "مرتجعات بحالة صادقة");
