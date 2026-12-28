@@ -2954,7 +2954,7 @@ function purgeDemoProv() {
       wa.addEventListener("click", () => setTimeout(() => pop.remove(), 300));
       document.body.appendChild(pop);
     });
-    const AOV_TABS = [["summary", "📊 ملخص"], ["sales", "💰 المبيعات"], ["product-review", "🛍️ مراجعة المنتجات"], ["all-products", "🧾 كل المنتجات"], ["clients", "العملاء"], ["visitors", "◎ الزوار"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["settlements", "🧾 تسويات التجار"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["coupons", "🎟️ كوبونات الحملات"], ["announcements", "📢 إعلانات داخلية"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["reports", "📈 تقارير وتصدير"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
+    const AOV_TABS = [["summary", "📊 ملخص"], ["sales", "💰 المبيعات"], ["product-review", "🛍️ مراجعة المنتجات"], ["all-products", "🧾 كل المنتجات"], ["clients", "العملاء"], ["visitors", "◎ الزوار"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["settlements", "🧾 تسويات التجار"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["coupons", "🎟️ كوبونات الحملات"], ["announcements", "📢 إعلانات داخلية"], ["notifications", "🔔 الإشعارات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["reports", "📈 تقارير وتصدير"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
     const admOpsActor = () => { const u = currentUser() || {}; return { id: u.supabase_id || u.id, role: u.role, permissions: u.permissions }; };
     const admUserActiveCol = x => window.LamsaAdminOps ? window.LamsaAdminOps.userActiveButton(admOpsActor(), x) : "-";
     const AOV_COLS = {
@@ -2984,7 +2984,7 @@ function purgeDemoProv() {
         '<div class="overflow-x-auto mb-3"><table class="w-full text-[11px] bg-white rounded-xl border border-[#E8DACA]"><thead><tr class="bg-[#F3EAE0]">' + th.map(h => '<th class="px-2 py-1.5">' + h + "</th>").join("") + "</tr></thead><tbody>" +
         (rows.length ? rows.map(x => "<tr class=\"border-t border-[#F0E6DA]\"><td class=\"px-2 py-1.5 font-bold\">" + esc(x.provider_name || "-") + "</td>" + cell(x.total) + cell(x.today) + cell(x.d7) + cell(x.d30) + cell(x.pending) + cell(x.confirmed) + cell(x.completed) + cell(x.cancelled) + '<td class="px-2 py-1.5 text-center">' + (x.last_booking_at ? aovD(x.last_booking_at) : "-") + "</td></tr>").join("") : '<tr><td colspan="10" class="px-2 py-3 text-center text-[#735447]">لا توجد حجوزات بعد.</td></tr>') + "</tbody></table></div>";
     }
-    const MOD_TAB_PERM = { merchants: ["manage_merchants"], providers: ["manage_providers"], ads: ["manage_ads"], bazaars: ["manage_ads"], disputes: ["manage_reports"], complaints: ["manage_reports"], coupons: ["manage_ads"], announcements: ["manage_ads"] }; // الخادم: القوائم بـmanage، والاعتماد بـmanage+approve معاً
+    const MOD_TAB_PERM = { merchants: ["manage_merchants"], providers: ["manage_providers"], ads: ["manage_ads"], bazaars: ["manage_ads"], disputes: ["manage_reports"], complaints: ["manage_reports"], coupons: ["manage_ads"], announcements: ["manage_ads"], notifications: ["manage_ads"] }; // الخادم: القوائم بـmanage، والاعتماد بـmanage+approve معاً
     const MOD_RPC = { merchants: ["mod_list_merchants", {}], providers: ["mod_list_users", { p_type: "service_provider" }], ads: ["mod_list_ads", {}], bazaars: ["mod_list_bazaars", {}] };
     const MOD_COLS = {
       merchants: [["المتجر", x => esc(x.merchant_name || x.full_name || "-")], ["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحالة", x => aovSt(x.merchant_status || x.approval_status)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => modHasPerm("approve_registrations") ? aovAct("merchant", x.merchant_id, x.merchant_status) : "-"], ["الحساب", x => admUserActiveCol(x)]],
@@ -3226,7 +3226,8 @@ function purgeDemoProv() {
       if (aovTab === "disputes") { await renderDisputesStaff(body); return; }
       if (aovTab === "complaints") { await renderAdmComplaints(body); return; }
       if (aovTab === "coupons") { if (window.LamsaAdminMarketing) await window.LamsaAdminMarketing.renderCoupons(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة التسويق."; return; }
-      if (aovTab === "announcements") { if (window.LamsaAdminMarketing) await window.LamsaAdminMarketing.renderAnnouncements(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة التسويق."; return; }
+      if (aovTab === "notifications") { if (window.LamsaAdminNotifications) await window.LamsaAdminNotifications.render(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة الإشعارات."; return; }
+      if (aovTab === "announcements") { body.innerHTML = '<div class="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] text-xs space-y-2"><strong class="text-sm text-[#4A332A]">الإعلانات الداخلية صارت في قسم «الإشعارات»</strong><p>نفس الإعلانات ونفس السجل، في مكان واحد مع وارد الإدارة والإشعارات التلقائية. لا يوجد إعلان مكرر.</p><button type="button" data-goto-notif class="px-3 py-2 rounded-xl bg-[#4A332A] text-white font-bold">فتح قسم الإشعارات</button></div>'; const nb = body.querySelector("[data-goto-notif]"); if (nb) nb.onclick = () => { aovTab = "notifications"; void loadAdminOverview(); }; return; }
       if (aovTab === "settlements") { if (window.LamsaAdminFinance) await window.LamsaAdminFinance.renderSettlements(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة الإيرادات والتقارير."; return; }
       if (aovTab === "reports") { if (window.LamsaAdminFinance) await window.LamsaAdminFinance.renderReports(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة الإيرادات والتقارير."; return; }
       if (aovTab === "incomplete") { await renderAdmIncomplete(body); return; }
@@ -9802,6 +9803,7 @@ function merchantDashboardView() {
   <script src="/assets/js/commerce.js"></script>
   <script src="/assets/js/super-admin.js?v=20261228-tablet"></script>
   <script src="/assets/js/admin-visitors.js"></script>
+  <script src="/assets/js/admin-notifications.js"></script>
   <script src="/assets/js/store-directory.js"></script>
   <script src="/assets/js/store-rich-cards-config.js"></script>
   <script src="/assets/js/store-sharing.js"></script>

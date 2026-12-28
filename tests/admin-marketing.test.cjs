@@ -60,8 +60,8 @@ test("index wires marketing tabs; moderator perm manage_ads; section note honest
   assert.ok(index.includes('src="/assets/js/admin-marketing.js"'));
   assert.ok(index.includes('["coupons",'));
   assert.ok(index.includes('["announcements",'));
-  assert.ok(index.includes('coupons: ["manage_ads"], announcements: ["manage_ads"]'));
-  assert.ok(index.includes("renderCoupons") && index.includes("renderAnnouncements"));
+  assert.ok(index.includes('coupons: ["manage_ads"], announcements: ["manage_ads"], notifications: ["manage_ads"]'));
+  assert.ok(index.includes("renderCoupons") && index.includes("LamsaAdminNotifications"));
   assert.deepEqual(SA.sectionById("marketing").tabs,
     ["ads", "bazaars", "discounts", "coupons", "announcements", "subs"]);
   assert.ok(SA.sectionById("marketing").note.includes("بموافقة رؤي"));
