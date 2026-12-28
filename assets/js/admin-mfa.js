@@ -50,6 +50,21 @@
       .replace(/\s+/g, "");
   }
 
+  // اختيار عامل التحدي: المطلوب إن كان موثّقاً، وإلا الأول الموثّق.
+  function selectChallengeFactor(factors, factorId) {
+    var verified = verifiedTotpFactors(factors);
+    for (var i = 0; i < verified.length; i++) {
+      if (verified[i].id === factorId) return verified[i];
+    }
+    return verified[0] || null;
+  }
+
+  function factorLabel(factor, index) {
+    var name = factor && factor.friendly_name ? String(factor.friendly_name) : "";
+    if (/backup/i.test(name)) return "النسخة الاحتياطية";
+    return index === 0 ? "الجهاز الأساسي" : "جهاز إضافي " + (index + 1);
+  }
+
   function isValidTotpCode(code) {
     return /^\d{6}$/.test(normalizeCode(code));
   }
@@ -77,9 +92,9 @@
   }
 
   var RECOVERY_NOTE =
-    "فقدتِ جهاز التحقق؟ لا يوجد رمز بديل ولا باب خلفي هنا. مالكة المشروع تزيل عامل التحقق " +
-    "من لوحة Supabase ‏(Authentication ← Users ← الحساب ← إزالة عامل MFA)، وبعدها تسجّلين الدخول " +
-    "بكلمة المرور وتفعّلين التحقق من جديد على جهازك الجديد.";
+    "فقدتِ جوالك؟ إن أضفتِ نسخة احتياطية على جهاز ثانٍ، اختاريها هنا وأدخلي رمزها. " +
+    "وإن لم توجد نسخة احتياطية، فلا يوجد رمز بديل ولا باب خلفي هنا: مالكة المشروع تدخل لوحة Supabase " +
+    "وتزيل عامل التحقق من حسابها، ثم تسجّل الدخول بكلمة المرور وتفعّل التحقق من جديد على جهازها الجديد.";
 
   function codeInputHtml(id) {
     return '<input id="' + id + '" name="mfa_code" type="text" inputmode="numeric" ' +
@@ -106,7 +121,9 @@
   /* ---------- شاشات ---------- */
 
   // تحدي إلزامي: يعد بـ true عند نجاح الرمز، وfalse عند الإلغاء (بعد تسجيل الخروج).
-  function showChallenge(deps, factor) {
+  function showChallenge(deps, factorOrList) {
+    var factorList = Array.isArray(factorOrList) ? verifiedTotpFactors(factorOrList) : [factorOrList];
+    var factor = factorList[0];
     var client = deps.client;
     return new Promise(function (resolve) {
       var settled = false;
@@ -122,7 +139,15 @@
         '<h2 class="text-xl font-extrabold text-[#4A332A]">🔐 التحقق بخطوتين</h2>' +
         '<p class="text-sm text-[#735447]">هذا الحساب محمي بتطبيق تحقق. أدخلي الرمز المكوّن من 6 أرقام ' +
         'من تطبيق التحقق (مثل Google Authenticator) لإكمال دخول الإدارة.</p>' +
-        '<form id="mfaChallengeForm" class="space-y-3">' + codeInputHtml("mfaChallengeCode") +
+        '<form id="mfaChallengeForm" class="space-y-3">' +
+        (factorList.length > 1
+          ? '<label class="block text-sm font-bold text-[#4A332A]">من أي جهاز ستأخذين الرمز؟</label>' +
+            '<select id="mfaChallengeFactor" class="w-full px-4 py-3 rounded-xl bg-white border font-bold">' +
+            factorList.map(function (f, i) {
+              return '<option value="' + esc(f.id) + '">' + esc(factorLabel(f, i)) + "</option>";
+            }).join("") + "</select>"
+          : "") +
+        codeInputHtml("mfaChallengeCode") +
         '<p id="mfaChallengeError" class="hidden text-sm font-bold text-rose-700"></p>' +
         '<button type="submit" class="btn-primary w-full py-3 rounded-xl font-bold text-sm">تأكيد الرمز</button>' +
         '<button type="button" id="mfaChallengeCancel" class="w-full py-2 text-sm font-bold text-[#A96B65] hover:underline">إلغاء وتسجيل الخروج</button>' +
@@ -143,7 +168,9 @@
           return;
         }
         submit.disabled = true;
-        verifyCode(client, factor.id, input.value).then(function () {
+        var sel = document.getElementById("mfaChallengeFactor");
+        var chosen = selectChallengeFactor(factorList, sel && sel.value) || factor;
+        verifyCode(client, chosen.id, input.value).then(function () {
           deps.closeModal();
           deps.showToast("تم التحقق بخطوتين بنجاح 🔐");
           finish(true);
@@ -161,7 +188,8 @@
 
   // دعوة التسجيل (grace): التأجيل مسموح ويعيد الدعوة في الدخول التالي.
   // يعد بـ true دائماً (وصول مسموح) ما لم يحدث إلغاء صريح من شاشة تحدي.
-  function showEnrollmentPrompt(deps) {
+  function showEnrollmentPrompt(deps, opts) {
+    var backup = !!(opts && opts.backup);
     var client = deps.client;
     return new Promise(function (resolve) {
       var settled = false;
@@ -181,13 +209,20 @@
         pendingFactorId = null;
         deps.openModal(
           '<div dir="rtl" class="text-right space-y-3">' +
-          '<h2 class="text-xl font-extrabold text-[#4A332A]">🛡️ فعّلي التحقق بخطوتين</h2>' +
+          '<h2 class="text-xl font-extrabold text-[#4A332A]">' +
+          (backup ? "🛡️ أضيفي نسخة احتياطية" : "🛡️ فعّلي التحقق بخطوتين") + "</h2>" +
           '<p class="text-sm leading-6 text-[#735447]">حساب الإدارة يتحكم بالمنصة كلها. التحقق بخطوتين يعني أن ' +
           'الدخول يحتاج كلمة المرور <b>ورمزاً من تطبيق تحقق على جوالك</b>، فلا تكفي كلمة مرور مسرّبة وحدها.</p>' +
-          '<p class="text-sm leading-6 text-[#735447]">التفعيل يستغرق دقيقة: امسحي رمز QR بتطبيق تحقق ' +
-          '(Google Authenticator أو Microsoft Authenticator أو ما يشبههما) ثم أدخلي الرمز الظاهر فيه. ' +
-          'بعد التفعيل سيُطلب الرمز في كل دخول إداري تلقائياً.</p>' +
-          '<button type="button" id="mfaEnrollStart" class="btn-primary w-full py-3 rounded-xl font-bold text-sm">فعّلي التحقق بخطوتين</button>' +
+          '<p class="text-sm leading-6 text-[#735447]">' +
+          (backup
+            ? "امسحي الرمز الجديد بتطبيق تحقق على جهاز ثانٍ تملكينه وحدك (جوال آخر أو جهاز لوحي)، " +
+              "حتى تدخلي به إن فقدتِ جوالك الأساسي. لا تضعي النسختين على الجهاز نفسه."
+            : "قبل البدء تأكدي أنك تستطيعين فتح لوحة Supabase بحسابك، فهي طريق الاستعادة الأخير إن فقدتِ جوالك. " +
+              "التفعيل يستغرق دقيقة: امسحي رمز QR بتطبيق تحقق (Google Authenticator أو ما يشبهه) ثم أدخلي الرمز الظاهر فيه. " +
+              "بعد التفعيل سيُطلب الرمز في كل دخول إداري، وسنعرض عليك إضافة نسخة احتياطية على جهاز ثانٍ.") +
+          "</p>" +
+          '<button type="button" id="mfaEnrollStart" class="btn-primary w-full py-3 rounded-xl font-bold text-sm">' +
+          (backup ? "أضيفي النسخة الاحتياطية" : "فعّلي التحقق بخطوتين") + "</button>" +
           '<button type="button" id="mfaEnrollLater" class="w-full py-2 text-sm font-bold text-[#A96B65] hover:underline">لاحقاً (سنذكّرك في الدخول التالي)</button>' +
           "</div>"
         );
@@ -206,7 +241,10 @@
             return Promise.resolve(client.auth.mfa.unenroll({ factorId: f.id })).catch(function () {});
           }));
         }).then(function () {
-          return client.auth.mfa.enroll({ factorType: "totp", friendlyName: "Sudanese Touch Admin" });
+          return client.auth.mfa.enroll({
+            factorType: "totp",
+            friendlyName: backup ? "Sudanese Touch Admin (backup)" : "Sudanese Touch Admin"
+          });
         }).then(function (res) {
           if (res.error) throw res.error;
           pendingFactorId = res.data.id;
@@ -272,13 +310,24 @@
             deps.openModal(
               '<div dir="rtl" class="text-right space-y-3">' +
               '<h2 class="text-xl font-extrabold text-[#4A332A]">✅ تم تفعيل التحقق بخطوتين</h2>' +
-              '<p class="text-sm leading-6 text-[#735447]">من الآن سيُطلب رمز تطبيق التحقق في كل دخول إداري، ' +
-              'إضافة إلى كلمة المرور. احتفظي بالتطبيق على جوالك ولا تحذفي الحساب منه.</p>' +
+              '<p class="text-sm leading-6 text-[#735447]">' +
+              (backup
+                ? "صارت عندك نسخة احتياطية على جهاز ثانٍ. إن فقدتِ جوالك الأساسي اختاري «النسخة الاحتياطية» عند الدخول وأدخلي رمزها."
+                : "من الآن سيُطلب رمز تطبيق التحقق في كل دخول إداري، إضافة إلى كلمة المرور. " +
+                  "ننصحك الآن بإضافة نسخة احتياطية على جهاز ثانٍ تملكينه وحدك، حتى لا تُقفلي خارج الإدارة إن فقدتِ جوالك.") +
+              "</p>" +
               '<p class="text-[11px] leading-5 text-[#735447]">' + esc(RECOVERY_NOTE) + "</p>" +
-              '<button type="button" id="mfaEnrollDone" class="btn-primary w-full py-3 rounded-xl font-bold text-sm">دخول لوحة الإدارة</button></div>'
+              (backup ? "" :
+                '<button type="button" id="mfaAddBackup" class="btn-primary w-full py-3 rounded-xl font-bold text-sm">أضيفي نسخة احتياطية الآن</button>') +
+              '<button type="button" id="mfaEnrollDone" class="w-full py-3 rounded-xl font-bold text-sm border">دخول لوحة الإدارة</button></div>'
             );
             bindCloseAsCancel(function () { deps.closeModal(); finish(); });
             document.getElementById("mfaEnrollDone").onclick = function () { deps.closeModal(); finish(); };
+            var addBackupBtn = document.getElementById("mfaAddBackup");
+            if (addBackupBtn) addBackupBtn.onclick = function () {
+              // عامل ثانٍ مستقل على جهاز آخر؛ جلستنا الآن aal2 بعد التحقق.
+              showEnrollmentPrompt(deps, { backup: true }).then(finish);
+            };
           }).catch(function () {
             errEl.textContent = "الرمز غير صحيح أو انتهت صلاحيته. تأكدي أن ساعة الجوال مضبوطة تلقائياً وحاولي بالرمز الجديد.";
             errEl.classList.remove("hidden");
@@ -339,7 +388,7 @@
         });
         if (decision === "allow") return true;
         if (decision === "challenge") {
-          return showChallenge(deps, verifiedTotpFactors(factors.data)[0]);
+          return showChallenge(deps, verifiedTotpFactors(factors.data));
         }
         // prompt: مرة واحدة في هذه الصفحة؛ تتكرر بعد تسجيل خروج/دخول جديد.
         if (promptedUsers[deps.userId]) return true;
@@ -371,7 +420,7 @@
       if (!verified.length) return showEnrollmentPrompt(deps);
       if (currentLevel !== "aal2") {
         // إثبات الرمز أولاً، ثم إعادة فتح الإدارة بجلسة aal2.
-        return showChallenge(deps, verified[0]).then(function (ok) {
+        return showChallenge(deps, verified).then(function (ok) {
           return ok ? openManage(deps) : false;
         });
       }
@@ -379,14 +428,22 @@
         deps.openModal(
           '<div dir="rtl" class="text-right space-y-3">' +
           '<h2 class="text-xl font-extrabold text-[#4A332A]">🔐 التحقق بخطوتين مفعّل</h2>' +
-          '<p class="text-sm leading-6 text-[#735447]">هذا الحساب محمي بتطبيق تحقق، وجلستك الحالية موثّقة ' +
-          'بالرمز (aal2). إلغاء التفعيل يزيل هذه الحماية ويعيد الدخول بكلمة المرور وحدها.</p>' +
+          '<p class="text-sm leading-6 text-[#735447]">هذا الحساب محمي بتطبيق تحقق على ' +
+          verified.length + (verified.length === 1 ? " جهاز واحد فقط. " : " أجهزة. ") +
+          (verified.length === 1
+            ? "ننصحك بإضافة نسخة احتياطية على جهاز ثانٍ تملكينه وحدك، حتى تدخلي إن فقدتِ جوالك. "
+            : "عند الدخول يمكنك اختيار أي جهاز منها لأخذ الرمز. ") +
+          'إلغاء التفعيل يزيل هذه الحماية كلها ويعيد الدخول بكلمة المرور وحدها.</p>' +
+          '<button type="button" id="mfaManageAddBackup" class="btn-primary w-full py-3 rounded-xl font-bold text-sm">أضيفي نسخة احتياطية على جهاز ثانٍ</button>' +
           '<p class="text-[11px] leading-5 text-[#735447]">' + esc(RECOVERY_NOTE) + "</p>" +
           '<button type="button" id="mfaUnenrollBtn" class="w-full py-3 rounded-xl font-bold text-sm bg-rose-700 text-white">إلغاء تفعيل التحقق بخطوتين</button>' +
           '<button type="button" id="mfaManageClose" class="w-full py-2 text-sm font-bold text-[#A96B65] hover:underline">إغلاق</button></div>'
         );
         bindCloseAsCancel(function () { deps.closeModal(); resolve(false); });
         document.getElementById("mfaManageClose").onclick = function () { deps.closeModal(); resolve(false); };
+        document.getElementById("mfaManageAddBackup").onclick = function () {
+          showEnrollmentPrompt(deps, { backup: true }).then(function () { resolve(true); });
+        };
         var btn = document.getElementById("mfaUnenrollBtn");
         var armed = false;
         btn.onclick = function () {
@@ -436,6 +493,8 @@
   var api = {
     decideMfaGate: decideMfaGate,
     verifiedTotpFactors: verifiedTotpFactors,
+    selectChallengeFactor: selectChallengeFactor,
+    factorLabel: factorLabel,
     unverifiedTotpFactors: unverifiedTotpFactors,
     normalizeCode: normalizeCode,
     isValidTotpCode: isValidTotpCode,
