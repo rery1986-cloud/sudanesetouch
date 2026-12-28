@@ -2,7 +2,18 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import webpush from "npm:web-push@3.6.7";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+function resolveServiceKey(): string {
+  const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS") || "";
+  if (secretKeys) {
+    try {
+      const parsed = JSON.parse(secretKeys) as Record<string, string>;
+      const value = parsed.default || Object.values(parsed)[0];
+      if (value) return value;
+    } catch { /* fall through to legacy key */ }
+  }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+}
+const serviceRoleKey = resolveServiceKey();
 const pushSecret = Deno.env.get("PUSH_WEBHOOK_SECRET") || "";
 const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY") || "";
 const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "";
@@ -23,7 +34,8 @@ async function supabaseFetch(path: string, init: RequestInit = {}) {
     ...init,
     headers: {
       apikey: serviceRoleKey,
-      Authorization: `Bearer ${serviceRoleKey}`,
+      // New sb_secret_ keys are not JWTs: send them as apikey only.
+      ...(serviceRoleKey.startsWith("sb_") ? {} : { Authorization: `Bearer ${serviceRoleKey}` }),
       "content-type": "application/json",
       ...(init.headers || {}),
     },
