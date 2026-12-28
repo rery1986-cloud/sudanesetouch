@@ -23,7 +23,28 @@
     body.append(h);const prev=h.querySelector('[data-hprev]'),next=h.querySelector('[data-hnext]'),note=h.querySelector('[data-history-note]'),rows=h.querySelector('[data-history-rows]');let offset=0,rev=0;const limit=20;
     async function load(reset=false){const seq=++rev;if(reset)offset=0;prev.disabled=true;next.disabled=true;note.textContent='جاري تحميل السجل…';rows.replaceChildren();
       try{const data=await rpc(client,'merchant_sales_history',{p_limit:limit,p_offset:offset});if(seq!==rev||!h.isConnected)return;note.textContent=`إجمالي سجلات متجرك: ${number(data.total_count)}`;
-        rows.innerHTML=(data.rows||[]).map(r=>saleCard(r)).join('')||'<p>لا مبيعات مسجلة حتى الآن.</p>';prev.disabled=offset===0;next.disabled=offset+limit>=data.total_count;
+        rows.innerHTML=(data.rows||[]).map(r=>{
+          let actions='';
+          if(r.is_client_order){
+            const btns=[];
+            if(r.status==='pending_confirmation')btns.push(['confirmed','✅ تأكيد الطلب'],['completed','تم البيع / إكمال'],['cancelled','إلغاء الطلب']);
+            else if(r.status==='confirmed')btns.push(['completed','تم البيع / إكمال'],['cancelled','إلغاء الطلب']);
+            if(btns.length)actions='<p class="text-xs font-bold">طلب زبونة مسجل في المنصة — أكّديه بعد اتفاق واتساب:</p><div class="flex flex-wrap gap-2">'+btns.map(([k,label])=>'<button type="button" data-order-action="'+k+'" data-order-id="'+safe(r.id)+'" class="'+(k==='confirmed'?btn:'rounded-xl border px-3 py-2 text-sm')+'">'+label+'</button>').join('')+'</div>';
+          }else if(r.status==='pending_confirmation'){
+            actions='<p class="text-xs">تسجيل يدوي منك، بانتظار مراجعة الإدارة.</p>';
+          }
+          return saleCard(r,actions);
+        }).join('')||'<p>لا مبيعات مسجلة حتى الآن.</p>';
+        rows.querySelectorAll('[data-order-action]').forEach(b=>{b.onclick=async()=>{
+          const action=b.dataset.orderAction;
+          if(!window.confirm('تغيير حالة هذا الطلب؟ التأكيد إقرار بالبيع ولا يحصّل أي مبلغ.'))return;
+          let reason=null;
+          if(action==='cancelled'){reason=window.prompt('سبب الإلغاء (اختياري، بدون بيانات شخصية):')?.trim()||null;}
+          b.disabled=true;
+          try{await rpc(client,'merchant_order_action',{p_order:b.dataset.orderId,p_action:action,p_reason:reason});await load();}
+          catch{b.disabled=false;note.textContent='تعذّر تحديث حالة الطلب. حدّثي السجل قبل إعادة المحاولة.';}
+        };});
+        prev.disabled=offset===0;next.disabled=offset+limit>=data.total_count;
       }catch{if(seq===rev&&h.isConnected)note.textContent='تعذّر تحميل سجل متجرك.';}}
     prev.onclick=()=>{offset=Math.max(0,offset-limit);return load();};next.onclick=()=>{offset+=limit;return load();};void load();return load;
   }
