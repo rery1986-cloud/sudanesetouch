@@ -22,12 +22,33 @@
     const chars = Array.from(storeName(store));
     return chars[0] || "م";
   }
-  function filterStores(stores, query) {
+  const CURRENCY = { SA: "SAR", EG: "EGP", AE: "AED", SD: "SDG", KW: "KWD", QA: "QAR", BH: "BHD", OM: "OMR", JO: "JOD", LY: "LYD", US: "USD", CA: "CAD", GB: "GBP", FR: "EUR", DE: "EUR", NL: "EUR", TR: "TRY" };
+  function countryCode(store) {
+    const code = String((store && store.country_code) || "").trim().toUpperCase();
+    return /^[A-Z]{2}$/.test(code) ? code : "";
+  }
+  function countryFlag(code) {
+    return /^[A-Z]{2}$/.test(code || "") ? String.fromCodePoint.apply(null, code.split("").map(function (ch) { return 127397 + ch.charCodeAt(0); })) : "🌍";
+  }
+  function countryName(store) {
+    return String((store && store.country_name) || "").trim() || countryCode(store);
+  }
+  function countryCounts(stores) {
+    const map = {};
+    (Array.isArray(stores) ? stores : []).forEach(function (store) {
+      const code = countryCode(store); if (!code) return;
+      if (!map[code]) map[code] = { code: code, name: countryName(store), flag: countryFlag(code), count: 0 };
+      map[code].count += 1;
+    });
+    return Object.values(map).sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name, "ar"); });
+  }
+  function filterStores(stores, query, country) {
     const list = Array.isArray(stores) ? stores : [];
     const tokens = normalize(query).split(/\s+/).filter(Boolean);
-    if (!tokens.length) return list.slice();
     return list.filter(function (store) {
-      const haystack = normalize([store && store.business_name, store && store.display_name].filter(Boolean).join(" "));
+      if (country && countryCode(store) !== country) return false;
+      if (!tokens.length) return true;
+      const haystack = normalize([store && store.business_name, store && store.display_name, store && store.city, countryName(store)].filter(Boolean).join(" "));
       return tokens.every(function (token) { return haystack.includes(token); });
     });
   }
@@ -54,7 +75,7 @@
       return typeof url === "string" && url.trim() && list.indexOf(url) === index;
     });
   }
-  return { normalize, storeName, firstInitial, filterStores, ratingText, imageCandidates };
+  return { normalize, storeName, firstInitial, filterStores, ratingText, imageCandidates, countryCode, countryFlag, countryName, countryCounts, CURRENCY };
 });
 
 (function () {
@@ -112,7 +133,10 @@
 
     const content = element("span", "std-store-content");
     content.appendChild(element("span", "std-store-title", core.storeName(store)));
-    content.appendChild(element("span", "std-store-city", store.city ? "📍 " + store.city : ""));
+    const code = core.countryCode(store);
+    const place = [code ? core.countryFlag(code) + " " + core.countryName(store) : "", store.city || ""].filter(Boolean).join(" · ");
+    content.appendChild(element("span", "std-store-city", place ? "📍 " + place : ""));
+    if (code && core.CURRENCY[code]) content.appendChild(element("span", "std-store-currency", "عملة المتجر: " + core.CURRENCY[code]));
     const rating = element("span", "std-store-rating", core.ratingText(
       window.__storeDirectoryRatingStatus || "loading",
       (window.__storeDirectoryRatingSummary || {})[String(store.id)]
@@ -151,6 +175,17 @@
     searchWrap.appendChild(search);
     section.appendChild(searchWrap);
 
+    let selectedCountry = "";
+    try {
+      const q = new URLSearchParams(window.location.search).get("country") || "";
+      selectedCountry = (q || localStorage.getItem("st_shop_country") || "").toUpperCase();
+      if (!/^[A-Z]{2}$/.test(selectedCountry)) selectedCountry = "";
+    } catch (e) { selectedCountry = ""; }
+    const chips = element("div", "std-country-chips");
+    chips.setAttribute("role", "group");
+    chips.setAttribute("aria-label", "تصفية المتاجر حسب الدولة");
+    section.appendChild(chips);
+
     const listHead = element("div", "std-directory-list-head");
     listHead.appendChild(element("h2", "", "كل المتاجر"));
     const total = element("span", "std-directory-total", String(stores.length));
@@ -158,7 +193,7 @@
     listHead.appendChild(total);
     section.appendChild(listHead);
 
-    const results = element("p", "std-directory-results", "عرض " + stores.length + " من " + stores.length + " متجر");
+    const results = element("p", "std-directory-results", "");
     results.setAttribute("aria-live", "polite");
     section.appendChild(results);
 
@@ -169,20 +204,54 @@
       return { id: String(store.id), node: card, store: store };
     });
     section.appendChild(grid);
-    const empty = element("div", "std-directory-empty", "لا توجد متاجر تطابق عبارة البحث. جرّبي اسماً آخر.");
+    const empty = element("div", "std-directory-empty", "");
     empty.hidden = true;
     section.appendChild(empty);
     head.appendChild(section);
 
-    search.addEventListener("input", function () {
-      const filtered = core.filterStores(stores, search.value);
+    function renderChips() {
+      chips.replaceChildren();
+      const all = element("button", "std-country-chip", "🌍 كل الدول (" + stores.length + ")");
+      all.type = "button"; all.setAttribute("aria-pressed", String(!selectedCountry));
+      all.addEventListener("click", function () { chooseCountry(""); });
+      chips.appendChild(all);
+      core.countryCounts(stores).forEach(function (c) {
+        const chip = element("button", "std-country-chip", c.flag + " " + c.name + " (" + c.count + ")");
+        chip.type = "button"; chip.setAttribute("aria-pressed", String(selectedCountry === c.code));
+        chip.addEventListener("click", function () { chooseCountry(c.code); });
+        chips.appendChild(chip);
+      });
+    }
+    function apply() {
+      const filtered = core.filterStores(stores, search.value, selectedCountry);
       const visibleIds = new Set(filtered.map(function (store) { return String(store.id); }));
       cards.forEach(function (item) { item.node.hidden = !visibleIds.has(item.id); });
-      results.textContent = search.value.trim()
-        ? "عرض " + filtered.length + " من " + stores.length + " متجر"
-        : "عرض " + stores.length + " من " + stores.length + " متجر";
+      const label = selectedCountry ? core.countryCounts(stores).find(function (c) { return c.code === selectedCountry; }) : null;
+      results.textContent = "عرض " + filtered.length + " من " + stores.length + " متجر" + (label ? " في " + label.flag + " " + label.name : " في كل الدول");
+      empty.textContent = label
+        ? "لا توجد متاجر من " + label.flag + " " + label.name + " تطابق اختيارك حالياً. جرّبي «كل الدول»."
+        : "لا توجد متاجر تطابق عبارة البحث. جرّبي اسماً آخر.";
       empty.hidden = filtered.length !== 0;
+      renderChips();
+    }
+    function chooseCountry(code) {
+      selectedCountry = code || "";
+      try {
+        if (selectedCountry) localStorage.setItem("st_shop_country", selectedCountry);
+        else localStorage.removeItem("st_shop_country");
+        const u = new URL(window.location.href);
+        if (selectedCountry) u.searchParams.set("country", selectedCountry); else u.searchParams.delete("country");
+        history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+      } catch (e) {}
+      try { window.dispatchEvent(new CustomEvent("st:country-filter", { detail: { code: selectedCountry } })); } catch (e) {}
+      apply();
+    }
+    window.addEventListener("st:country-filter", function (event) {
+      const code = (event.detail && event.detail.code) || "";
+      if (code !== selectedCountry) { selectedCountry = code; apply(); }
     });
+    search.addEventListener("input", apply);
+    apply();
 
     applyRatingState(head, window.__storeDirectoryRatingStatus || "loading",
       window.__storeDirectoryRatingSummary || {});
