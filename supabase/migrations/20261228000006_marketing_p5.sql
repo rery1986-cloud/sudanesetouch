@@ -206,8 +206,8 @@ begin
                                          p_store_id, p_category, false);
 end;
 $function$;
-revoke all on function public.validate_campaign_coupon(text, numeric, text, uuid, text) from public, anon;
-grant execute on function public.validate_campaign_coupon(text, numeric, text, uuid, text) to authenticated;
+-- CLOSED until checkout wiring is approved (PR53 review condition): no client role may call this.
+revoke all on function public.validate_campaign_coupon(text, numeric, text, uuid, text) from public, anon, authenticated;
 
 create or replace function public.redeem_campaign_coupon(
   p_code text,
@@ -271,8 +271,8 @@ begin
                                          'reason', 'redeemed');
 end;
 $function$;
-revoke all on function public.redeem_campaign_coupon(text, numeric, text, uuid, text, text) from public, anon;
-grant execute on function public.redeem_campaign_coupon(text, numeric, text, uuid, text, text) to authenticated;
+-- CLOSED until checkout wiring is approved (PR53 review condition): no client role may call this.
+revoke all on function public.redeem_campaign_coupon(text, numeric, text, uuid, text, text) from public, anon, authenticated;
 
 -- ------------------------------------------------------------ coupon admin
 create or replace function public.admin_list_campaign_coupons()

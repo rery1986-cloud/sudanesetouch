@@ -89,5 +89,8 @@ test("P5 migration: admin-only money/broadcast, staff lists, RLS no grants, priv
   assert.ok(!/grant execute[^;]*to anon/i.test(mig));
   assert.ok(!mig.includes("contact_phone") && !mig.includes("phone_private"));
   assert.ok(!mig.includes("audience = 'women'") && !mig.includes("sp.audience"));
+  assert.ok(mig.includes("revoke all on function public.redeem_campaign_coupon(text, numeric, text, uuid, text, text) from public, anon, authenticated"));
+  assert.ok(mig.includes("revoke all on function public.validate_campaign_coupon(text, numeric, text, uuid, text) from public, anon, authenticated"));
+  assert.ok(!/grant execute on function public\.(redeem|validate)_campaign_coupon/.test(mig));
   assert.ok(mig.includes("NOT applied to production"));
 });
