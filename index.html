@@ -290,6 +290,11 @@
   <script src="assets/js/supabase-env.js"></script>
   <script src="assets/js/supabase-config.js"></script>
   <script src="assets/js/home-market.js"></script>
+  <script src="assets/js/admin-mfa.js"></script>
+  <script src="assets/js/admin-ops.js"></script>
+  <script src="assets/js/admin-support.js"></script>
+  <script src="assets/js/admin-marketing.js"></script>
+  <script src="assets/js/admin-finance.js"></script>
   <script>
     // =========================================================================
     // 1. EMBEDDED ASSETS & INITIAL SEED DATA (SEPARATED FROM REAL USERS)
@@ -2683,12 +2688,14 @@ function purgeDemoProv() {
       wa.addEventListener("click", () => setTimeout(() => pop.remove(), 300));
       document.body.appendChild(pop);
     });
-    const AOV_TABS = [["summary", "📊 ملخص"], ["sales", "💰 المبيعات"], ["product-review", "🛍️ مراجعة المنتجات"], ["clients", "العملاء"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
+    const AOV_TABS = [["summary", "📊 ملخص"], ["sales", "💰 المبيعات"], ["product-review", "🛍️ مراجعة المنتجات"], ["all-products", "🧾 كل المنتجات"], ["clients", "العملاء"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["settlements", "🧾 تسويات التجار"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["coupons", "🎟️ كوبونات الحملات"], ["announcements", "📢 إعلانات داخلية"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["reports", "📈 تقارير وتصدير"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
+    const admOpsActor = () => { const u = currentUser() || {}; return { id: u.supabase_id || u.id, role: u.role, permissions: u.permissions }; };
+    const admUserActiveCol = x => window.LamsaAdminOps ? window.LamsaAdminOps.userActiveButton(admOpsActor(), x) : "-";
     const AOV_COLS = {
-      clients: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الجوال", x => aovLtr(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحجوزات", x => aovN(x.bookings_as_client)], ["التسجيل", x => aovD(x.created_at)], ["آخر دخول", x => aovD(x.last_sign_in_at || x.last_login_at)], ["الحالة", x => aovSt(x.account_status)]],
-      providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovMail(x.email)], ["الجوال", x => aovTel(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التقييم", x => aovN(x.rating)], ["الحجوزات", x => aovN(x.bookings_as_provider)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("provider", x.provider_id, x.provider_status)]],
-      merchants: [["المتجر", x => esc(x.merchant_name || x.full_name || "-")], ["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovMail(x.email)], ["الجوال", x => aovTel(x.phone, "incomplete_store")], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحالة", x => aovSt(x.merchant_status || x.approval_status)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("merchant", x.merchant_id, x.merchant_status)]],
-      bookings: [["رقم", x => "#" + esc(x.booking_number)], ["العميل", x => esc(x.client_name || "-")], ["مقدم الخدمة", x => esc(x.provider_name || "-")], ["الخدمة", x => esc(x.service || "-")], ["الموعد", x => aovD(x.scheduled_at)], ["المبلغ", x => aovN(x.total_amount) + " " + esc(x.currency || "")], ["الحالة", x => aovSt(x.status)]],
+      clients: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الجوال", x => aovLtr(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحجوزات", x => aovN(x.bookings_as_client)], ["التسجيل", x => aovD(x.created_at)], ["آخر دخول", x => aovD(x.last_sign_in_at || x.last_login_at)], ["الحالة", x => aovSt(x.account_status)], ["الحساب", x => admUserActiveCol(x)]],
+      providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovMail(x.email)], ["الجوال", x => aovTel(x.phone)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التقييم", x => aovN(x.rating)], ["الحجوزات", x => aovN(x.bookings_as_provider)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("provider", x.provider_id, x.provider_status)], ["الحساب", x => admUserActiveCol(x)]],
+      merchants: [["المتجر", x => esc(x.merchant_name || x.full_name || "-")], ["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovMail(x.email)], ["الجوال", x => aovTel(x.phone, "incomplete_store")], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحالة", x => aovSt(x.merchant_status || x.approval_status)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => aovAct("merchant", x.merchant_id, x.merchant_status)], ["الحساب", x => admUserActiveCol(x)]],
+      bookings: [["رقم", x => "#" + esc(x.booking_number)], ["العميل", x => esc(x.client_name || "-")], ["مقدم الخدمة", x => esc(x.provider_name || "-")], ["الخدمة", x => esc(x.service || "-")], ["الموعد", x => aovD(x.scheduled_at)], ["المبلغ", x => aovN(x.total_amount) + " " + esc(x.currency || "")], ["الحالة", x => aovSt(x.status)], ["إجراء إداري", x => window.LamsaAdminOps ? window.LamsaAdminOps.bookingActions(x) : "-"]],
       revenue: [["الحجز", x => "#" + esc(x.booking_number || "-")], ["مقدم الخدمة", x => esc(x.provider_name || "-")], ["الإجمالي", x => aovN(x.gross_amount) + " " + esc(x.currency || "")], ["عمولة المنصة", x => aovN(x.platform_commission)], ["الصافي", x => aovN(x.provider_net_amount)], ["الدفع", x => aovSt(x.payment_status)], ["الطريقة", x => esc(x.payment_method || "-")], ["التاريخ", x => aovD(x.paid_at || x.created_at)]],
       ads: [["العنوان", x => esc(x.title || "-")], ["المعلن", x => esc(x.advertiser_name || "-")], ["الموضع", x => esc(x.placement || "-")], ["الميزانية", x => aovN(x.budget)], ["المشاهدات", x => aovN(x.impressions)], ["النقرات", x => aovN(x.clicks)], ["الحالة", x => aovSt(x.status)], ["التاريخ", x => aovD(x.created_at)], ["إجراء", x => '<button type="button" data-adopen2="' + esc(x.id) + '" class="px-2 py-1 rounded font-bold bg-[#6D1A36] text-white">تفاصيل</button> ' + aovAct("ad", x.id, x.status)]],
       reviews: [["التاريخ", x => aovD(x.created_at)], ["مقدم الخدمة", x => esc(x.provider_name || "-")], ["العميل", x => esc(x.client_name || "-")], ["التقييم", x => aovN(x.rating) + " ★"], ["التعليق", x => esc(x.comment || "")], ["الحالة", x => x.status === "hidden" ? "مخفي" : "منشور"], ["إجراء", x => '<button type="button" class="adm-rev-toggle px-2 py-1 rounded bg-[#EFE0C3] font-bold" data-id="' + esc(x.id) + '" data-s="' + (x.status === "hidden" ? "published" : "hidden") + '">' + (x.status === "hidden" ? "إظهار" : "إخفاء") + '</button>']],
@@ -2711,11 +2718,11 @@ function purgeDemoProv() {
         '<div class="overflow-x-auto mb-3"><table class="w-full text-[11px] bg-white rounded-xl border border-[#E8DACA]"><thead><tr class="bg-[#F3EAE0]">' + th.map(h => '<th class="px-2 py-1.5">' + h + "</th>").join("") + "</tr></thead><tbody>" +
         (rows.length ? rows.map(x => "<tr class=\"border-t border-[#F0E6DA]\"><td class=\"px-2 py-1.5 font-bold\">" + esc(x.provider_name || "-") + "</td>" + cell(x.total) + cell(x.today) + cell(x.d7) + cell(x.d30) + cell(x.pending) + cell(x.confirmed) + cell(x.completed) + cell(x.cancelled) + '<td class="px-2 py-1.5 text-center">' + (x.last_booking_at ? aovD(x.last_booking_at) : "-") + "</td></tr>").join("") : '<tr><td colspan="10" class="px-2 py-3 text-center text-[#735447]">لا توجد حجوزات بعد.</td></tr>') + "</tbody></table></div>";
     }
-    const MOD_TAB_PERM = { merchants: ["manage_merchants"], providers: ["manage_providers"], ads: ["manage_ads"], bazaars: ["manage_ads"], disputes: ["manage_reports"], complaints: ["manage_reports"] }; // الخادم: القوائم بـmanage، والاعتماد بـmanage+approve معاً
+    const MOD_TAB_PERM = { merchants: ["manage_merchants"], providers: ["manage_providers"], ads: ["manage_ads"], bazaars: ["manage_ads"], disputes: ["manage_reports"], complaints: ["manage_reports"], coupons: ["manage_ads"], announcements: ["manage_ads"] }; // الخادم: القوائم بـmanage، والاعتماد بـmanage+approve معاً
     const MOD_RPC = { merchants: ["mod_list_merchants", {}], providers: ["mod_list_users", { p_type: "service_provider" }], ads: ["mod_list_ads", {}], bazaars: ["mod_list_bazaars", {}] };
     const MOD_COLS = {
-      merchants: [["المتجر", x => esc(x.merchant_name || x.full_name || "-")], ["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحالة", x => aovSt(x.merchant_status || x.approval_status)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => modHasPerm("approve_registrations") ? aovAct("merchant", x.merchant_id, x.merchant_status) : "-"]],
-      providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => modCanApprove ? aovAct("provider", x.provider_id, x.provider_status) : "-"]],
+      merchants: [["المتجر", x => esc(x.merchant_name || x.full_name || "-")], ["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["الحالة", x => aovSt(x.merchant_status || x.approval_status)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => modHasPerm("approve_registrations") ? aovAct("merchant", x.merchant_id, x.merchant_status) : "-"], ["الحساب", x => admUserActiveCol(x)]],
+      providers: [["الاسم", x => esc(x.full_name || "-")], ["البريد", x => aovLtr(x.email)], ["الدولة/المدينة", x => esc((x.country_name || "-") + " / " + (x.city || "-"))], ["التخصص", x => esc(x.specialty || "-")], ["الحالة", x => aovSt(x.provider_status || x.approval_status)], ["التسجيل", x => aovD(x.created_at)], ["إجراء", x => modCanApprove ? aovAct("provider", x.provider_id, x.provider_status) : "-"], ["الحساب", x => admUserActiveCol(x)]],
       ads: [["العنوان", x => esc(x.title || "-")], ["المعلن", x => esc(x.advertiser_name || "-")], ["الموضع", x => esc(x.placement || "-")], ["الحالة", x => aovSt(x.status)], ["التاريخ", x => aovD(x.created_at)], ["إجراء", x => modCanApprove ? aovAct("ad", x.id, x.status) : "-"]],
       bazaars: [["الاسم", x => esc(x.name || "-")], ["المنظِّمة", x => esc(x.organizer_name || "-")], ["المكان", x => esc((x.venue || "-") + " / " + (x.city || "-"))], ["من", x => aovD(x.starts_at)], ["إلى", x => aovD(x.ends_at)], ["الحالة", x => aovSt(x.status)]]
     };
@@ -2841,6 +2848,11 @@ function purgeDemoProv() {
     // الشكاوى تُحفظ كتذاكر دعم (support_tickets) — لا جدول/دالة شكاوى منفصلة في قاعدة البيانات.
     // RLS: الإدارة ترى الكل وتحدّث؛ المشرفة ترى تذاكرها فقط ولا تحدّث (الخادم الحكم).
     async function renderAdmComplaints(body) {
+      // P4: إسناد/أولوية/SLA/سجل عبر RPC؛ قبل تطبيق هجرة الإنتاج يرجع العرض القديم كما هو.
+      if (window.LamsaAdminSupport) {
+        const sup = await window.LamsaAdminSupport.renderSupport(body, supabaseClient, showToast);
+        if (!sup || !sup.missing) return;
+      }
       const r = await supabaseClient.from("support_tickets").select("id, ticket_no, user_id, category, subject, details, status, admin_reply, replied_at, created_at").order("created_at", { ascending: false }).limit(100);
       if (r.error) { body.textContent = "تعذر تحميل الشكاوى: " + r.error.message; return; }
       const rows = Array.isArray(r.data) ? r.data : [];
@@ -2933,7 +2945,8 @@ function purgeDemoProv() {
         }
         return;
       }
-      if (aovTab === "product-review") { await renderAdmProductReview(body); return; }
+      if (aovTab === "product-review") { await renderAdmProductReview(body); const logBox = document.createElement("section"); body.appendChild(logBox); if (window.LamsaAdminOps) await window.LamsaAdminOps.renderReviewLog(logBox, supabaseClient); return; }
+      if (aovTab === "all-products") { if (!isFullAdminUser()) { body.textContent = "هذا القسم متاح للمديرة الرئيسية فقط."; return; } if (window.LamsaAdminOps) await window.LamsaAdminOps.renderAllProducts(body, supabaseClient, showToast); else body.textContent = "تعذر تحميل وحدة العمليات الإدارية."; return; }
       if (aovTab === "summary") {
         const r = await supabaseClient.rpc("admin_overview");
         if (r.error) { body.textContent = "تعذر التحميل: " + r.error.message; return; }
@@ -2944,6 +2957,10 @@ function purgeDemoProv() {
       if (aovTab === "subs") { await renderAdmSubs(body); return; }
       if (aovTab === "disputes") { await renderDisputesStaff(body); return; }
       if (aovTab === "complaints") { await renderAdmComplaints(body); return; }
+      if (aovTab === "coupons") { if (window.LamsaAdminMarketing) await window.LamsaAdminMarketing.renderCoupons(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة التسويق."; return; }
+      if (aovTab === "announcements") { if (window.LamsaAdminMarketing) await window.LamsaAdminMarketing.renderAnnouncements(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة التسويق."; return; }
+      if (aovTab === "settlements") { if (window.LamsaAdminFinance) await window.LamsaAdminFinance.renderSettlements(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة الإيرادات والتقارير."; return; }
+      if (aovTab === "reports") { if (window.LamsaAdminFinance) await window.LamsaAdminFinance.renderReports(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة الإيرادات والتقارير."; return; }
       if (aovTab === "incomplete") { await renderAdmIncomplete(body); return; }
       if (aovTab === "staff") { await renderAdmStaff(body); return; }
       if (aovTab === "stores") { await renderAdmStores(body); return; }
@@ -2955,6 +2972,7 @@ function purgeDemoProv() {
       aovRows = r.data || [];
       body.innerHTML = ((isModUser() && (aovTab === "providers" || aovTab === "merchants") && Array.isArray(currentUser().permissions) && currentUser().permissions.includes("approve_registrations")) ? '<div id="adminNotifBox" class="p-3 mb-3 rounded-2xl bg-[#FFF8E7] border border-[#C89D54]/40 text-xs text-[#735447]">جاري تحميل إشعارات التسجيل...</div>' : "") + (aovTab === "bookings" ? '<div id="admBkStats">جاري تحميل إحصاءات الحجوزات...</div>' : "") + (aovTab === "discounts" ? '<div id="admDiscSettings" class="p-3 rounded-2xl bg-white border border-[#E8DACA] mb-3 text-[11px]">جاري التحميل...</div>' : "") + '<input id="admOvSearch" class="w-full px-3 py-2 rounded-xl bg-white border text-xs mb-2" placeholder="بحث بالاسم أو البريد أو الجوال أو المدينة..." /><div id="admOvTable"></div>';
       document.getElementById("admOvSearch").oninput = aovTable;
+      if (window.LamsaAdminOps) { window.LamsaAdminOps.attachUserActiveButtons(body, supabaseClient, showToast, () => void renderAdmOv()); window.LamsaAdminOps.attachBookingButtons(body, supabaseClient, showToast, () => void renderAdmOv()); }
       aovTable();
       if (document.getElementById("adminNotifBox")) void loadAdminNotifBox(); if (aovTab === "bookings") void drawAdmBkStats();
       if (aovTab === "providers" || aovTab === "merchants" || aovTab === "ads") {
@@ -3844,6 +3862,18 @@ async function showDisputeDetail(id, box) {
       };
     }
 
+    // بوابة التحقق بخطوتين (MFA) للإدارة والمشرفات فقط — assets/js/admin-mfa.js.
+    // سماح grace: بلا عامل موثّق دعوة قابلة للتأجيل؛ بعامل موثّق الرمز إلزامي،
+    // والإلغاء تسجيل خروج. غياب الوحدة لا يقفل الإدارة.
+    async function ensureStaffMfa(authUser, role) {
+      const mfa = window.LamsaAdminMfa;
+      if (!mfa || typeof mfa.ensureAdminMfa !== "function") {
+        console.warn("[MFA] admin-mfa module unavailable; allowing (grace).");
+        return true;
+      }
+      return mfa.ensureAdminMfa({ client: supabaseClient, userId: authUser.id, role, openModal, closeModal, showToast });
+    }
+
     async function activateVerifiedAdmin(authUser) {
       if (!authUser || authUser.email?.toLowerCase() !== ADMIN_EMAIL || !authUser.email_confirmed_at) return false;
       const { data: adminRecord, error } = await supabaseClient
@@ -3857,6 +3887,13 @@ async function showDisputeDetail(id, box) {
         return false;
       }
       if (!adminRecord) return false;
+      if (!await ensureStaffMfa(authUser, "admin")) {
+        verifiedAdminUserId = null;
+        if (currentUser()?.role === "admin") db.currentUserId = null;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+        renderHeader(); renderMain();
+        return false;
+      }
 
       verifiedAdminUserId = authUser.id;
       await loadSupabaseDB();
@@ -3893,6 +3930,10 @@ async function showDisputeDetail(id, box) {
       if (error || !profile) {
         console.warn("Public profile load failed:", error?.message || "profile not found");
         return false;
+      }
+      // المشرفات النشطات فقط عبر بوابة MFA؛ بقية الأدوار لا تُمسّ.
+      if (profile.role === "moderator" && profile.is_active !== false) {
+        if (!await ensureStaffMfa(authUser, "moderator")) return false;
       }
       const existing = db.users.find(user => user.auth_user_id === authUser.id || user.email?.toLowerCase() === authUser.email.toLowerCase());
       const nextId = existing?.id || (db.users.reduce((max, user) => Math.max(max, Number(user.id) || 0), 0) + 1);
@@ -4001,8 +4042,10 @@ async function showDisputeDetail(id, box) {
       }
       const appUser = await activateSupabaseUser(data.user);
       if (!appUser) {
+        const mfaCancelled = window.LamsaAdminMfa?.consumeCancelled?.(data.user.id);
         await supabaseClient.auth.signOut();
         clearLocalSession();
+        if (mfaCancelled) return { error: new Error("تم إلغاء التحقق بخطوتين، فلم يتم تسجيل الدخول"), code: "mfa_cancelled" };
         return { error: new Error("تم تسجيل دخولك لكن ملفك غير مكتمل. تواصل مع الدعم"), code: "profile_missing" };
       }
       if (!appUser.is_active) {
@@ -4162,11 +4205,14 @@ async function showDisputeDetail(id, box) {
               navigate("dashboard");
               return;
             }
+            const mfaCancelled = window.LamsaAdminMfa?.consumeCancelled?.(nextSession.user.id);
             const { error: signOutError } = await supabaseClient.auth.signOut();
             if (signOutError) console.error("Sign-out after user verification failed:", signOutError.message);
-            showToast("تعذر تحميل ملف الحساب من Supabase. تحققي من إعدادات المشروع.", "error");
+            showToast(mfaCancelled ? "تم إلغاء التحقق بخطوتين، فلم يتم تسجيل الدخول." : "تعذر تحميل ملف الحساب من Supabase. تحققي من إعدادات المشروع.", "error");
           }, 0);
-        } else if (event === "SIGNED_OUT" && verifiedAdminUserId) {
+        } else if (event === "SIGNED_OUT") {
+          window.LamsaAdminMfa?.resetPrompt?.(); // دعوة MFA تعود في الدخول الإداري التالي
+          if (!verifiedAdminUserId) return;
           verifiedAdminUserId = null;
           if (currentUser()?.role === "admin") db.currentUserId = null;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
@@ -7019,7 +7065,8 @@ function merchantDashboardView() {
         } else if (publicResult.code === "profile_missing") {
           openModal(`<div class="text-center space-y-4"><p class="text-sm font-bold text-[#4A332A]">تم تسجيل دخولك لكن ملفك غير مكتمل. تواصل مع الدعم</p><button type="button" id="missingProfileSupportBtn" class="px-4 py-2.5 rounded-xl bg-[#4A332A] text-white font-bold text-sm">التواصل مع الدعم</button></div>`);
           document.getElementById("missingProfileSupportBtn").onclick = () => { closeModal(); document.querySelector('[data-action="support"]')?.click(); };
-        } else if (publicResult.error?.message === "هذا الحساب معطل من الإدارة") showToast("هذا الحساب معطل من الإدارة", "error");
+        } else if (publicResult.code === "mfa_cancelled") showToast(publicResult.error.message, "error");
+        else if (publicResult.error?.message === "هذا الحساب معطل من الإدارة") showToast("هذا الحساب معطل من الإدارة", "error");
         else showToast("بيانات الدخول غير صحيحة", "error");
       };
       document.querySelectorAll(".demo-login-btn").forEach(btn => {
