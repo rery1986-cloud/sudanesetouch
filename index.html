@@ -287,6 +287,8 @@
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-4 left-4 z-[70] space-y-2"></div>
 
+  <script src="assets/js/supabase-env.js"></script>
+  <script src="assets/js/supabase-config.js"></script>
   <script src="assets/js/home-market.js"></script>
   <script>
     // =========================================================================
@@ -879,12 +881,29 @@
     };
 
     const STORAGE_KEY = "lamsa_platform_db_v1";
-    const SUPABASE_URL = "https://gjoybqpjmiobsoskzlgf.supabase.co";
-    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R";
+    // P3 fail-closed: production config only on production hosts; Preview/local
+    // require injected non-production config, else connection is blocked.
+    const __ST_PRODUCTION_CONFIG = { url: "https://gjoybqpjmiobsoskzlgf.supabase.co", key: "sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R" };
+    const __ST_RESOLVED = window.STSupabaseConfig
+      ? window.STSupabaseConfig.resolveSupabaseConfig({ hostname: location.hostname, injected: window.__ST_SUPABASE_CONFIG__ || null, production: __ST_PRODUCTION_CONFIG })
+      : { ok: false, blocked: true, reason: "config_module_missing" };
+    const SUPABASE_URL = __ST_RESOLVED.ok ? __ST_RESOLVED.url : "";
+    const SUPABASE_PUBLISHABLE_KEY = __ST_RESOLVED.ok ? __ST_RESOLVED.key : "";
     const ADMIN_EMAIL = "rery1986@gmail.com";
-    const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    window.__ST_SUPABASE_ENV__ = __ST_RESOLVED.ok ? __ST_RESOLVED.env : "blocked";
+    if (!__ST_RESOLVED.ok) {
+      console.error("[ST] Supabase connection blocked (fail-closed):", __ST_RESOLVED.reason);
+      document.addEventListener("DOMContentLoaded", function () {
+        const b = document.createElement("div");
+        b.setAttribute("dir", "rtl");
+        b.style.cssText = "position:fixed;inset-inline:0;bottom:0;z-index:9999;background:#7f1d1d;color:#fff;padding:10px 16px;font:600 14px Cairo,sans-serif;text-align:center";
+        b.textContent = "بيئة غير إنتاجية بدون إعداد قاعدة اختبار — الاتصال بقاعدة الإنتاج محظور (Fail-Closed).";
+        document.body.appendChild(b);
+      });
+    }
+    const supabaseClient = __ST_RESOLVED.ok ? window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-    });
+    }) : null;
     (function () {
       if (!supabaseClient || !supabaseClient.storage) return;
       const st = supabaseClient.storage; const origFrom = st.from.bind(st);

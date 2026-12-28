@@ -1,8 +1,8 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const SUPABASE_URL="https://gjoybqpjmiobsoskzlgf.supabase.co";
-const SUPABASE_KEY="sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R";
+const {resolveServerConfig}=require("../assets/js/supabase-config.js");
+const PRODUCTION_CONFIG={url:"https://gjoybqpjmiobsoskzlgf.supabase.co",key:"sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R"};
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const HOSTS=new Set(["www.sudanesetouch.com","sudanesetouch.com"]);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -11,9 +11,10 @@ function setMeta(html,selector,tag,attrs,value){const re=new RegExp("<"+tag+"\\b
 module.exports=async function(req,res){
  const method=String(req.method||"GET").toUpperCase();if(method!=="GET"&&method!=="HEAD"){res.setHeader("Allow","GET, HEAD");res.statusCode=405;return res.end();}
  const origin=originFor(req),id=String(req.query&&req.query.id||"");if(!origin||!UUID_RE.test(id)){res.statusCode=404;return res.end("Not found");}
+ const cfg=resolveServerConfig(process.env,new URL(origin).hostname,PRODUCTION_CONFIG);if(!cfg.ok){res.statusCode=503;res.setHeader("Cache-Control","no-store");return res.end("Environment not configured");}
  try{
-  const u=new URL(SUPABASE_URL+"/rest/v1/service_providers");u.searchParams.set("select","id,display_name,service_categories,city,avatar_url,verification_status,subscription_paused");u.searchParams.set("id","eq."+id);u.searchParams.set("verification_status","eq.approved");u.searchParams.set("subscription_paused","eq.false");u.searchParams.set("limit","1");
-  const rr=await fetch(u,{headers:{apikey:SUPABASE_KEY,Accept:"application/json"},signal:AbortSignal.timeout(7000)});if(!rr.ok)throw new Error("provider lookup failed");const rows=await rr.json();if(!Array.isArray(rows)||!rows.length||String(rows[0].id).toLowerCase()!==id.toLowerCase()){res.statusCode=404;return res.end("Not found");}
+  const u=new URL(cfg.url+"/rest/v1/service_providers");u.searchParams.set("select","id,display_name,service_categories,city,avatar_url,verification_status,subscription_paused");u.searchParams.set("id","eq."+id);u.searchParams.set("verification_status","eq.approved");u.searchParams.set("subscription_paused","eq.false");u.searchParams.set("limit","1");
+  const rr=await fetch(u,{headers:{apikey:cfg.key,Accept:"application/json"},signal:AbortSignal.timeout(7000)});if(!rr.ok)throw new Error("provider lookup failed");const rows=await rr.json();if(!Array.isArray(rows)||!rows.length||String(rows[0].id).toLowerCase()!==id.toLowerCase()){res.statusCode=404;return res.end("Not found");}
   const p=rows[0],name=String(p.display_name||"مقدمة خدمات سودانيز تاتش").trim().slice(0,120),cats=Array.isArray(p.service_categories)?p.service_categories.filter(Boolean).slice(0,2).join("، "):String(p.service_categories||"").slice(0,80),city=String(p.city||"").slice(0,80),desc=[cats,city].filter(Boolean).join(" · ")||"ملف مقدمة خدمات على سودانيز تاتش";
   let image="";try{const x=new URL(String(p.avatar_url||""));if(x.protocol==="https:"&&!x.username&&!x.password)image=x.href;}catch(_){}
   if(!image)image=origin+"/api/provider-placeholder-card?name="+encodeURIComponent(name);
