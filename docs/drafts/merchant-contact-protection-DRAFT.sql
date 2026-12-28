@@ -103,8 +103,10 @@ BEGIN
   -- حساب معطّل: مرفوض صراحة (اليوم يستطيع الكشف).
   IF EXISTS (SELECT 1 FROM public.profiles p
              WHERE p.id = actor AND NOT p.is_active) THEN
-    INSERT INTO public.contact_reveal_log (actor_user_id, merchant_id, outcome)
-    VALUES (actor, p_merchant_id, 'disabled');
+    -- ملاحظة مثبتة بمحاكاة PGlite (2026-12-28): أي INSERT قبل RAISE يُلغى
+    -- مع المعاملة، فلا يُسجَّل الحظر هنا. تسجيل المحاولات المحظورة يحتاج
+    -- عقداً مختلفاً (قيمة مرجعة مميزة + تعديل كل المستدعين، أو تسجيل
+    -- مستقل المعاملة) بقرار مالكة قبل التطبيق.
     RAISE EXCEPTION 'account_disabled';
   END IF;
 
@@ -147,8 +149,7 @@ BEGIN
     AND l.revealed_at > now() - interval '24 hours';
 
   IF hourly_new >= limit_hourly_new OR daily_new >= limit_daily_new THEN
-    INSERT INTO public.contact_reveal_log (actor_user_id, merchant_id, outcome)
-    VALUES (actor, p_merchant_id, 'rate_limited');
+    -- كما أعلاه: INSERT قبل RAISE يُلغى مع المعاملة (مثبت بمحاكاة PGlite).
     RAISE EXCEPTION 'contact_reveal_rate_limited';
   END IF;
 
@@ -173,6 +174,8 @@ GRANT EXECUTE ON FUNCTION public.get_merchant_contact(uuid) TO authenticated;
 --   6) زائرة/تاجر غير معتمد أو غير متاح: NULL كما اليوم.
 --   7) طلبات متوازية فوق الحد: لا تتجاوز الحد (advisory lock).
 --   8) عميلة بلغت الحد ولديها طلب فعلي لدى تاجر جديد: يصلها الرقم order_exempt.
---   9) كل محاولة أعلاه لها صف في contact_reveal_log بلا رقم هاتف.
+--   9) كل كشف ناجح له صف في contact_reveal_log بلا رقم هاتف؛ المحاولات
+--      المحظورة (rate_limited/disabled) لا تُسجَّل بالعقد الحالي لأن
+--      الاستثناء يلغي المعاملة — قيد صريح يحتاج قرار مالكة إن لزم سجلها.
 -- حد متبقٍّ صريح: الحد لكل حساب لا يوقف تعدد الحسابات (Sybil)؛ خيارات لاحقة
 -- بقرار مالكة: حد أشد للحسابات الجديدة، أو ربط الكشف بتأكيد بريد/هاتف.
