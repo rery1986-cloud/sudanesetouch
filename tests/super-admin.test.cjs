@@ -114,21 +114,36 @@ test("release readiness: empty shell explains itself, header only for visible se
   assert.ok(shellSrc.includes("sections.forEach(function (x) { if (x.id === activeId) s = x; })"));
 });
 
-test("approve_registrations opens only approval sections/tabs, not sales/revenue/security extras", () => {
-  const approveTabs = ["staff", "merchants", "providers"];
-  const secs = SA.visibleSections({ role: "moderator", permissions: ["approve_registrations"] }, approveTabs).map(s => s.id);
-  assert.deepEqual(secs, ["users", "stores", "services", "security"]);
-  assert.ok(!secs.includes("sales") && !secs.includes("revenue") && !secs.includes("dashboard") && !secs.includes("support") && !secs.includes("marketing"));
-  // تبويبات القسم مقيدة بما هو مرئي فعلاً: لا عملاء/حجوزات/متاجر-إدارة لمشرفة الاعتماد فقط
-  assert.deepEqual(SA.sectionTabs(SA.sectionById("users"), approveTabs), ["providers", "merchants"]);
-  assert.deepEqual(SA.sectionTabs(SA.sectionById("services"), approveTabs), ["providers"]);
-  assert.deepEqual(SA.sectionTabs(SA.sectionById("stores"), approveTabs), ["merchants"]);
-  // بلا تبويبات اعتماد مرئية لا تُفتح الأقسام (fail-closed)
-  assert.deepEqual(SA.visibleSections({ role: "moderator", permissions: ["approve_registrations"] }, ["staff"]).map(s => s.id), ["security"]);
-  // واجهة التبويبات في index تقبل approve_registrations لتبويبي الاعتماد فقط
-  assert.ok(index.includes('merchants: ["manage_merchants", "approve_registrations"]'));
-  assert.ok(index.includes('providers: ["manage_providers", "approve_registrations"]'));
+test("approve_registrations alone opens no broken approval tabs; manage+approve does", () => {
+  // الخادم: mod_list_* تشترط manage_*، والاعتماد يشترط manage+approve.
+  // approve وحدها: لا أقسام اعتماد (لا تبويبات ترد not allowed)، قسم الأمن فقط + ملاحظة صادقة.
+  const approveOnly = { role: "moderator", permissions: ["approve_registrations"] };
+  assert.deepEqual(SA.visibleSections(approveOnly, ["staff", "merchants", "providers"]).map(s => s.id), ["security"]);
+  const note = SA.approveOnlyNote(approveOnly);
+  assert.ok(note.includes("manage_providers") && note.includes("manage_merchants"), "الملاحظة تسمي الصلاحيتين الناقصتين");
+  assert.ok(note.includes("مع الاعتماد معاً"));
+  // manage+approve معاً: الأقسام تفتح ولا ملاحظة
+  const full = { role: "moderator", permissions: ["manage_providers", "manage_merchants", "approve_registrations"] };
+  assert.deepEqual(SA.visibleSections(full, ["staff", "merchants", "providers"]).map(s => s.id), ["users", "stores", "services", "security"]);
+  assert.equal(SA.approveOnlyNote(full), "");
+  // manage واحدة + approve: قسمها يفتح والملاحظة تذكر الناقصة فقط
+  const half = { role: "moderator", permissions: ["manage_providers", "approve_registrations"] };
+  assert.deepEqual(SA.visibleSections(half, ["staff", "providers"]).map(s => s.id), ["users", "services", "security"]);
+  assert.ok(SA.approveOnlyNote(half).includes("manage_merchants") && !SA.approveOnlyNote(half).includes("manage_providers"));
+  // بلا approve أصلاً أو إدارة رئيسية: لا ملاحظة
+  assert.equal(SA.approveOnlyNote({ role: "moderator", permissions: ["manage_providers"] }), "");
+  assert.equal(SA.approveOnlyNote({ role: "admin", permissions: ["approve_registrations"] }), "");
+  assert.equal(SA.approveOnlyNote(null), "");
+  // تبويبات index تشترط manage فقط، وأزرار اعتماد التاجر تشترط approve صراحة
+  assert.ok(index.includes('merchants: ["manage_merchants"]'));
+  assert.ok(index.includes('providers: ["manage_providers"]'));
+  assert.ok(!index.includes('merchants: ["manage_merchants", "approve_registrations"]'));
+  assert.ok(index.includes('modHasPerm("approve_registrations") ? aovAct("merchant"'));
+  assert.ok(index.includes("SA.approveOnlyNote(currentUser())"), "الملاحظة معروضة في المركز");
   assert.ok(index.includes('complaints: ["manage_reports"]'), "الشكاوى لا تُفتح بصلاحية الاعتماد");
+  // تفاصيل المستخدم: المشرفة تستدعي mod_set_* وبأزرار مشروطة بـmanage+approve
+  assert.ok(index.includes('isModUser() ? "mod_set_provider_status" : "set_provider_status"'));
+  assert.ok(index.includes('modHasPerm("manage_merchants") && modHasPerm("approve_registrations")'));
 });
 
 test("complaints rewired to support_tickets, no missing RPCs", () => {
