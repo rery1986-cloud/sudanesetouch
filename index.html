@@ -2277,6 +2277,16 @@ function purgeDemoProv() {
         if (rr.error) return showToast("تعذر التحديث: " + rr.error.message, "error");
         showToast("تم تحديث حالة التاجر"); void loadAdminMerchants(); }; });
     }
+    function fileToDataUrl(file) {
+      return new Promise(function (resolve, reject) {
+        try {
+          const reader = new FileReader();
+          reader.onload = function () { resolve(String(reader.result || "")); };
+          reader.onerror = function () { reject(reader.error || new Error("read failed")); };
+          reader.readAsDataURL(file);
+        } catch (e) { reject(e); }
+      });
+    }
     function adMe() { const u = currentUser(); return u && u.auth_user_id ? u : null; }
     async function syncServerAds() {
       if (!supabaseClient) return false;
@@ -8737,12 +8747,14 @@ function merchantDashboardView() {
           const fileEl = document.getElementById("mAdFile");
           const logoEl = document.getElementById("mAdLogoFile");
           const avEl = document.getElementById("mAdOwnerAvatarFile");
-          let imgSrc = ASSETS.logo;
-          if (fileEl && fileEl.files && fileEl.files[0]) imgSrc = await fileToDataUrl(fileEl.files[0]);
-          let logoSrc = "";
-          if (logoEl && logoEl.files && logoEl.files[0]) logoSrc = await fileToDataUrl(logoEl.files[0]);
-          let avSrc = "";
-          if (avEl && avEl.files && avEl.files[0]) avSrc = await fileToDataUrl(avEl.files[0]);
+          let imgSrc = ASSETS.logo, logoSrc = "", avSrc = "";
+          try {
+            if (fileEl && fileEl.files && fileEl.files[0]) imgSrc = await fileToDataUrl(fileEl.files[0]);
+            if (logoEl && logoEl.files && logoEl.files[0]) logoSrc = await fileToDataUrl(logoEl.files[0]);
+            if (avEl && avEl.files && avEl.files[0]) avSrc = await fileToDataUrl(avEl.files[0]);
+          } catch (err) {
+            return showToast("تعذر قراءة الصورة: " + (err && err.message ? err.message : "حاولي مرة أخرى"), "error");
+          }
 
           const list = getVisualAds();
           const nextId = list.length ? Math.max(...list.map(x => Number(x.id) || 0)) + 1 : 1;
