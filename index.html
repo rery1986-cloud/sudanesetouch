@@ -1356,10 +1356,47 @@
       drawShop();
     }
     window.addEventListener("st:country-filter", ev => { const code = (ev.detail && ev.detail.code) || ""; if (code !== shopCountrySel) setShopCountry(code, true); });
-    const SHOP_CATS = ["أزياء وعبايات", "الثوب السوداني", "باقات العروس والجرتق", "مكياج", "براندات", "عطور وبخور", "عناية بالبشرة والجسم", "شعر", "أكل وأسر منتجة", "هدايا ومناسبات", "هاند ميد", "أواني منزلية", "ثوب وعمة ومركوب", "حلاقة ولحية", "عطور وعود رجالي", "تجهيز العريس", "ساعات وإكسسوارات", "عناية رجالية بالبشرة", "إلكترونيات", "جوالات", "ملابس نسائية", "فساتين", "عبايات", "مقاسات كبيرة", "ملابس نوم وداخلي", "ملابس رجالية", "أطفال", "أحذية", "حقائب", "مجوهرات وإكسسوارات", "منزل ومعيشة", "منزل ومطبخ", "أجهزة منزلية", "أطعمة سودانية", "أقمشة وتقليدي", "مستلزمات سيارات", "رياضة ولياقة", "ألعاب", "أدوات مكتبية", "مستلزمات حيوانات أليفة", "أخرى"];
+    const SHOP_CATS = ["أزياء وعبايات", "الثوب السوداني", "باقات العروس والجرتق", "مكياج", "براندات", "عطور وبخور", "عناية بالبشرة والجسم", "شعر", "أكل وأسر منتجة", "هدايا ومناسبات", "هاند ميد", "أواني منزلية", "ثوب وعمة ومركوب", "حلاقة ولحية", "عطور وعود رجالي", "تجهيز العريس", "ساعات وإكسسوارات", "عناية رجالية بالبشرة", "إلكترونيات", "جوالات", "ملابس نسائية", "فساتين", "عبايات", "مقاسات كبيرة", "ملابس نوم وداخلي", "ملابس رجالية", "أطفال", "أحذية", "حقائب", "مجوهرات وإكسسوارات", "منزل ومعيشة", "منزل ومطبخ", "أجهزة منزلية", "أطعمة سودانية", "أقمشة وتقليدي", "مستلزمات سيارات", "رياضة ولياقة", "ألعاب", "أدوات مكتبية", "مستلزمات حيوانات أليفة", "منتجات رمضانية", "أخرى"];
     const SHOP_CAT_ICON = { "أزياء وعبايات": "👗", "الثوب السوداني": "👘", "باقات العروس والجرتق": "👑", "مكياج": "💄", "براندات": "🏷️", "عطور وبخور": "🌸", "عناية بالبشرة والجسم": "🧴", "شعر": "💇", "أكل وأسر منتجة": "🍲", "هدايا ومناسبات": "🎁", "هاند ميد": "🧶", "أواني منزلية": "🍽️", "ثوب وعمة ومركوب": "👘", "حلاقة ولحية": "💈", "عطور وعود رجالي": "🪔", "تجهيز العريس": "🤵", "ساعات وإكسسوارات": "⌚", "عناية رجالية بالبشرة": "🧴", "إلكترونيات": "🔌", "جوالات": "📱", "ملابس نسائية": "👚", "فساتين": "👗", "عبايات": "🧥", "مقاسات كبيرة": "📏", "ملابس نوم وداخلي": "🛌", "ملابس رجالية": "👔", "أطفال": "🧒", "أحذية": "👟", "حقائب": "👜", "مجوهرات وإكسسوارات": "💍", "منزل ومعيشة": "🏠", "منزل ومطبخ": "🍳", "أجهزة منزلية": "📺", "أطعمة سودانية": "🍲", "أقمشة وتقليدي": "🧵", "مستلزمات سيارات": "🚗", "رياضة ولياقة": "🏋️", "ألعاب": "🧸", "أدوات مكتبية": "✏️", "مستلزمات حيوانات أليفة": "🐾", "أخرى": "✨" };
     const catLbl = c => (SHOP_CAT_ICON[c] ? SHOP_CAT_ICON[c] + " " : "") + c;
     const shopCatOf = p => (SHOP_CATS.includes(p && p.category) ? p.category : "أخرى");
+    // أقسام المتجر: كل قسم يجمع عدة تصنيفات، والقسم لا يظهر إلا إذا كان فيه منتجات.
+    const SHOP_SECTION_DEFS = [
+      { id: "ramadan", ar: "منتجات رمضانية", icon: "🌙", cats: ["منتجات رمضانية"] },
+      { id: "food", ar: "أكل وأسر منتجة", icon: "🍲", cats: ["أكل وأسر منتجة", "أطعمة سودانية"] },
+      { id: "perfume", ar: "عطور وبخور", icon: "🌸", cats: ["عطور وبخور", "عطور وعود رجالي"] },
+      { id: "fashion", ar: "أزياء وثياب", icon: "👗", cats: ["أزياء وعبايات", "الثوب السوداني", "ثوب وعمة ومركوب", "أقمشة وتقليدي", "ملابس نسائية", "فساتين", "عبايات", "مقاسات كبيرة", "ملابس نوم وداخلي", "ملابس رجالية", "أطفال", "أحذية", "حقائب", "براندات"] },
+      { id: "beauty", ar: "مكياج وعناية", icon: "🧴", cats: ["مكياج", "عناية بالبشرة والجسم", "شعر", "عناية رجالية بالبشرة", "حلاقة ولحية"] },
+      { id: "gifts", ar: "هدايا ومناسبات", icon: "🎁", cats: ["هدايا ومناسبات", "باقات العروس والجرتق", "تجهيز العريس", "مجوهرات وإكسسوارات", "ساعات وإكسسوارات", "هاند ميد"] },
+      { id: "home", ar: "منزل ومعيشة", icon: "🏠", cats: ["منزل ومعيشة", "منزل ومطبخ", "أواني منزلية", "أجهزة منزلية"] },
+      { id: "tech", ar: "إلكترونيات", icon: "📱", cats: ["إلكترونيات", "جوالات"] },
+      { id: "more", ar: "المزيد", icon: "✨", cats: ["أخرى", "رياضة ولياقة", "ألعاب", "أدوات مكتبية", "مستلزمات سيارات", "مستلزمات حيوانات أليفة"] }
+    ];
+    let shopExpandedSec = {};
+    function shopSectionOf(cat) {
+      for (const s of SHOP_SECTION_DEFS) if (s.cats.includes(cat)) return s.id;
+      return "more";
+    }
+    function shopSectionsHtml(list, emptyHtml, cardHtml) {
+      const groups = {};
+      list.forEach(p => { const id = shopSectionOf(shopCatOf(p)); (groups[id] = groups[id] || []).push(p); });
+      const newest = list.slice().sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)).slice(0, 4);
+      const blocks = [];
+      const head = (title, icon, count, id) => '<div class="flex items-center justify-between mb-2"><h2 class="text-base font-extrabold text-[#4A332A]">' + icon + " " + title +
+        ' <span class="text-[11px] font-bold text-[#735447]">' + count + " منتج</span></h2>" +
+        (count > 4 ? '<button type="button" data-shop-sec-more="' + id + '" class="text-[11px] font-extrabold text-[#6D1A36]">' + (shopExpandedSec[id] ? "أقل ←" : "عرض المزيد ←") + "</button>" : "") + "</div>";
+      if (newest.length) blocks.push('<section class="shop-sec">' + head("وصل حديثاً", "✨", newest.length, "new") +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">' + newest.map(p => cardHtml(p)).join("") + "</div></section>");
+      SHOP_SECTION_DEFS.forEach(sec => {
+        const items = groups[sec.id] || [];
+        if (!items.length) return;
+        const shown = shopExpandedSec[sec.id] ? items : items.slice(0, 4);
+        blocks.push('<section class="shop-sec" data-shop-sec="' + sec.id + '">' + head(sec.ar, sec.icon, items.length, sec.id) +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">' + shown.map(p => cardHtml(p)).join("") + "</div></section>");
+      });
+      return blocks.join("") || emptyHtml;
+    }
+
     async function loadMyProducts(view = "products") {
       const box = document.getElementById("myProductsBox"); const user = currentUser();
       if (!box) return;
@@ -1609,7 +1646,7 @@
       drawShopHead();
       const countEl = document.getElementById("shopCount");
       if (countEl) countEl.textContent = shopData.length ? "عرض " + list.length + " من " + shopData.length + " منتج" + (cSel ? " في " + getCountryObj(cSel).flag + " " + getCountryObj(cSel).name : " في كل الدول") : "";
-      grid.innerHTML = soldLast(featSort(shopCountrySort(list))).map(p => `
+      const shopCardHtml = p => `
         <div class="glass-card rounded-2xl overflow-hidden flex flex-col${p.status === "sold" ? " opacity-60" : ""}">
           ${p.image_url ? `<button type="button" data-product-id="${esc(p.id)}" class="block w-full"><img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-48 object-cover" /></button>` : `<button type="button" data-product-id="${esc(p.id)}" class="block w-full"><div class="w-full h-48 bg-gradient-to-br from-[#EFE0C3] to-[#D9B87C] flex items-center justify-center text-4xl">🛍️</div></button>`}
           <div class="p-4 space-y-1.5 flex-1 flex flex-col">
@@ -1619,10 +1656,21 @@
             <div class="text-base font-extrabold text-[#6D1A36]">${esc(p.price)} ${esc(p.currency)}</div>
             ${p.status === "sold" ? '<div class="py-2 rounded-xl text-xs font-bold text-center bg-[#EFE0C3] text-[#735447]">تم البيع</div>' : `<div class="grid grid-cols-2 gap-2"><button type="button" data-add-cart="1" data-pid="${esc(p.id)}" data-name="${esc(p.name)}" data-price="${esc(p.price)}" data-currency="${esc(p.currency)}" data-mid="${esc(p.merchant_id)}" data-store="${esc(p.merchantName || "البائع")}" data-image="${esc(p.image_url || "")}" class="py-2 rounded-xl text-xs font-bold border border-[#4A332A] bg-white">🛒 أضف للسلة</button><button data-shop-mid="${esc(p.merchant_id)}" data-shop-pid="${esc(p.id)}" data-shop-name="${esc(p.merchantName || "البائع")}" class="shop-contact-btn btn-primary py-2 rounded-xl text-xs font-bold">📞 تواصل مع البائع</button></div>`}
           </div>
-        </div>`).join("") || '<div class="text-sm text-[#735447] space-y-2"><p>' + (cSel ? "لا توجد منتجات من " + getCountryObj(cSel).flag + " " + esc(getCountryObj(cSel).name) + " تطابق اختيارك حالياً." : "لا توجد منتجات تطابق اختيارك حالياً.") + '</p>' + (cSel ? '<button type="button" data-clear-country="1" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">عرض كل الدول</button>' : "") + "</div>";
+        </div>`;
+      const shopEmptyHtml = '<div class="text-sm text-[#735447] space-y-2"><p>' + (cSel ? "لا توجد منتجات من " + getCountryObj(cSel).flag + " " + esc(getCountryObj(cSel).name) + " تطابق اختيارك حالياً." : "لا توجد منتجات تطابق اختيارك حالياً.") + '</p>' + (cSel ? '<button type="button" data-clear-country="1" class="px-4 py-2 rounded-xl border border-[#4A332A] text-xs font-bold">عرض كل الدول</button>' : "") + "</div>";
+      const shopOrdered = soldLast(featSort(shopCountrySort(list)));
+      const shopSectionsMode = !shopCat && !String(q || "").trim() && !appState.shopMerchant;
+      if (shopSectionsMode) {
+        grid.className = "space-y-6";
+        grid.innerHTML = shopSectionsHtml(shopOrdered, shopEmptyHtml, shopCardHtml);
+      } else {
+        grid.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4";
+        grid.innerHTML = shopOrdered.map(p => shopCardHtml(p)).join("") || shopEmptyHtml;
+      }
       grid.querySelectorAll(".shop-contact-btn").forEach(b => { b.onclick = () => { const pp = shopData.find(x => x.id === b.dataset.shopPid); showMerchantContact(b.dataset.shopMid, b.dataset.shopName, pp ? { id: pp.id, name: pp.name, price: pp.price, currency: pp.currency } : null); }; });
       grid.querySelectorAll("[data-shop-store]").forEach(b => { b.onclick = () => { navigate("shop", { shopMerchant: b.dataset.shopStore }); window.scrollTo(0, 0); }; });
       grid.querySelectorAll("[data-clear-country]").forEach(b => { b.onclick = () => setShopCountry(""); });
+      grid.querySelectorAll("[data-shop-sec-more]").forEach(b => { b.onclick = () => { const id = b.dataset.shopSecMore; if (id === "new") return; shopExpandedSec[id] = !shopExpandedSec[id]; void drawShop(); }; });
       if (window.productPageBindCards) window.productPageBindCards(grid);
     }
 const rtSt = { sum: {}, psum: {}, my: null, pick: 0 };
@@ -2005,7 +2053,7 @@ function purgeDemoProv() {
       const search = document.getElementById("shopSearch"); if (search) { search.oninput = drawShop; search.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); drawShop(); search.blur(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); } }; } const shopBtn = document.getElementById("shopSearchBtn"); if (shopBtn) shopBtn.onclick = () => { drawShop(); document.getElementById("shopGrid")?.scrollIntoView({ behavior: "smooth", block: "start" }); }; const shopSel = document.getElementById("shopCountry"); const shopCountryIcon = document.getElementById("shopCountryTrigger"); if (shopSel) { shopSel.value = shopCountrySel; if (shopCountryIcon) shopCountryIcon.textContent = shopCountrySel ? getCountryObj(shopCountrySel).flag : "🌍"; shopSel.onchange = () => setShopCountry(shopSel.value); if (shopCountryIcon) shopCountryIcon.onclick = () => { if (shopSel.showPicker) shopSel.showPicker(); else shopSel.click(); }; }
       if (!supabaseClient) { window.__storeDirectoryMerchants = []; window.__storeDirectoryMerchantError = true; window.dispatchEvent(new CustomEvent("store-directory:merchants")); return; }
       const [pr, mr] = await Promise.all([
-        supabaseClient.from("products").select("id, merchant_id, name, description, category, audience, price, currency, image_url, status").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(200),
+        supabaseClient.from("products").select("id, merchant_id, name, description, category, audience, price, currency, image_url, status, created_at").in("status", ["published", "sold"]).order("created_at", { ascending: false }).limit(200),
         (async () => {
           const all = []; let from = 0; const pageSize = 500;
           while (true) {
