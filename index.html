@@ -306,6 +306,7 @@
   <script src="/assets/js/admin-support.js"></script>
   <script src="/assets/js/admin-marketing.js"></script>
   <script src="/assets/js/admin-finance.js"></script>
+  <script src="/assets/js/admin-pages.js"></script>
   <script>
     // =========================================================================
     // 1. EMBEDDED ASSETS & INITIAL SEED DATA (SEPARATED FROM REAL USERS)
@@ -3026,7 +3027,7 @@ function purgeDemoProv() {
       bazaars: [["الاسم", x => esc(x.name || "-")], ["المنظِّمة", x => esc(x.organizer_name || "-")], ["المكان", x => esc((x.venue || "-") + " / " + (x.city || "-"))], ["من", x => aovD(x.starts_at)], ["إلى", x => aovD(x.ends_at)], ["الحالة", x => aovSt(x.status)]]
     };
     const AOV_RPC = { clients: ["admin_list_users", { p_type: "client" }], providers: ["admin_list_users", { p_type: "service_provider" }], merchants: ["admin_list_users", { p_type: "merchant" }], bookings: ["admin_list_bookings", {}], revenue: ["admin_list_revenues", {}], ads: ["admin_list_ads", {}], bazaars: ["admin_list_bazaars", {}], discounts: ["admin_list_discount_codes", {}], reviews: ["admin_list_reviews", {}] };
-    let aovTab = "summary", aovRows = [], modCanApprove = false;
+    let aovTab = (window.__ST_ADMIN_PAGE_TAB || "summary"), aovRows = [], modCanApprove = false;
     async function drawAdmBkStats() {
       const box = document.getElementById("admBkStats"); if (!box) return;
       const r = await supabaseClient.rpc("admin_booking_stats");
@@ -4261,6 +4262,7 @@ async function showDisputeDetail(id, box) {
       renderHeader();
       renderMain();
       showToast(`مرحباً بك يا ${adminUser.full_name}، تم التحقق من صلاحية الإدارة.`);
+      if (window.__ST_ADMIN_PAGE) navigate("admin");
       return true;
     }
 
