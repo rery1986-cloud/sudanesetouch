@@ -120,6 +120,17 @@
     #modalRoot.flex{display:flex}
     #modalContent{margin:auto}
 
+    /* مركز الإدارة: قائمة جانبية من عرض التابلت (768) بقاعدة صريحة لا تعتمد على توليد Tailwind
+       للكلاسات الديناميكية ولا على نسخة مخزنة من super-admin.js. الجوال يبقى شريطاً أفقياً. */
+    @media (min-width: 768px) {
+      .sa-shell, div:has(> [data-sa-nav]) { flex-direction: row !important; }
+      [data-sa-nav] { flex-direction: column !important; width: 15rem !important; overflow: visible !important; padding-bottom: 0 !important; padding-left: .75rem !important; border-left: 1px solid #E8DACA !important; }
+      [data-sa-nav] .sa-group-label { display: block !important; }
+      [data-sa-nav] .sa-nav-id { display: inline !important; }
+      [data-sa-nav] .sa-nav-btn { white-space: normal !important; }
+      [data-sa-nav] [data-sa-subs] { flex-direction: column !important; }
+    }
+
     .community-panel { background: radial-gradient(circle at 12% 20%, rgba(201,142,136,.28) 0 2px, transparent 3px), radial-gradient(circle at 78% 70%, rgba(181,101,74,.18) 0 2px, transparent 3px), linear-gradient(135deg, #B5654A, #C98E88); background-size: 28px 28px, 34px 34px, auto; }
     .community-panel img { max-width: 340px; width: min(42vw, 340px); height: auto; object-fit: contain; border: 0; box-shadow: none; -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 70%, rgba(0,0,0,.75) 88%, transparent 100%); mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 70%, rgba(0,0,0,.75) 88%, transparent 100%); }
     @media (max-width: 640px) { .community-panel img { max-width: 240px; width: min(62vw, 240px); } }
@@ -9789,7 +9800,7 @@ function merchantDashboardView() {
   <script src="/assets/js/bottom-nav.js"></script>
   <script src="/assets/js/sales-management.js"></script>
   <script src="/assets/js/commerce.js"></script>
-  <script src="/assets/js/super-admin.js"></script>
+  <script src="/assets/js/super-admin.js?v=20261228-tablet"></script>
   <script src="/assets/js/admin-visitors.js"></script>
   <script src="/assets/js/store-directory.js"></script>
   <script src="/assets/js/store-rich-cards-config.js"></script>

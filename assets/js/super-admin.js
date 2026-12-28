@@ -143,20 +143,20 @@
           '<p class="text-[11px] text-[#735447]">أقسام منظمة فوق الوظائف الخادمية الحالية — بلا أرقام وهمية.</p></div>' +
           '<input type="search" data-sa-search class="w-full sm:w-72 px-3 py-2 rounded-xl bg-white border border-[#E8DACA] text-xs" placeholder="بحث إداري: قسم أو كلمة (مثال: منتجات / sales)…" aria-label="بحث إداري موحّد" />' +
         "</div>" +
-        '<div class="flex flex-col md:flex-row gap-4">' +
+        '<div class="sa-shell flex flex-col md:flex-row gap-4">' +
           '<nav data-sa-nav class="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible md:w-60 shrink-0 pb-1 md:pb-0 md:border-l md:border-[#E8DACA] md:pl-3" aria-label="أقسام مركز الإدارة">' +
             (function () {
               var html = "", lastGroup = null;
               sections.forEach(function (s) {
                 if (s.group && s.group !== lastGroup) {
                   lastGroup = s.group;
-                  html += '<div class="hidden md:block text-[10px] font-extrabold text-[#A08B7A] mt-3 mb-1 first:mt-0">' + esc(s.group) + "</div>";
+                  html += '<div class="sa-group-label hidden md:block text-[10px] font-extrabold text-[#A08B7A] mt-3 mb-1 first:mt-0">' + esc(s.group) + "</div>";
                 }
                 html += '<button type="button" data-sa-section="' + esc(s.id) + '" class="sa-nav-btn whitespace-nowrap md:whitespace-normal text-right px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2">' +
                   '<span>' + esc(s.icon) + "</span><span class=\"flex-1\">" + esc(s.ar) + "</span>" +
                   (s.badge ? '<span class="px-2 py-0.5 rounded-full bg-[#F5D67B] text-[#6D5410] text-[9px] font-extrabold">' + esc(s.badge) + "</span>" : "") +
                   '<span data-sa-badge="' + esc(s.id) + '" class="hidden px-1.5 py-0.5 rounded-full bg-[#F5D67B] text-[#6D5410] text-[10px] font-extrabold"></span>' +
-                  '<span class="hidden md:inline text-[9px] font-normal opacity-60" dir="ltr">' + esc(s.id) + "</span></button>";
+                  '<span class="sa-nav-id hidden md:inline text-[9px] font-normal opacity-60" dir="ltr">' + esc(s.id) + "</span></button>";
                 if (Array.isArray(s.subs)) {
                   html += '<div data-sa-subs="' + esc(s.id) + '" class="hidden md:flex-col gap-0.5 pr-4">' +
                     s.subs.map(function (sub) {
