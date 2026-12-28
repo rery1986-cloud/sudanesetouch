@@ -1364,8 +1364,12 @@
         <input name="name" required maxlength="150" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="اسم المنتج" /><select name="category" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border">${SHOP_CATS.map(c => `<option value="${c}"${c === "أخرى" ? " selected" : ""}>${catLbl(c)}</option>`).join("")}</select>
         <select name="audience" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border"><option value="all">موجّه إلى: الكل</option><option value="women">موجّه إلى: نساء</option><option value="men">موجّه إلى: رجال</option></select><input name="price" type="number" min="0" step="0.01" required class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border font-bold" placeholder="السعر" /><select name="currency" class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border">${curs.map(c => `<option value="${c}"${c === defCur ? " selected" : ""}>${c}</option>`).join("")}</select><label class="sm:col-span-2 text-[11px] font-bold">الصورة<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="block text-[11px]" />${inlineImageError}</label><textarea name="description" rows="2" maxlength="1000" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border" placeholder="وصف المنتج"></textarea><button type="submit" class="sm:col-span-6 btn-primary py-2 rounded-xl text-xs font-extrabold">+ إضافة المنتج</button></form>`;
       const empty = '<p class="text-sm text-[#735447]">لا توجد منتجات بعد.</p>';
-      let body = view === "store" ? storeHtml : view === "add" ? addHtml : view === "sales" ? `<h2 class="text-xl font-extrabold text-[#4A332A]">💰 مبيعاتي</h2><p class="text-xs text-[#735447]">حسب أسعار المنتجات التي علّمتِها مباعة، وليست مبيعات مؤكدة أو طلبات مدفوعة.</p>${sold.length ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${Object.entries(totals).map(([c,n]) => `<div class="p-3 rounded-xl bg-[#FBF7F2] border"><strong>${n}</strong><div class="text-xs">${esc(c)}</div></div>`).join("")}</div><div class="space-y-2">${sold.map(x => `<div class="p-3 rounded-xl bg-white border flex justify-between gap-2 text-sm"><span>${esc(x.name)}</span><strong>${esc(x.price)} ${esc(x.currency)}</strong></div>`).join("")}</div>` : '<p class="text-sm text-[#735447]">لم تعلّمي أي منتج كمباع بعد.</p>'}` : view === "returns" ? '<h2 class="text-xl font-extrabold text-[#4A332A]">↩️ المرتجعات</h2><p class="text-sm text-[#735447]">لا يوجد نظام طلبات أو مرتجعات في المنصة حالياً. إن واجهتِ مشكلة مع زبونة فتواصلي مع الدعم.</p><button type="button" data-merchant-support class="px-4 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">فتح الدعم</button>' : view === "top" ? `<h2 class="text-xl font-extrabold text-[#4A332A]">⭐ الأكثر مبيعاً وطلباً</h2><p class="text-sm text-[#735447]">الأكثر مبيعاً: ترتيب المنتجات المعلّمة مباعة فقط، دون ادعاء كميات.</p>${sold.length ? `<div class="space-y-2">${sold.slice().sort((a,b) => Number(b.price||0)-Number(a.price||0)).map(x => `<div class="p-3 rounded-xl bg-white border flex justify-between"><span>${esc(x.name)}</span><strong>${esc(x.price)} ${esc(x.currency)}</strong></div>`).join("")}</div>` : '<p class="text-sm text-[#735447]">لا توجد منتجات معلّمة مباعة بعد.</p>'}<p class="mt-4 text-sm text-[#735447]">إحصاءات الطلب والزيارات ستظهر هنا قريباً.</p>` : `<h2 class="text-xl font-extrabold text-[#4A332A]">🛍️ منتجاتي (${rows.length})</h2><a href="/dashboard?view=add" data-merchant-view="add" class="merchant-shortcut btn-primary inline-block px-4 py-2 rounded-xl text-xs font-bold">➕ إضافة منتج</a>${rows.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${productCards}</div>` : empty}`;
+      let body = view === "store" ? storeHtml : view === "add" ? addHtml : view === "sales" ? `<h2 class="text-xl font-extrabold text-[#4A332A]">💰 مبيعاتي</h2><p class="text-xs text-[#735447]">طلبات الشراء المسجلة وسجل مبيعاتك المؤكدة من دفتر المبيعات. تأكيدك للطلب إقرار بالبيع، والمنصة لا تحصّل الدفع.</p>${sold.length ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${Object.entries(totals).map(([c,n]) => `<div class="p-3 rounded-xl bg-[#FBF7F2] border"><strong>${n}</strong><div class="text-xs">${esc(c)}</div></div>`).join("")}</div><div class="space-y-2">${sold.map(x => `<div class="p-3 rounded-xl bg-white border flex justify-between gap-2 text-sm"><span>${esc(x.name)}</span><strong>${esc(x.price)} ${esc(x.currency)}</strong></div>`).join("")}</div>` : '<p class="text-sm text-[#735447]">لم تعلّمي أي منتج كمباع بعد.</p>'}<div id="merchantSalesMount" class="mt-4 space-y-4"></div>` : view === "returns" ? '<h2 class="text-xl font-extrabold text-[#4A332A]">↩️ المرتجعات</h2><p class="text-sm text-[#735447]">لا يوجد نظام طلبات أو مرتجعات في المنصة حالياً. إن واجهتِ مشكلة مع زبونة فتواصلي مع الدعم.</p><button type="button" data-merchant-support class="px-4 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-bold">فتح الدعم</button>' : view === "top" ? `<h2 class="text-xl font-extrabold text-[#4A332A]">⭐ الأكثر مبيعاً وطلباً</h2><p class="text-sm text-[#735447]">الأكثر مبيعاً: ترتيب المنتجات المعلّمة مباعة فقط، دون ادعاء كميات.</p>${sold.length ? `<div class="space-y-2">${sold.slice().sort((a,b) => Number(b.price||0)-Number(a.price||0)).map(x => `<div class="p-3 rounded-xl bg-white border flex justify-between"><span>${esc(x.name)}</span><strong>${esc(x.price)} ${esc(x.currency)}</strong></div>`).join("")}</div>` : '<p class="text-sm text-[#735447]">لا توجد منتجات معلّمة مباعة بعد.</p>'}<p class="mt-4 text-sm text-[#735447]">إحصاءات الطلب والزيارات ستظهر هنا قريباً.</p>` : `<h2 class="text-xl font-extrabold text-[#4A332A]">🛍️ منتجاتي (${rows.length})</h2><a href="/dashboard?view=add" data-merchant-view="add" class="merchant-shortcut btn-primary inline-block px-4 py-2 rounded-xl text-xs font-bold">➕ إضافة منتج</a>${rows.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${productCards}</div>` : empty}`;
       box.innerHTML = body;
+      if (view === "sales" && window.LamsaSalesManagement && typeof window.LamsaSalesManagement.mountMerchantSales === "function") {
+        const mount = document.getElementById("merchantSalesMount");
+        if (mount) window.LamsaSalesManagement.mountMerchantSales(mount, supabaseClient, rows);
+      }
       if (view === "store" && prof.verification_status === "approved") {
         const shareButton = document.getElementById("shareOwnedStoreBtn");
         if (shareButton) shareButton.onclick = () => {
@@ -1815,7 +1819,7 @@ function admOfficialWire(uid, mid, anchor) {
 async function welcomeFetch() {
   const u = currentUser();
   if (!supabaseClient || !u || !u.auth_user_id || u.role === "merchant" || admNotifUser(u)) return [];
-  const r = await supabaseClient.from("merchant_notifications").select("id,kind,title,body,read_at,created_at").eq("merchant_user_id", u.auth_user_id).in("kind", ["welcome", "admin_notice", "new_booking", "booking_update", "product_approved", "product_rejected"]).order("created_at", { ascending: false });
+  const r = await supabaseClient.from("merchant_notifications").select("id,kind,title,body,read_at,created_at").eq("merchant_user_id", u.auth_user_id).in("kind", ["welcome", "admin_notice", "new_booking", "booking_update", "product_approved", "product_rejected", "order_update"]).order("created_at", { ascending: false });
   return r.error ? [] : (r.data || []);
 }
 async function welcomeRefreshBadge() {
@@ -2010,6 +2014,46 @@ function purgeDemoProv() {
           <button type="button" id="bkDoneClose" class="w-full py-2 text-sm font-bold text-[#735447]">متابعة التصفح</button>
         </section>`;
     }
+    // Purchase order WhatsApp: order is saved on the server first (like booking),
+    // then this panel opens. wa.me carries text only; logo stays in the panel.
+    function buildPurchaseWhatsAppMessage(o) {
+      o = o || {};
+      const lines = ["Sudanese Touch", "سودانيز تاتش", "", "السلام عليكم " + (o.storeName || "البائع") + "،", "أنا " + (o.clientName || "زبونة") + "، طلبت منتجًا عبر سودانيز تاتش."];
+      if (o.saleNumber) lines.push("رقم الطلب: #" + o.saleNumber);
+      if (o.productName) lines.push("المنتج: " + o.productName);
+      if (o.quantity) lines.push("الكمية: " + o.quantity);
+      if (o.total) lines.push("الإجمالي: " + o.total);
+      lines.push("حالة الطلب: بانتظار تأكيد البائع");
+      if (o.notes) lines.push("ملاحظات: " + o.notes);
+      lines.push("أرجو تأكيد الطلب، شكراً لك.", "", "https://www.sudanesetouch.com/");
+      return lines.join("\n");
+    }
+    function purchaseWhatsAppPanelHtml(o, waUrl, phone) {
+      o = o || {};
+      const rows = [
+        ["المتجر", o.storeName], ["المنتج", o.productName],
+        ["الكمية", o.quantity], ["سعر الوحدة", o.unitPrice],
+        ["الإجمالي", o.total], ["رقم الطلب", o.saleNumber ? "#" + o.saleNumber : ""],
+        ["حالة الطلب", "بانتظار تأكيد البائع"], ["ملاحظات", o.notes]
+      ].filter(r => String(r[1] ?? "").trim());
+      return `
+        <section role="dialog" aria-modal="true" aria-labelledby="poWaTitle" dir="rtl" class="text-center space-y-4">
+          <img src="assets/logo.jpg" alt="شعار سودانيز تاتش" class="w-20 h-20 rounded-full object-cover mx-auto border-2 border-[#C89D54]/60 shadow" />
+          <div class="space-y-1">
+            <h2 id="poWaTitle" tabindex="-1" class="text-xl font-extrabold text-[#4A332A]">أكمل الشراء عبر واتساب</h2>
+            <p class="text-sm text-[#735447]">✅ تم تسجيل طلبك${o.saleNumber ? " #" + esc(o.saleNumber) : ""} في سودانيز تاتش وبانتظار تأكيد ${esc(o.storeName || "البائع")}.${waUrl ? " ادخلي إلى واتساب البائع وأرسلي تفاصيل الطلب الجاهزة." : " يمكنك متابعة حالة الطلب من «طلباتي»."}</p>
+          </div>
+          <dl class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-right">
+            ${rows.map(r => `<div class="p-3 rounded-2xl bg-white/70 border border-[#E8DACA]"><dt class="text-[11px] font-bold text-[#735447]">${esc(r[0])}</dt><dd class="text-sm font-extrabold text-[#4A332A] break-words">${esc(r[1])}</dd></div>`).join("")}
+          </dl>
+          ${waUrl ? `<a id="poDoneWa" href="${esc(waUrl)}" target="_blank" rel="noopener" class="block w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-extrabold shadow">💬 الدخول إلى واتساب البائع</a>` : `<p class="p-3 rounded-2xl bg-[#F3EAE0] text-sm font-bold text-[#735447]">طلبك مسجل، لكن لا يتوفر رقم واتساب للبائع الآن. ستظهر حالة الطلب في «طلباتي» عند تأكيده.</p>`}
+          ${phone ? `<p class="text-xs text-[#735447]">رقم البائع: <span dir="ltr" class="font-bold">${esc(phone)}</span> · <a href="tel:${esc(phone)}" class="underline font-bold">اتصال</a></p>` : ""}
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="poDoneOrders" class="py-2.5 rounded-xl border border-[#4A332A] text-sm font-bold">🧾 طلباتي</button>
+            <button type="button" id="poDoneClose" class="btn-rose py-2.5 rounded-xl text-sm font-bold">متابعة التصفح</button>
+          </div>
+        </section>`;
+    }
     const SITE_URL = "https://www.sudanesetouch.com/";
     const INSTAGRAM_URL = "https://www.instagram.com/sudanese_touch/";
     function storeLink(mid) { return SITE_URL + "#store=" + mid; }
@@ -2024,11 +2068,98 @@ function purgeDemoProv() {
       if (r.error || !r.data) return showToast("تعذر فتح المحادثة: " + (r.error ? r.error.message : ""), "error");
       navigate("messages", { msgCid: r.data, msgTitle: name || "البائع" });
     }
+    let pendingPurchase = null;
+    async function showMyPurchaseOrders() {
+      const r = await supabaseClient.rpc("my_purchase_orders", { p_limit: 20, p_offset: 0 });
+      if (r.error) return showToast("تعذر تحميل طلباتك: " + r.error.message, "error");
+      const labels = { pending_confirmation: "بانتظار تأكيد البائع", confirmed: "مؤكد من البائع", completed: "مكتمل ✅", cancelled: "ملغى", rejected: "مرفوض", refunded: "مسترد", recorded: "مسجل" };
+      const rows = (r.data && r.data.rows) || [];
+      openModal(`<h2 class="text-lg font-extrabold text-[#4A332A] mb-3">🧾 طلباتي</h2><div class="space-y-2">${rows.map(o => `<div class="p-3 rounded-2xl bg-white border border-[#E8DACA] text-sm"><div class="flex justify-between gap-2"><strong>طلب #${esc(o.sale_number)}</strong><span class="font-bold">${esc(labels[o.status] || o.status)}</span></div><div class="text-xs text-[#735447]">${esc(o.store_name || "")} · ${esc(new Date(o.sale_at).toLocaleString("ar"))}</div>${(o.items || []).map(i => `<div>${esc(i.description)} × ${esc(i.quantity)} = ${esc(i.line_total)} ${esc(o.currency)}</div>`).join("")}<div class="font-extrabold">الإجمالي: ${esc(o.total_amount)} ${esc(o.currency)}</div></div>`).join("") || '<p class="text-sm text-[#735447]">لا توجد طلبات شراء مسجلة بعد.</p>'}</div>`);
+    }
+    function showPurchaseOrderForm(merchantId, name, prod, user) {
+      logStoreEvent(merchantId, prod.id, "contact");
+      openModal(`
+        <section dir="rtl" class="space-y-4">
+          <div class="text-center space-y-1">
+            <img src="assets/logo.jpg" alt="شعار سودانيز تاتش" class="w-16 h-16 rounded-full object-cover mx-auto border-2 border-[#C89D54]/60 shadow" />
+            <h2 class="text-lg font-extrabold text-[#4A332A]">طلب شراء من ${esc(name)}</h2>
+            <p class="text-sm text-[#735447]">سجّلي طلبك في سودانيز تاتش أولًا، ثم أكملي مع البائع عبر واتساب. الدفع والاتفاق مع البائع مباشرة.</p>
+          </div>
+          <div class="p-3 rounded-2xl bg-white/70 border border-[#E8DACA] text-sm">
+            <div class="font-extrabold text-[#4A332A]">${esc(prod.name)}</div>
+            <div class="font-bold text-[#6D1A36]">${esc(prod.price)} ${esc(prod.currency)}</div>
+          </div>
+          <label class="block text-sm font-bold text-[#4A332A]">الكمية
+            <input id="poQty" type="number" min="1" max="99" step="1" value="1" class="block w-full mt-1 rounded-xl border bg-white px-3 py-2" />
+          </label>
+          <label class="block text-sm font-bold text-[#4A332A]">ملاحظات للبائع (اختياري)
+            <textarea id="poNotes" rows="2" maxlength="500" class="block w-full mt-1 rounded-xl border bg-white px-3 py-2" placeholder="مثال: اللون أو المقاس المطلوب"></textarea>
+          </label>
+          <p id="poError" role="alert" class="hidden p-3 rounded-2xl bg-rose-50 border border-rose-200 text-sm font-bold text-rose-800"></p>
+          <button type="button" id="poSubmit" class="block w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base font-extrabold shadow">تسجيل الطلب والمتابعة عبر واتساب</button>
+          <button type="button" id="poFallback" class="w-full py-2 text-xs font-bold text-[#735447] underline">التواصل مع البائع بدون تسجيل طلب</button>
+        </section>`);
+      const submit = document.getElementById("poSubmit"), errBox = document.getElementById("poError");
+      document.getElementById("poFallback").onclick = () => { pendingPurchase = null; void revealMerchantContact(merchantId, name, prod); };
+      submit.onclick = async () => {
+        if (submit.disabled) return;
+        const qty = Math.trunc(Number(document.getElementById("poQty").value));
+        const notes = document.getElementById("poNotes").value.trim();
+        errBox.classList.add("hidden");
+        if (!qty || qty < 1 || qty > 99) { errBox.textContent = "الكمية يجب أن تكون بين 1 و99."; errBox.classList.remove("hidden"); return; }
+        const signature = prod.id + "|" + qty + "|" + notes;
+        if (pendingPurchase && pendingPurchase.signature !== signature) {
+          errBox.textContent = "في محاولة سابقة ما تأكد تسجيلها. أعيدي إرسال نفس البيانات أولًا حتى لا يتكرر الطلب.";
+          errBox.classList.remove("hidden"); return;
+        }
+        if (!pendingPurchase) {
+          if (!window.crypto || !crypto.randomUUID) { errBox.textContent = "تسجيل الطلب يحتاج اتصالًا آمنًا."; errBox.classList.remove("hidden"); return; }
+          pendingPurchase = { signature, key: crypto.randomUUID() };
+        }
+        submit.disabled = true; submit.textContent = "جارٍ تسجيل الطلب…";
+        const r = await supabaseClient.rpc("create_purchase_order", { p_key: pendingPurchase.key, p_product: prod.id, p_quantity: qty, p_notes: notes || null });
+        if (r.error || !r.data || !r.data.sale_number) {
+          submit.disabled = false; submit.textContent = "إعادة محاولة تسجيل الطلب";
+          const definitive = r.error && ["22023", "42501"].includes(r.error.code);
+          if (definitive) pendingPurchase = null;
+          errBox.textContent = definitive
+            ? "لم يتم تسجيل الطلب: " + (r.error.message || "المنتج غير متاح الآن.")
+            : "لم نتأكد من تسجيل الطلب. اضغطي إعادة المحاولة بنفس البيانات، ولن يتكرر الطلب.";
+          errBox.classList.remove("hidden"); return;
+        }
+        const order = r.data; pendingPurchase = null;
+        const cr = await supabaseClient.rpc("get_merchant_contact", { p_merchant_id: merchantId });
+        const phone = cr.error ? "" : String(cr.data || "").trim();
+        const mcity = (shopData.find(x => x.merchant_id === merchantId) || {}).merchantCity || "";
+        const digits = phone ? waNumber(phone, mcity) : "";
+        const info = {
+          storeName: order.store_name || name, productName: order.product_name || prod.name,
+          quantity: order.quantity || qty,
+          unitPrice: (order.unit_price ?? prod.price) + " " + order.currency,
+          total: order.total_amount + " " + order.currency,
+          saleNumber: order.sale_number, notes,
+          clientName: user.full_name || "زبونة"
+        };
+        const waUrl = digits ? "https://wa.me/" + digits + "?text=" + encodeURIComponent(buildPurchaseWhatsAppMessage(info)) : "";
+        openModal(purchaseWhatsAppPanelHtml(info, waUrl, phone));
+        const wa = document.getElementById("poDoneWa");
+        if (wa) wa.addEventListener("click", () => logStoreEvent(merchantId, prod.id, "whatsapp"));
+        document.getElementById("poDoneOrders").onclick = () => void showMyPurchaseOrders();
+        document.getElementById("poDoneClose").onclick = () => closeModal();
+      };
+    }
     async function showMerchantContact(merchantId, name, prod) {
       const user = currentUser();
       const isAdm = !!(user && user.role === "admin" && supabaseClient && user.auth_user_id);
       if (!user) { showToast("سجّل الدخول للتواصل مع البائع", "warn"); return showLoginModal(); }
       if (!supabaseClient || !user.auth_user_id) { showToast("سجّل الدخول بحسابك الحقيقي للتواصل", "warn"); return; }
+      // Product purchase: save the order on the server before WhatsApp (like booking).
+      if (prod && prod.id && !isAdm) return showPurchaseOrderForm(merchantId, name, prod, user);
+      return revealMerchantContact(merchantId, name, prod);
+    }
+    async function revealMerchantContact(merchantId, name, prod) {
+      const user = currentUser();
+      const isAdm = !!(user && user.role === "admin" && supabaseClient && user.auth_user_id);
       const r = await supabaseClient.rpc("get_merchant_contact", { p_merchant_id: merchantId });
       if (r.error) return showToast("تعذر جلب وسيلة التواصل: " + r.error.message, "error");
       const phone = String(r.data || "").trim();
@@ -2874,7 +3005,7 @@ async function refreshMerchantNotifUnread() {
   if (!merchantNotifChannel) {
     merchantNotifChannel = supabaseClient.channel("merchant-notifs-" + u.auth_user_id).on("postgres_changes", { event: "INSERT", schema: "public", table: "merchant_notifications", filter: "merchant_user_id=eq." + u.auth_user_id }, payload => {
       const n = payload.new || {}; merchantNotifUnread += 1; updateMerchantNotifBadge();
-      showToast(n.kind === "product_sold" ? "🛍️ تم بيع أحد منتجاتك" : (n.kind === "product_approved" || n.kind === "product_rejected" || n.kind === "ad_status" || n.kind === "store_status" || n.kind === "admin_notice") ? "🔔 " + (n.title || "") : "💬 رسالة جديدة داخل لمسة");
+      showToast(n.kind === "new_order" ? "🧾 " + (n.title || "طلب شراء جديد") : n.kind === "product_sold" ? "🛍️ تم بيع أحد منتجاتك" : (n.kind === "product_approved" || n.kind === "product_rejected" || n.kind === "ad_status" || n.kind === "store_status" || n.kind === "admin_notice") ? "🔔 " + (n.title || "") : "💬 رسالة جديدة داخل لمسة");
     }).subscribe();
   }
 }
