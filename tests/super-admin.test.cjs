@@ -10,11 +10,14 @@ const SA = require(path.join(root, "assets/js/super-admin.js"));
 const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const shellSrc = fs.readFileSync(path.join(root, "assets/js/super-admin.js"), "utf8");
 
-test("twelve sections in owner order with honest status", () => {
+test("thirteen sections in owner order with honest status", () => {
   assert.deepEqual(SA.SECTIONS.map(s => s.id), [
-    "dashboard", "users", "stores", "products", "sales", "returns",
+    "dashboard", "users", "visitors", "stores", "products", "sales", "returns",
     "services", "support", "marketing", "revenue", "reports", "security"
   ]);
+  assert.deepEqual([...new Set(SA.SECTIONS.map(s => s.group))],
+    ["نظرة عامة", "المستخدمون", "السوق", "التشغيل"], "مجموعات القائمة الجانبية كالرسمة");
+  assert.equal(SA.sectionById("visitors").perm, null, "الزوار للإدارة العليا فقط");
   for (const s of SA.SECTIONS) {
     assert.ok(s.ar && s.en && s.source && s.note, s.id + " له اسم ومصدر وملاحظة صادقة");
     assert.ok(["working", "partial", "unavailable"].includes(s.status), s.id);
@@ -38,7 +41,7 @@ test("every section tab exists in the existing admin tabs (no invented wiring)",
 
 test("admin sees all sections; moderator fail-closed by permission and visible tabs", () => {
   const allTabs = SA.SECTIONS.flatMap(s => s.tabs);
-  assert.equal(SA.visibleSections({ role: "admin" }, allTabs).length, 12);
+  assert.equal(SA.visibleSections({ role: "admin" }, allTabs).length, 13);
   assert.deepEqual(SA.visibleSections(null, allTabs), []);
   assert.deepEqual(SA.visibleSections({ role: "client" }, allTabs), []);
   assert.deepEqual(SA.visibleSections({ role: "merchant", permissions: ["manage_ads"] }, allTabs), []);
@@ -66,7 +69,7 @@ test("unified search matches Arabic, English and id", () => {
   assert.deepEqual(SA.searchSections("منتجات").map(s => s.id), ["products"]);
   assert.deepEqual(SA.searchSections("sales").map(s => s.id), ["sales"]);
   assert.deepEqual(SA.searchSections("مرتجعات").map(s => s.id), ["returns"]);
-  assert.equal(SA.searchSections("").length, 12);
+  assert.equal(SA.searchSections("").length, 13);
   assert.deepEqual(SA.searchSections("لا يوجد قسم كهذا"), []);
 });
 
