@@ -4517,7 +4517,7 @@ async function showDisputeDetail(id, box) {
         }
       }
       usageStart();
-      if (window.LamsaVisitors && supabaseClient) { window.LamsaVisitors.start(supabaseClient, () => !!currentUser()); window.LamsaVisitors.track(appState.route || "home"); }
+      bootVisitorTracking();
       if (!verifiedAdminUserId && currentUser()?.role === "admin") {
         db.currentUserId = null;
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
@@ -4932,6 +4932,20 @@ async function showDisputeDetail(id, box) {
     }
     const usageAgg = {};
     let usageCur = null;
+    // الزوار: تشغيل التتبع بعد تحميل وحدة الزوار فعلياً؛ كانت تُستدعى قبل تحميلها فلا تُسجَّل أي جلسة.
+    function bootVisitorTracking() {
+      if (window.__stVisitorBoot) return;
+      let tries = 0;
+      (function attempt() {
+        if (window.LamsaVisitors && supabaseClient) {
+          window.__stVisitorBoot = true;
+          window.LamsaVisitors.start(supabaseClient, () => !!currentUser());
+          window.LamsaVisitors.track(routeFromPath(location.pathname) || "home");
+          return;
+        }
+        if (++tries < 60) setTimeout(attempt, 250);
+      })();
+    }
     function usageLogView(page) {
       if (!page) return;
       usageCur = page;
@@ -9601,6 +9615,7 @@ function merchantDashboardView() {
       if (changed || window.__PROVIDER_PUBLIC_ID) { renderHeader(); renderMain(); }
     });
     initializeAdminAuth();
+    bootVisitorTracking();
     (function openInviteFromHash() {
       const h = window.location.hash || "";
       try {
