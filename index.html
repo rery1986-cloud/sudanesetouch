@@ -3011,7 +3011,7 @@ function purgeDemoProv() {
       wa.addEventListener("click", () => setTimeout(() => pop.remove(), 300));
       document.body.appendChild(pop);
     });
-    const AOV_TABS = [["summary", "📊 ملخص"], ["sales", "💰 المبيعات"], ["product-review", "🛍️ مراجعة المنتجات"], ["all-products", "🧾 كل المنتجات"], ["clients", "العملاء"], ["visitors", "◎ الزوار"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["settlements", "🧾 تسويات التجار"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["coupons", "🎟️ كوبونات الحملات"], ["announcements", "📢 إعلانات داخلية"], ["notifications", "🔔 الإشعارات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["reports", "📈 تقارير وتصدير"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
+    const AOV_TABS = [["summary", "📊 ملخص"], ["sales", "💰 المبيعات"], ["product-review", "🛍️ مراجعة المنتجات"], ["all-products", "🧾 كل المنتجات"], ["clients", "العملاء"], ["visitors", "◎ الزوار"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["settlements", "🧾 تسويات التجار"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["coupons", "🎟️ كوبونات الحملات"], ["announcements", "📢 إعلانات داخلية"], ["notifications", "🔔 الإشعارات"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["reports", "📈 تقارير وتصدير"], ["conversations", "💬 المحادثات"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
     const admOpsActor = () => { const u = currentUser() || {}; return { id: u.supabase_id || u.id, role: u.role, permissions: u.permissions }; };
     const admUserActiveCol = x => window.LamsaAdminOps ? window.LamsaAdminOps.userActiveButton(admOpsActor(), x) : "-";
     const AOV_COLS = {
@@ -3285,6 +3285,7 @@ function purgeDemoProv() {
       if (aovTab === "coupons") { if (window.LamsaAdminMarketing) await window.LamsaAdminMarketing.renderCoupons(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة التسويق."; return; }
       if (aovTab === "notifications") { if (window.LamsaAdminNotifications) await window.LamsaAdminNotifications.render(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة الإشعارات."; return; }
       if (aovTab === "announcements") { body.innerHTML = '<div class="p-4 rounded-2xl bg-[#FBF7F2] border border-[#E8DACA] text-xs space-y-2"><strong class="text-sm text-[#4A332A]">الإعلانات الداخلية صارت في قسم «الإشعارات»</strong><p>نفس الإعلانات ونفس السجل، في مكان واحد مع وارد الإدارة والإشعارات التلقائية. لا يوجد إعلان مكرر.</p><button type="button" data-goto-notif class="px-3 py-2 rounded-xl bg-[#4A332A] text-white font-bold">فتح قسم الإشعارات</button></div>'; const nb = body.querySelector("[data-goto-notif]"); if (nb) nb.onclick = () => { aovTab = "notifications"; void loadAdminOverview(); }; return; }
+      if (aovTab === "conversations") { if (window.LamsaAdminConversations) await window.LamsaAdminConversations.render(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة المحادثات."; return; }
       if (aovTab === "settlements") { if (window.LamsaAdminFinance) await window.LamsaAdminFinance.renderSettlements(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة الإيرادات والتقارير."; return; }
       if (aovTab === "reports") { if (window.LamsaAdminFinance) await window.LamsaAdminFinance.renderReports(body, supabaseClient, showToast, isFullAdminUser()); else body.textContent = "تعذر تحميل وحدة الإيرادات والتقارير."; return; }
       if (aovTab === "incomplete") { await renderAdmIncomplete(body); return; }
@@ -9860,6 +9861,7 @@ function merchantDashboardView() {
   <script src="/assets/js/commerce.js"></script>
   <script src="/assets/js/super-admin.js?v=20261228-tablet"></script>
   <script src="/assets/js/admin-visitors.js"></script>
+  <script src="/assets/js/admin-conversations.js"></script>
   <script src="/assets/js/admin-notifications.js"></script>
   <script src="/assets/js/store-directory.js"></script>
   <script src="/assets/js/store-rich-cards-config.js"></script>
