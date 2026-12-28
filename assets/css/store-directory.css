@@ -92,6 +92,19 @@
   font-size: 1.05rem;
   pointer-events: none;
 }
+.std-country-chips {
+  display: flex; flex-wrap: nowrap; gap: .45rem; overflow-x: auto;
+  scrollbar-width: none; padding: 0 0 .8rem;
+}
+.std-country-chips::-webkit-scrollbar { display: none; }
+.std-country-chip {
+  flex: 0 0 auto; white-space: nowrap; cursor: pointer;
+  border: 1px solid #E8DACA; background: #fff; color: #735447;
+  border-radius: 999px; padding: .35rem .8rem;
+  font: inherit; font-size: .75rem; font-weight: 800;
+}
+.std-country-chip[aria-pressed="true"] { background: #4A332A; color: #fff; border-color: #4A332A; }
+.std-store-currency { color: #6D1A36; font-size: .65rem; font-weight: 800; }
 .std-directory-list-head {
   display: flex;
   align-items: center;

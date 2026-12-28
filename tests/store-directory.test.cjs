@@ -58,3 +58,36 @@ test("first-letter fallback uses the first visible character", () => {
   assert.equal(core.firstInitial({ business_name: "  سُوق النيل" }), "س");
   assert.equal(core.firstInitial({ business_name: "" }), "م");
 });
+test("country filter keeps only stores from the selected country", () => {
+  const stores = [
+    { id: "1", business_name: "متجر جدة", country_code: "SA", country_name: "السعودية", city: "جدة" },
+    { id: "2", business_name: "متجر القاهرة", country_code: "EG", country_name: "مصر", city: "القاهرة" },
+    { id: "3", business_name: "متجر الرياض", country_code: "sa", country_name: "السعودية", city: "الرياض" }
+  ];
+  assert.deepEqual(core.filterStores(stores, "", "EG").map(s => s.id), ["2"]);
+  assert.deepEqual(core.filterStores(stores, "", "SA").map(s => s.id), ["1", "3"]);
+  assert.equal(core.filterStores(stores, "", "").length, 3);
+});
+
+test("country filter combines with search and country/city names", () => {
+  const stores = [
+    { id: "1", business_name: "عطور النيل", country_code: "EG", country_name: "مصر", city: "القاهرة" },
+    { id: "2", business_name: "عطور الخليج", country_code: "SA", country_name: "السعودية", city: "جدة" }
+  ];
+  assert.deepEqual(core.filterStores(stores, "عطور", "EG").map(s => s.id), ["1"]);
+  assert.deepEqual(core.filterStores(stores, "مصر", "").map(s => s.id), ["1"]);
+  assert.deepEqual(core.filterStores(stores, "جدة", "EG"), []);
+});
+
+test("country counts are honest and sorted by count", () => {
+  const stores = [
+    { id: "1", country_code: "EG", country_name: "مصر" },
+    { id: "2", country_code: "SA", country_name: "السعودية" },
+    { id: "3", country_code: "SA", country_name: "السعودية" },
+    { id: "4" }
+  ];
+  const counts = core.countryCounts(stores);
+  assert.deepEqual(counts.map(c => [c.code, c.count]), [["SA", 2], ["EG", 1]]);
+  assert.equal(counts[0].flag, "🇸🇦");
+  assert.equal(core.CURRENCY.EG, "EGP");
+});
