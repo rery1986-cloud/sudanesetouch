@@ -8,29 +8,31 @@
   // status: working = يعمل بمصدر خادمي موجود | partial = جزء يعمل وجزء ناقص | unavailable = واجهة صادقة بلا مصدر
   // perm: صلاحية المشرفة المطلوبة لظهور القسم؛ null = الإدارة الرئيسية فقط؛ "staff" = أي مشرفة
   var SECTIONS = [
-    { id: "dashboard", ar: "لوحة المؤشرات", en: "Dashboard", icon: "📊", tabs: ["summary"], perm: null, status: "working",
+    { id: "dashboard", group: "نظرة عامة", ar: "لوحة المؤشرات", en: "Dashboard", icon: "📊", tabs: ["summary"], perm: null, status: "working",
       source: "RPC ‏admin_overview", note: "كل رقم من الخادم؛ لا أرقام محلية أو وهمية." },
-    { id: "users", ar: "إدارة المستخدمين", en: "Users", icon: "👥", tabs: ["clients", "providers", "merchants", "incomplete"], perm: "manage_providers", status: "partial",
+    { id: "users", group: "المستخدمون", ar: "إدارة المستخدمين", en: "Users", icon: "👥", tabs: ["clients", "providers", "merchants", "incomplete"], subs: [["clients","العملاء"],["providers","مقدمات الخدمات"],["merchants","التجار"],["incomplete","حسابات ناقصة"]], perm: "manage_providers", status: "partial",
       source: "RPC ‏admin_list_users / admin_list_incomplete", note: "اعتماد/رفض مقدمات وتجار يعمل خادمياً؛ إيقاف/تفعيل الحساب خادمياً بسبب وسجل تدقيق جاهز ومختبَر على بيئة الاختبار، ويظهر حياً بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي." },
-    { id: "stores", ar: "المتاجر والتجار", en: "Stores & Merchants", icon: "🏪", tabs: ["stores", "merchants"], perm: "manage_merchants", status: "working",
+    { id: "visitors", group: "المستخدمون", ar: "الزوار", en: "Visitors", icon: "◎", tabs: ["visitors"], perm: null, status: "working", badge: "جديد",
+      source: "جلسات مجهولة بمعرف عشوائي (RPC ‏admin_visitors)", note: "دخول وخروج تقريبي وصفحات مفتوحة فقط — بلا أسماء ولا أرقام ولا مدينة ولا IP ولا ربط بحساب، ويُحذف تلقائياً بعد 90 يوماً. للإدارة العليا فقط، لا للمشرفات." },
+    { id: "stores", group: "السوق", ar: "المتاجر والتجار", en: "Stores & Merchants", icon: "🏪", tabs: ["stores", "merchants"], perm: "manage_merchants", status: "working",
       source: "RPC ‏admin_list_merchants وإجراءات المتاجر الموجودة", note: "إنشاء/تعديل/اعتماد/ربط حساب من نفس الوظائف الحالية." },
-    { id: "products", ar: "المنتجات", en: "Products", icon: "🛍️", tabs: ["product-review", "all-products"], perm: null, status: "partial",
+    { id: "products", group: "السوق", ar: "المنتجات", en: "Products", icon: "🛍️", tabs: ["product-review", "all-products"], perm: null, status: "partial",
       source: "RPC ‏admin_list_pending_products / admin_review_product", note: "مراجعة المعلّقة تعمل؛ قائمة كل المنتجات بفلاتر وترقيم وسجل قرارات المراجعة (المراجِعة والسبب والوقت) جاهزة ومختبَرة على بيئة الاختبار، وتظهر حية بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي." },
-    { id: "sales", ar: "المبيعات والطلبات", en: "Sales & Orders", icon: "💰", tabs: ["sales"], perm: null, status: "working",
+    { id: "sales", group: "السوق", ar: "المبيعات والطلبات", en: "Sales & Orders", icon: "💰", tabs: ["sales"], perm: null, status: "working",
       source: "دفتر المبيعات الخادمي ووحدة التجارة", note: "تواصل واتساب ليس عملية بيع مؤكدة؛ المؤكد إقرار التاجر فقط." },
-    { id: "returns", ar: "المرتجعات", en: "Returns", icon: "↩️", tabs: [], perm: null, status: "unavailable",
+    { id: "returns", group: "السوق", ar: "المرتجعات", en: "Returns", icon: "↩️", tabs: [], perm: null, status: "unavailable",
       source: "لا جدول/دالة مرتجعات إدارية بعد", note: "حالة refunded في دفتر المبيعات ليست دليلاً على تنفيذ رد مالي. القسم يحتاج بناءً خادمياً (P3)." },
-    { id: "services", ar: "الخدمات والحجوزات", en: "Services & Bookings", icon: "📅", tabs: ["bookings", "providers"], perm: "manage_providers", status: "partial",
+    { id: "services", group: "السوق", ar: "الخدمات والحجوزات", en: "Services & Bookings", icon: "📅", tabs: ["bookings", "providers"], perm: "manage_providers", status: "partial",
       source: "RPC ‏admin_list_bookings / admin_booking_stats", note: "الحجوزات عرض وإحصاء؛ إلغاء/إعادة جدولة إدارياً بسبب وسجل وإشعار للطرفين جاهز ومختبَر على بيئة الاختبار، ويظهر حياً بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي. مقدمات النساء لا يظهرن خارج قسمهن." },
-    { id: "support", ar: "خدمة العملاء والشكاوى", en: "Support & Complaints", icon: "🎫", tabs: ["disputes", "complaints", "reviews"], perm: "manage_reports", status: "partial",
+    { id: "support", group: "التشغيل", ar: "خدمة العملاء والشكاوى", en: "Support & Complaints", icon: "🎫", tabs: ["disputes", "complaints", "reviews"], perm: "manage_reports", status: "partial",
       source: "نزاعات staff_list_disputes + شكاوى عبر تذاكر الدعم support_tickets + تقييمات", note: "إسناد التذكرة لمشرفة وأولوية وموعد SLA وشارة تأخر وعرض المتأخرات وسجل معالجة كامل جاهزة ومختبَرة على بيئة الاختبار، وتظهر حية بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي؛ قبل ذلك يبقى عرض الشكاوى الحالي كما هو." },
-    { id: "marketing", ar: "التسويق والإعلانات", en: "Marketing & Ads", icon: "📣", tabs: ["ads", "bazaars", "discounts", "coupons", "announcements", "subs"], perm: "manage_ads", status: "partial",
+    { id: "marketing", group: "التشغيل", ar: "التسويق والإعلانات", en: "Marketing & Ads", icon: "📣", tabs: ["ads", "bazaars", "discounts", "coupons", "announcements", "subs"], perm: "manage_ads", status: "partial",
       source: "RPCs الإعلانات والبازارات والخصومات والاشتراكات", note: "اعتماد الإعلانات والبازارات والخصومات يعمل؛ كوبونات الحملات (إدارة وتحقق واستبدال وتتبع استخدام) والإعلانات الداخلية باستهداف العملاء/التجار/مقدمي الخدمة جاهزة ومختبَرة على بيئة الاختبار وتظهر حية بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي. الكوبون غير مربوط بإتمام الشراء بعد، والإعلان داخل المنصة فقط بلا واتساب أو SMS." },
-    { id: "revenue", ar: "الإيرادات والعمولات", en: "Revenue & Commissions", icon: "🧾", tabs: ["revenue", "settlements", "subs"], perm: null, status: "partial",
+    { id: "revenue", group: "التشغيل", ar: "الإيرادات والعمولات", en: "Revenue & Commissions", icon: "🧾", tabs: ["revenue", "settlements", "subs"], perm: null, status: "partial",
       source: "RPC ‏admin_list_revenues واشتراكات + أرصدة/تسويات التجار", note: "العمولة 0٪ حالياً؛ أرصدة التجار من الطلبات المؤكدة/المكتملة منفصلة بالعملة وتسويات مسودة/معتمدة/سُجّل دفعها يدوياً خارج المنصة مع سجل تدقيق جاهزة ومختبَرة على بيئة الاختبار وتظهر حية بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي. إقرار/تسجيل لا تحصيل: المنصة لا تنفّذ دفعاً ولا تحويلاً." },
-    { id: "reports", ar: "التقارير والتحليلات", en: "Reports & Analytics", icon: "📈", tabs: ["activity", "reports", "summary"], perm: null, status: "partial",
+    { id: "reports", group: "التشغيل", ar: "التقارير والتحليلات", en: "Reports & Analytics", icon: "📈", tabs: ["activity", "reports", "summary"], perm: null, status: "partial",
       source: "RPCs النشاط والملخص + تقارير مجدولة داخل المنصة وتصدير CSV بفلاتر", note: "تقارير يومية/أسبوعية تُولّد وتُحفظ داخل المنصة (cron-ready؛ تفعيل الجدولة على الإنتاج بموافقة رؤي) وتصدير CSV بفلاتر تاريخ/متجر/عملة/حالة وإجماليات منفصلة بالعملة جاهزان ومختبَران على بيئة الاختبار ويظهران حيين بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي. لا بريد ولا واتساب؛ قمع التحويل غير موجود بعد." },
-    { id: "security", ar: "الأمن وإعدادات النظام", en: "Security & System", icon: "🛡️", tabs: ["staff"], perm: "staff", status: "partial",
+    { id: "security", group: "التشغيل", ar: "الأمن وإعدادات النظام", en: "Security & System", icon: "🛡️", tabs: ["staff"], perm: "staff", status: "partial",
       source: "دعوات/تفاصيل المشرفات الموجودة", note: "التحقق بخطوتين (MFA) متاح للإدارة والمشرفات ويُفرض تلقائياً على كل حساب بعد تسجيله فيه (دعوة قابلة للتأجيل قبل التسجيل، ورمز إلزامي بعده)؛ حماية كشف أرقام التجار حية على الإنتاج (حدّ كشف وسجل تدقيق بلا أرقام)؛ لا أرقام تجار في سجلات التدقيق." }
   ];
 
@@ -142,11 +144,28 @@
           '<input type="search" data-sa-search class="w-full sm:w-72 px-3 py-2 rounded-xl bg-white border border-[#E8DACA] text-xs" placeholder="بحث إداري: قسم أو كلمة (مثال: منتجات / sales)…" aria-label="بحث إداري موحّد" />' +
         "</div>" +
         '<div class="flex flex-col lg:flex-row gap-4">' +
-          '<nav data-sa-nav class="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible lg:w-52 shrink-0 pb-1 lg:pb-0" aria-label="أقسام مركز الإدارة">' +
-            sections.map(function (s) {
-              return '<button type="button" data-sa-section="' + esc(s.id) + '" class="sa-nav-btn whitespace-nowrap lg:whitespace-normal text-right px-3 py-2 rounded-xl text-xs font-bold border transition">' +
-                esc(s.icon) + " " + esc(s.ar) + ' <span class="block text-[9px] font-normal opacity-70" dir="ltr">' + esc(s.en) + "</span></button>";
-            }).join("") +
+          '<nav data-sa-nav class="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible lg:w-60 shrink-0 pb-1 lg:pb-0 lg:border-l lg:border-[#E8DACA] lg:pl-3" aria-label="أقسام مركز الإدارة">' +
+            (function () {
+              var html = "", lastGroup = null;
+              sections.forEach(function (s) {
+                if (s.group && s.group !== lastGroup) {
+                  lastGroup = s.group;
+                  html += '<div class="hidden lg:block text-[10px] font-extrabold text-[#A08B7A] mt-3 mb-1 first:mt-0">' + esc(s.group) + "</div>";
+                }
+                html += '<button type="button" data-sa-section="' + esc(s.id) + '" class="sa-nav-btn whitespace-nowrap lg:whitespace-normal text-right px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2">' +
+                  '<span>' + esc(s.icon) + "</span><span class=\"flex-1\">" + esc(s.ar) + "</span>" +
+                  (s.badge ? '<span class="px-2 py-0.5 rounded-full bg-[#F5D67B] text-[#6D5410] text-[9px] font-extrabold">' + esc(s.badge) + "</span>" : "") +
+                  '<span data-sa-badge="' + esc(s.id) + '" class="hidden px-1.5 py-0.5 rounded-full bg-[#F5D67B] text-[#6D5410] text-[10px] font-extrabold"></span>' +
+                  '<span class="hidden lg:inline text-[9px] font-normal opacity-60" dir="ltr">' + esc(s.id) + "</span></button>";
+                if (Array.isArray(s.subs)) {
+                  html += '<div data-sa-subs="' + esc(s.id) + '" class="hidden lg:flex-col gap-0.5 pr-4">' +
+                    s.subs.map(function (sub) {
+                      return '<button type="button" data-sa-sub="' + esc(sub[0]) + '" data-sa-sub-section="' + esc(s.id) + '" class="text-right px-2 py-1 rounded-lg text-[11px] text-[#735447] hover:bg-[#FBF7F2]">' + esc(sub[1]) + "</button>";
+                    }).join("") + "</div>";
+                }
+              });
+              return html;
+            })() +
           "</nav>" +
           '<div class="flex-1 min-w-0"><div data-sa-head></div><div data-sa-body></div></div>' +
         "</div>" +
@@ -160,8 +179,8 @@
     function paint() {
       navBtns.forEach(function (b) {
         var on = b.dataset.saSection === activeId;
-        b.className = "sa-nav-btn whitespace-nowrap lg:whitespace-normal text-right px-3 py-2 rounded-xl text-xs font-bold border transition " +
-          (on ? "bg-[#4A332A] text-white border-[#4A332A]" : "bg-white text-[#4A332A] border-[#E8DACA] hover:border-[#C89D54]");
+        b.className = "sa-nav-btn whitespace-nowrap lg:whitespace-normal text-right px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-2 " +
+          (on ? "bg-[#6D1A36] text-white border-[#6D1A36]" : "bg-transparent text-[#4A332A] border-transparent hover:bg-[#FBF7F2]");
         if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
       });
       var s = null;
@@ -176,6 +195,10 @@
             ? '<button type="button" data-sa-mfa class="mb-3 px-4 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-extrabold">🔐 التحقق بخطوتين (MFA) لحسابي</button>'
             : "");
       }
+      Array.prototype.forEach.call(el.querySelectorAll("[data-sa-subs]"), function (box) {
+        var show = box.dataset.saSubs === activeId;
+        box.className = (show ? "hidden lg:flex" : "hidden") + " lg:flex-col gap-0.5 pr-4";
+      });
       var mfaBtn = head ? head.querySelector("[data-sa-mfa]") : null;
       if (mfaBtn) mfaBtn.onclick = function () {
         if (global.LamsaAdminMfa && global.LamsaAdminMfa.openManageFromGlobals) global.LamsaAdminMfa.openManageFromGlobals();
@@ -195,6 +218,21 @@
     navBtns.forEach(function (b) {
       b.onclick = function () { activate(b.dataset.saSection, ""); };
     });
+    Array.prototype.forEach.call(el.querySelectorAll("[data-sa-sub]"), function (b) {
+      b.onclick = function () {
+        if (typeof opts.onSub === "function") opts.onSub(b.dataset.saSubSection, b.dataset.saSub);
+        else activate(b.dataset.saSubSection, "");
+      };
+    });
+    function setBadges(badges) {
+      badges = badges || {};
+      Array.prototype.forEach.call(el.querySelectorAll("[data-sa-badge]"), function (el2) {
+        var n = Number(badges[el2.dataset.saBadge] || 0);
+        el2.textContent = n > 0 ? String(n) : "";
+        el2.className = (n > 0 ? "" : "hidden ") + "px-1.5 py-0.5 rounded-full bg-[#F5D67B] text-[#6D5410] text-[10px] font-extrabold";
+      });
+    }
+    if (opts.badges) setBadges(opts.badges);
 
     if (search) {
       search.oninput = function () {
@@ -211,7 +249,7 @@
     }
 
     paint();
-    return { activate: activate, body: body, activeId: function () { return activeId; } };
+    return { activate: activate, body: body, setBadges: setBadges, activeId: function () { return activeId; } };
   }
 
   var api = {

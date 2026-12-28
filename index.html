@@ -2943,7 +2943,7 @@ function purgeDemoProv() {
       wa.addEventListener("click", () => setTimeout(() => pop.remove(), 300));
       document.body.appendChild(pop);
     });
-    const AOV_TABS = [["summary", "📊 ملخص"], ["sales", "💰 المبيعات"], ["product-review", "🛍️ مراجعة المنتجات"], ["all-products", "🧾 كل المنتجات"], ["clients", "العملاء"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["settlements", "🧾 تسويات التجار"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["coupons", "🎟️ كوبونات الحملات"], ["announcements", "📢 إعلانات داخلية"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["reports", "📈 تقارير وتصدير"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
+    const AOV_TABS = [["summary", "📊 ملخص"], ["sales", "💰 المبيعات"], ["product-review", "🛍️ مراجعة المنتجات"], ["all-products", "🧾 كل المنتجات"], ["clients", "العملاء"], ["visitors", "◎ الزوار"], ["providers", "مقدمي الخدمة"], ["merchants", "التجار"], ["stores", "🏪 المتاجر"], ["bookings", "الحجوزات"], ["revenue", "الإيرادات"], ["settlements", "🧾 تسويات التجار"], ["ads", "الإعلانات"], ["bazaars", "البازارات"], ["discounts", "🎁 الخصومات"], ["coupons", "🎟️ كوبونات الحملات"], ["announcements", "📢 إعلانات داخلية"], ["reviews", "⭐ التقييمات"], ["subs", "💳 الاشتراكات"], ["disputes", "⚖️ النزاعات"], ["complaints", "📨 الشكاوى"], ["activity", "📈 النشاط"], ["reports", "📈 تقارير وتصدير"], ["staff", "💬 المشرفين"], ["incomplete", "⏳ غير المكتملات"]];
     const admOpsActor = () => { const u = currentUser() || {}; return { id: u.supabase_id || u.id, role: u.role, permissions: u.permissions }; };
     const admUserActiveCol = x => window.LamsaAdminOps ? window.LamsaAdminOps.userActiveButton(admOpsActor(), x) : "-";
     const AOV_COLS = {
@@ -3205,10 +3205,12 @@ function purgeDemoProv() {
       if (aovTab === "summary") {
         const r = await supabaseClient.rpc("admin_overview");
         if (r.error) { body.textContent = "تعذر التحميل: " + r.error.message; return; }
-        body.innerHTML = aovSummary(r.data || {});
+        body.innerHTML = '<div id="admExtras"></div>' + aovSummary(r.data || {});
+        if (window.LamsaVisitors) void window.LamsaVisitors.renderExtras(document.getElementById("admExtras"), supabaseClient, r.data || {});
         void loadAdminReferralLeaderboard();
         return;
       }
+      if (aovTab === "visitors") { if (!isFullAdminUser()) { body.textContent = "صفحة الزوار متاحة للإدارة العليا فقط."; return; } if (window.LamsaVisitors) await window.LamsaVisitors.render(body, supabaseClient, showToast); else body.textContent = "تعذر تحميل وحدة الزوار."; return; }
       if (aovTab === "subs") { await renderAdmSubs(body); return; }
       if (aovTab === "disputes") { await renderDisputesStaff(body); return; }
       if (aovTab === "complaints") { await renderAdmComplaints(body); return; }
@@ -3321,8 +3323,25 @@ function purgeDemoProv() {
       shell = SA.renderShell(document.getElementById("superAdminShell"), {
         sections,
         activeId: startSection ? startSection.id : undefined,
-        onSection: (section, body, query) => { void openSection(section, body, query); }
+        onSection: (section, body, query) => { void openSection(section, body, query); },
+        onSub: (sectionId, tab) => {
+          aovTab = tab;
+          const sec = sections.find(x => x.id === sectionId);
+          if (sec && shell) { shell.activate(sectionId, ""); }
+        }
       });
+      if (isFullAdminUser() && shell) {
+        void supabaseClient.rpc("admin_overview").then(r => {
+          if (r.error || !r.data || !shell) return;
+          shell.setBadges({
+            users: (Number(r.data.providers_pending) || 0) + (Number(r.data.merchants_pending) || 0),
+            marketing: Number((r.data.ads_by_status || {}).pending) || 0
+          });
+        }, () => {});
+        void supabaseClient.rpc("admin_list_pending_products").then(r => {
+          if (!r.error && Array.isArray(r.data) && shell) shell.setBadges({ products: r.data.length });
+        }, () => {});
+      }
       if (shell && startSection) shell.activate(startSection.id, "");
     }
 
@@ -4498,6 +4517,7 @@ async function showDisputeDetail(id, box) {
         }
       }
       usageStart();
+      if (window.LamsaVisitors && supabaseClient) { window.LamsaVisitors.start(supabaseClient, () => !!currentUser()); window.LamsaVisitors.track(appState.route || "home"); }
       if (!verifiedAdminUserId && currentUser()?.role === "admin") {
         db.currentUserId = null;
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
@@ -4927,13 +4947,8 @@ async function showDisputeDetail(id, box) {
             if (a.v || a.c) void supabaseClient.rpc("log_usage", { p_page: k, p_views: a.v, p_clicks: a.c }).then(() => {}, () => {});
           });
         }
-        const anonId = usageAnonId();
-        if (supabaseClient && anonId) {
-          Object.keys(usageAgg).forEach(k => {
-            const a = usageAgg[k];
-            if (a.v || a.c) void supabaseClient.rpc("log_anon_usage", { p_anon_id: anonId, p_page: k, p_views: a.v, p_clicks: a.c }).then(() => {}, () => {});
-          });
-        }
+        // الزوار: جلسة مجهولة مؤقتة عبر LamsaVisitors بدل معرف المتصفح الدائم القديم.
+        try { localStorage.removeItem("st_anon_id"); } catch (e) {}
       } catch (e) {}
       Object.keys(usageAgg).forEach(k => delete usageAgg[k]);
     }
@@ -5033,6 +5048,7 @@ async function showDisputeDetail(id, box) {
       appState.route = route;
       Object.assign(appState, extra);
       usageLogView(route);
+      if (window.LamsaVisitors) window.LamsaVisitors.track(route);
       renderAnnouncementBar();
     if (window.location.hash && window.location.hash.startsWith("#open_invite=")) {
       setTimeout(() => showOpenInviteModal(decodeURIComponent(window.location.hash.slice(13))), 120);
@@ -9759,6 +9775,7 @@ function merchantDashboardView() {
   <script src="/assets/js/sales-management.js"></script>
   <script src="/assets/js/commerce.js"></script>
   <script src="/assets/js/super-admin.js"></script>
+  <script src="/assets/js/admin-visitors.js"></script>
   <script src="/assets/js/store-directory.js"></script>
   <script src="/assets/js/store-rich-cards-config.js"></script>
   <script src="/assets/js/store-sharing.js"></script>
