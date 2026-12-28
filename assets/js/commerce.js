@@ -1094,11 +1094,13 @@
     var n = Number(s);
     return Number.isFinite(n) ? n : null;
   }
+  // وحدة العمولة موحّدة: نقاط مئوية (5 تعني 5٪) — نفس وحدة الخادم
+  // (commission = subtotal * rate / 100). لا تخمين للوحدة هنا أبداً.
   function commissionText(rate) {
     if (rate == null || rate === "") return "غير محددة";
     var n = Number(rate);
     if (!Number.isFinite(n)) return String(rate);
-    return num(n <= 1 ? n * 100 : n) + "٪";
+    return num(n) + "٪";
   }
 
   function merchantSettingsFormHtml(s) {
@@ -1394,12 +1396,11 @@
           : '<p class="text-xs text-[#735447]">لا توجد أسعار مريبة حالياً ✅</p>') + "</section>" +
         '<section class="' + CARD + '"><h3 class="font-extrabold text-[#4A332A]">⚙️ نسبة عمولة المنصة</h3>' +
         '<form data-commission-form class="flex flex-wrap items-end gap-2">' +
-        '<label class="text-xs font-bold flex-1 min-w-[160px]">النسبة (القيمة المخزنة حالياً: ' + E(data.commission_rate == null ? "—" : data.commission_rate) +
-        ' = ' + E(commissionText(data.commission_rate)) + ")" +
-        '<input name="commission_rate" type="number" min="0" step="0.0001" required value="' + E(data.commission_rate == null ? "" : data.commission_rate) +
+        '<label class="text-xs font-bold flex-1 min-w-[160px]">النسبة ٪ (الحالية: ' + E(commissionText(data.commission_rate)) + ")" +
+        '<input name="commission_rate" type="number" min="0" max="100" step="0.01" required value="' + E(data.commission_rate == null ? "" : data.commission_rate) +
         '" dir="ltr" class="' + FIELD + '" /></label>' +
         '<button type="submit" class="' + BTN + '">حفظ العمولة</button></form>' +
-        '<p class="text-xs text-[#735447]">أدخلي القيمة بنفس صيغة التخزين الحالية (مثال: 0.05 تعني 5٪ إن كانت مخزنة ككسر).</p>' +
+        '<p class="text-xs text-[#735447]">الوحدة نقاط مئوية: إدخال 5 يعني عمولة 5٪ (على طلب بقيمة 100 تكون العمولة 5). إدخال 0.05 يعني 0.05٪ فقط.</p>' +
         '<p data-commission-note role="status" class="text-sm font-bold"></p></section>';
 
       var form = box.querySelector("[data-commission-form]");
@@ -1407,7 +1408,8 @@
         e.preventDefault();
         var value = numberOrNull(new FormData(form).get("commission_rate"));
         var note = box.querySelector("[data-commission-note]");
-        if (value == null || value < 0) { note.textContent = "أدخلي نسبة صحيحة."; return; }
+        if (value == null || value < 0 || value > 100) { note.textContent = "أدخلي نسبة بين 0 و100 (5 تعني 5٪)."; return; }
+        if (value > 0 && value <= 1 && !window.confirm("النسبة المدخلة " + value + "٪ (أقل من أو تساوي 1٪). إن كنت تقصدين " + (value * 100) + "٪ فألغِي وعدّلي القيمة. متابعة الحفظ؟")) return;
         var btn = form.querySelector("button[type=submit]");
         btn.disabled = true;
         try {
