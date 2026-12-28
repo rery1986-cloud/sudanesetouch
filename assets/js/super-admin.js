@@ -11,27 +11,27 @@
     { id: "dashboard", ar: "لوحة المؤشرات", en: "Dashboard", icon: "📊", tabs: ["summary"], perm: null, status: "working",
       source: "RPC ‏admin_overview", note: "كل رقم من الخادم؛ لا أرقام محلية أو وهمية." },
     { id: "users", ar: "إدارة المستخدمين", en: "Users", icon: "👥", tabs: ["clients", "providers", "merchants", "incomplete"], perm: "manage_providers", status: "partial",
-      source: "RPC ‏admin_list_users / admin_list_incomplete", note: "اعتماد/رفض مقدمات وتجار يعمل خادمياً؛ إيقاف حساب على الخادم غير متاح بعد." },
+      source: "RPC ‏admin_list_users / admin_list_incomplete", note: "اعتماد/رفض مقدمات وتجار يعمل خادمياً؛ إيقاف/تفعيل الحساب خادمياً بسبب وسجل تدقيق جاهز ومختبَر على بيئة الاختبار، ويظهر حياً بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي." },
     { id: "stores", ar: "المتاجر والتجار", en: "Stores & Merchants", icon: "🏪", tabs: ["stores", "merchants"], perm: "manage_merchants", status: "working",
       source: "RPC ‏admin_list_merchants وإجراءات المتاجر الموجودة", note: "إنشاء/تعديل/اعتماد/ربط حساب من نفس الوظائف الحالية." },
-    { id: "products", ar: "المنتجات", en: "Products", icon: "🛍️", tabs: ["product-review"], perm: null, status: "partial",
-      source: "RPC ‏admin_list_pending_products / admin_review_product", note: "مراجعة المعلّقة تعمل؛ قائمة كل المنتجات وسجل قرارات المراجعة غير موجودين بعد." },
+    { id: "products", ar: "المنتجات", en: "Products", icon: "🛍️", tabs: ["product-review", "all-products"], perm: null, status: "partial",
+      source: "RPC ‏admin_list_pending_products / admin_review_product", note: "مراجعة المعلّقة تعمل؛ قائمة كل المنتجات بفلاتر وترقيم وسجل قرارات المراجعة (المراجِعة والسبب والوقت) جاهزة ومختبَرة على بيئة الاختبار، وتظهر حية بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي." },
     { id: "sales", ar: "المبيعات والطلبات", en: "Sales & Orders", icon: "💰", tabs: ["sales"], perm: null, status: "working",
       source: "دفتر المبيعات الخادمي ووحدة التجارة", note: "تواصل واتساب ليس عملية بيع مؤكدة؛ المؤكد إقرار التاجر فقط." },
     { id: "returns", ar: "المرتجعات", en: "Returns", icon: "↩️", tabs: [], perm: null, status: "unavailable",
       source: "لا جدول/دالة مرتجعات إدارية بعد", note: "حالة refunded في دفتر المبيعات ليست دليلاً على تنفيذ رد مالي. القسم يحتاج بناءً خادمياً (P3)." },
     { id: "services", ar: "الخدمات والحجوزات", en: "Services & Bookings", icon: "📅", tabs: ["bookings", "providers"], perm: "manage_providers", status: "partial",
-      source: "RPC ‏admin_list_bookings / admin_booking_stats", note: "الحجوزات عرض وإحصاء؛ إلغاء/إعادة جدولة غير متاحين بعد. مقدمات النساء لا يظهرن خارج قسمهن." },
+      source: "RPC ‏admin_list_bookings / admin_booking_stats", note: "الحجوزات عرض وإحصاء؛ إلغاء/إعادة جدولة إدارياً بسبب وسجل وإشعار للطرفين جاهز ومختبَر على بيئة الاختبار، ويظهر حياً بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي. مقدمات النساء لا يظهرن خارج قسمهن." },
     { id: "support", ar: "خدمة العملاء والشكاوى", en: "Support & Complaints", icon: "🎫", tabs: ["disputes", "complaints", "reviews"], perm: "manage_reports", status: "partial",
-      source: "نزاعات staff_list_disputes + شكاوى عبر تذاكر الدعم support_tickets + تقييمات", note: "تذاكر الدعم من مودال الدعم الحالي؛ إسناد/SLA غير موجودين بعد." },
-    { id: "marketing", ar: "التسويق والإعلانات", en: "Marketing & Ads", icon: "📣", tabs: ["ads", "bazaars", "discounts", "subs"], perm: "manage_ads", status: "partial",
-      source: "RPCs الإعلانات والبازارات والخصومات والاشتراكات", note: "اعتماد الإعلانات يعمل؛ كوبون حملة وبث تسويقي غير موجودين بعد." },
-    { id: "revenue", ar: "الإيرادات والعمولات", en: "Revenue & Commissions", icon: "🧾", tabs: ["revenue", "subs"], perm: null, status: "partial",
-      source: "RPC ‏admin_list_revenues واشتراكات", note: "العمولة بنقاط مئوية (5 = 5٪)؛ تسويات ودفعات مستحقة غير موجودة بعد." },
-    { id: "reports", ar: "التقارير والتحليلات", en: "Reports & Analytics", icon: "📈", tabs: ["activity", "summary"], perm: null, status: "partial",
-      source: "RPCs النشاط والملخص؛ تصدير CSV من دفتر المبيعات", note: "تقارير مجدولة وقمع تحويل غير موجودين بعد." },
+      source: "نزاعات staff_list_disputes + شكاوى عبر تذاكر الدعم support_tickets + تقييمات", note: "إسناد التذكرة لمشرفة وأولوية وموعد SLA وشارة تأخر وعرض المتأخرات وسجل معالجة كامل جاهزة ومختبَرة على بيئة الاختبار، وتظهر حية بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي؛ قبل ذلك يبقى عرض الشكاوى الحالي كما هو." },
+    { id: "marketing", ar: "التسويق والإعلانات", en: "Marketing & Ads", icon: "📣", tabs: ["ads", "bazaars", "discounts", "coupons", "announcements", "subs"], perm: "manage_ads", status: "partial",
+      source: "RPCs الإعلانات والبازارات والخصومات والاشتراكات", note: "اعتماد الإعلانات والبازارات والخصومات يعمل؛ كوبونات الحملات (إدارة وتحقق واستبدال وتتبع استخدام) والإعلانات الداخلية باستهداف العملاء/التجار/مقدمي الخدمة جاهزة ومختبَرة على بيئة الاختبار وتظهر حية بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي. الكوبون غير مربوط بإتمام الشراء بعد، والإعلان داخل المنصة فقط بلا واتساب أو SMS." },
+    { id: "revenue", ar: "الإيرادات والعمولات", en: "Revenue & Commissions", icon: "🧾", tabs: ["revenue", "settlements", "subs"], perm: null, status: "partial",
+      source: "RPC ‏admin_list_revenues واشتراكات + أرصدة/تسويات التجار", note: "العمولة 0٪ حالياً؛ أرصدة التجار من الطلبات المؤكدة/المكتملة منفصلة بالعملة وتسويات مسودة/معتمدة/سُجّل دفعها يدوياً خارج المنصة مع سجل تدقيق جاهزة ومختبَرة على بيئة الاختبار وتظهر حية بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي. إقرار/تسجيل لا تحصيل: المنصة لا تنفّذ دفعاً ولا تحويلاً." },
+    { id: "reports", ar: "التقارير والتحليلات", en: "Reports & Analytics", icon: "📈", tabs: ["activity", "reports", "summary"], perm: null, status: "partial",
+      source: "RPCs النشاط والملخص + تقارير مجدولة داخل المنصة وتصدير CSV بفلاتر", note: "تقارير يومية/أسبوعية تُولّد وتُحفظ داخل المنصة (cron-ready؛ تفعيل الجدولة على الإنتاج بموافقة رؤي) وتصدير CSV بفلاتر تاريخ/متجر/عملة/حالة وإجماليات منفصلة بالعملة جاهزان ومختبَران على بيئة الاختبار ويظهران حيين بعد تطبيق تحديث قاعدة الإنتاج بموافقة رؤي. لا بريد ولا واتساب؛ قمع التحويل غير موجود بعد." },
     { id: "security", ar: "الأمن وإعدادات النظام", en: "Security & System", icon: "🛡️", tabs: ["staff"], perm: "staff", status: "partial",
-      source: "دعوات/تفاصيل المشرفات الموجودة", note: "MFA وحماية كشف أرقام التجار ليست حية بعد (مسودة P1 غير مطبقة)؛ لا أرقام تجار في سجلات التدقيق." }
+      source: "دعوات/تفاصيل المشرفات الموجودة", note: "التحقق بخطوتين (MFA) متاح للإدارة والمشرفات ويُفرض تلقائياً على كل حساب بعد تسجيله فيه (دعوة قابلة للتأجيل قبل التسجيل، ورمز إلزامي بعده)؛ حماية كشف أرقام التجار حية على الإنتاج (حدّ كشف وسجل تدقيق بلا أرقام)؛ لا أرقام تجار في سجلات التدقيق." }
   ];
 
   var STATUS_LABEL = { working: "يعمل فعلياً", partial: "يعمل جزئياً", unavailable: "غير متاح بعد" };
@@ -171,8 +171,15 @@
       } else if (s && head) {
         head.innerHTML = '<div class="flex flex-wrap items-center gap-2 mb-1"><h3 class="text-base font-extrabold text-[#4A332A]">' + esc(s.icon) + " " + esc(s.ar) +
           '</h3>' + statusBadge(s) + '<span class="text-[10px] text-[#735447]">المصدر: ' + esc(s.source) + "</span></div>" +
-          '<p class="text-[11px] text-[#735447] mb-3">' + esc(s.note) + "</p>";
+          '<p class="text-[11px] text-[#735447] mb-3">' + esc(s.note) + "</p>" +
+          (s.id === "security"
+            ? '<button type="button" data-sa-mfa class="mb-3 px-4 py-2 rounded-xl bg-[#4A332A] text-white text-xs font-extrabold">🔐 التحقق بخطوتين (MFA) لحسابي</button>'
+            : "");
       }
+      var mfaBtn = head ? head.querySelector("[data-sa-mfa]") : null;
+      if (mfaBtn) mfaBtn.onclick = function () {
+        if (global.LamsaAdminMfa && global.LamsaAdminMfa.openManageFromGlobals) global.LamsaAdminMfa.openManageFromGlobals();
+      };
     }
 
     function activate(id, query) {

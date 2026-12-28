@@ -24,7 +24,7 @@ test("twelve sections in owner order with honest status", () => {
   assert.deepEqual(returns.tabs, []);
   assert.ok(returns.note.includes("ليست دليلاً على تنفيذ رد مالي"));
   assert.ok(SA.sectionById("sales").note.includes("ليس عملية بيع مؤكدة"));
-  assert.ok(SA.sectionById("security").note.includes("ليست حية بعد"));
+  assert.ok(SA.sectionById("security").note.includes("التحقق بخطوتين (MFA) متاح"));
 });
 
 test("every section tab exists in the existing admin tabs (no invented wiring)", () => {
