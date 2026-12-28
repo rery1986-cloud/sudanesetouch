@@ -1,7 +1,7 @@
 "use strict";
 
-const SUPABASE_URL = "https://gjoybqpjmiobsoskzlgf.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R";
+const { resolveServerConfig } = require("../assets/js/supabase-config.js");
+const PRODUCTION_CONFIG = { url: "https://gjoybqpjmiobsoskzlgf.supabase.co", key: "sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R" };
 const PRODUCTION_HOSTS = new Set(["www.sudanesetouch.com","sudanesetouch.com"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const richCardsEnabled = require("../assets/js/store-rich-cards-config.js");
@@ -58,16 +58,18 @@ module.exports = async function handler(req,res) {
   if(method!=="GET"&&method!=="HEAD"){res.setHeader("Allow","GET, HEAD");return send(res,405,"<!doctype html><title>Method Not Allowed</title>",method);}
   const origin=requestOrigin(req);
   if(!origin) return send(res,421,"<!doctype html><title>Misdirected Request</title>",method);
+  const cfg=resolveServerConfig(process.env,new URL(origin).hostname,PRODUCTION_CONFIG);
+  if(!cfg.ok) return send(res,503,"<!doctype html><title>بيئة غير مهيأة</title>",method);
   const id=String((req.query&&req.query.id)||"");
   if(!UUID_RE.test(id)) return send(res,404,"<!doctype html><title>غير موجود</title><p>المتجر غير موجود.</p>",method);
   let response;
   try {
-    const endpoint=new URL(SUPABASE_URL+"/rest/v1/merchants");
+    const endpoint=new URL(cfg.url+"/rest/v1/merchants");
     endpoint.searchParams.set("select","id,business_name,display_name,avatar_url");
     endpoint.searchParams.set("id","eq."+id);
     endpoint.searchParams.set("verification_status","eq.approved");
     endpoint.searchParams.set("limit","1");
-    response=await fetch(endpoint.toString(),{method:"GET",headers:{apikey:SUPABASE_PUBLISHABLE_KEY,Accept:"application/json"},signal:AbortSignal.timeout(7000)});
+    response=await fetch(endpoint.toString(),{method:"GET",headers:{apikey:cfg.key,Accept:"application/json"},signal:AbortSignal.timeout(7000)});
   } catch (_) { return send(res,503,"<!doctype html><title>تعذّر مؤقت</title>",method); }
   if(!response.ok) return send(res,503,"<!doctype html><title>تعذّر مؤقت</title>",method);
   let rows;

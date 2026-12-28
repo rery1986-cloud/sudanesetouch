@@ -102,9 +102,11 @@
   async function loadDirectory() {
     var sb = supabase();
     if (!sb) { setContent(emptyState("قسم خاص", "تعذر الاتصال بالخدمة حالياً. حاول لاحقاً.", "")); return; }
-    var result = await sb.from("service_providers").select("id, display_name, bio, service_categories, city, district, avatar_url, average_rating, is_available").eq("visibility", "private").order("display_name", { ascending: true });
+    // عمود visibility بلا منح SELECT؛ الحماية من RLS (الخاص لا يصل إلا لصاحبة الوصول/الإدارة).
+    // نطلب أعمدة ممنوحة فقط ونبقي الدليل لمقدمات النساء حصراً.
+    var result = await sb.from("service_providers").select("id, display_name, bio, service_categories, city, district, avatar_url, average_rating, is_available, audience").order("display_name", { ascending: true });
     if (result.error) { setContent(emptyState("قسم خاص", "تعذر تحميل الدليل حالياً. حاول لاحقاً.", "")); return; }
-    var rows = Array.isArray(result.data) ? result.data : [];
+    var rows = (Array.isArray(result.data) ? result.data : []).filter(function (row) { return row.audience === "women"; });
     setContent('<section class="space-y-5"><div><h2 class="text-xl font-extrabold">دليل مقدمات الخدمة</h2><p class="text-sm text-[#735447] mt-1">ملفات مقدّمات الخدمة المتاحة داخل القسم الخاص.</p></div>'
       + (rows.length ? '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">' + rows.map(providerCard).join("") + '</div>' : emptyState("لا توجد ملفات متاحة حالياً", "سيظهر الدليل عند توفر ملفات مقدّمات الخدمة.", ""))
       + '<button type="button" data-private-refresh class="px-4 py-2 rounded-xl border border-[#6D1A36] text-[#6D1A36] font-bold">تحديث</button></section>');
@@ -116,15 +118,38 @@
     var sb = supabase();
     if (!sb) return;
     var requests = await sb.rpc("admin_list_private_requests");
-    var providers = await sb.from("service_providers").select("id, display_name, visibility").order("display_name", { ascending: true });
+    var providers = await sb.from("service_providers").select("id, display_name, audience, service_categories").order("display_name", { ascending: true });
     var requestRows = requests.error ? [] : (requests.data || []);
     var providerRows = providers.error ? [] : (providers.data || []);
     var requestHtml = requestRows.length ? '<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th class="p-2 text-right">الاسم</th><th class="p-2 text-right">المدينة</th><th class="p-2 text-right">نوع الحساب</th><th class="p-2 text-right">الحالة</th><th class="p-2 text-right">التاريخ</th><th class="p-2"></th></tr></thead><tbody>'
       + requestRows.map(function (row) { return '<tr class="border-t border-[#E8DACA]"><td class="p-2">' + esc(row.full_name || "-") + '</td><td class="p-2">' + esc(row.city || "-") + '</td><td class="p-2">' + esc(row.account_type || "-") + '</td><td class="p-2">' + esc(row.status || "-") + '</td><td class="p-2">' + esc(row.requested_at ? new Date(row.requested_at).toLocaleDateString("ar-SA") : "-") + '</td><td class="p-2 whitespace-nowrap"><button type="button" data-private-decision="approved" data-private-user="' + esc(row.user_id) + '" class="text-emerald-700 font-bold ml-2">قبول</button><button type="button" data-private-decision="denied" data-private-user="' + esc(row.user_id) + '" class="text-rose-700 font-bold">رفض</button></td></tr>'; }).join("") + '</tbody></table></div>' : '<p class="text-sm text-[#735447]">لا توجد طلبات دخول حالياً.</p>';
-    var providerHtml = providerRows.length ? '<div class="space-y-2">' + providerRows.map(function (row) { return '<div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-white border border-[#E8DACA]"><span class="font-bold">' + esc(row.display_name || "مقدم خدمة") + '</span><select data-private-visibility="' + esc(row.id) + '" class="px-3 py-2 rounded-xl border"><option value="public" ' + (row.visibility === "public" ? "selected" : "") + '>ظاهر للجميع</option><option value="private" ' + (row.visibility !== "public" ? "selected" : "") + '>خاص</option></select></div>'; }).join("") + '</div>' : '<p class="text-sm text-[#735447]">تعذر تحميل قائمة مقدمي الخدمة.</p>';
+    var AUD = { women: "خدمات نسائية — قسم النساء فقط", men: "خدمات رجالية", all: "خدمات عامة" };
+    var providerHtml = providerRows.length ? '<p class="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠️ الحالة الحالية للرؤية لا تُقرأ مباشرة (عمود visibility بلا منح قراءة)؛ الأزرار تضبطها صراحة عبر الخادم. «خاص/ظاهر للجميع» هنا يخص دليل القسم الخاص فقط. ظهور المقدمة في «الكل» أو الخدمات العامة يحكمه جمهور خدماتها، ومقدمات النساء لا يظهرن خارج قسم النساء. جعل ملف نسائي «ظاهراً للجميع» يُخرجه من الدليل الخاص.</p><div class="space-y-2">' + providerRows.map(function (row) {
+      var cats = Array.isArray(row.service_categories) ? row.service_categories.join("، ") : (row.service_categories || "");
+      var womenCats = ["henna", "makeup", "hair", "lashes", "brows", "nails", "waxing", "skincare", "bridal", "salons", "spa-relax", "women-photography"];
+      var catList = Array.isArray(row.service_categories) ? row.service_categories : [row.service_categories || ""];
+      var womenSpecialty = catList.some(function (c) { var v = String(c || "").trim(); return womenCats.indexOf(v) !== -1 || /(نسائي|نساء|سيدات|عروس|حناء|حنة|نقش|مكياج|رموش|حواجب|أظافر|صالونات التجميل)/.test(v); });
+      var audienceKnown = row.audience === "women" || row.audience === "men" || row.audience === "all";
+      // Fail-closed: unknown audience or a women specialty blocks "public".
+      var isWomen = row.audience === "women" || womenSpecialty || !audienceKnown;
+      return '<div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-white border border-[#E8DACA]"><span class="font-bold">' + esc(row.display_name || "مقدم خدمة")
+        + ' <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ' + (isWomen ? "bg-rose-100 text-rose-800" : "bg-[#F3EAE0] text-[#735447]") + '">' + esc(AUD[row.audience] || "الجمهور غير محدد") + '</span>'
+        + (cats ? ' <span class="text-xs text-[#735447]">' + esc(cats) + '</span>' : '') + '</span>'
+        + '<span class="flex gap-2"><button type="button" data-private-visibility="' + esc(row.id) + '" data-visibility-value="private" data-audience="' + esc(row.audience || "") + '" data-women="' + (isWomen ? "1" : "") + '" data-name="' + esc(row.display_name || "") + '" class="px-3 py-2 rounded-xl border font-bold">جعله خاصاً</button>'
+        + '<button type="button" data-private-visibility="' + esc(row.id) + '" data-visibility-value="public" data-audience="' + esc(row.audience || "") + '" data-women="' + (isWomen ? "1" : "") + '" data-name="' + esc(row.display_name || "") + '" class="px-3 py-2 rounded-xl border font-bold"' + (isWomen ? " disabled" : "") + '>ظاهر للجميع' + (isWomen ? " (ممنوع للنسائي/غير محدد الجمهور)" : "") + '</button></span></div>';
+    }).join("") + '</div>' : '<p class="text-sm text-[#735447]">تعذر تحميل قائمة مقدمي الخدمة.</p>';
     setContent('<div class="space-y-6"><section class="glass-card rounded-3xl p-5 space-y-4"><h2 class="text-xl font-extrabold">طلبات الدخول</h2>' + requestHtml + '</section><section class="glass-card rounded-3xl p-5 space-y-4"><h2 class="text-xl font-extrabold">رؤية مقدمات الخدمة</h2>' + providerHtml + '</section></div>');
     layer.querySelectorAll("[data-private-decision]").forEach(function (button) { button.onclick = async function () { if (!window.confirm(button.dataset.privateDecision === "approved" ? "هل تريد قبول طلب الدخول؟" : "هل تريد رفض طلب الدخول؟")) return; var r = await sb.rpc("admin_set_private_access", { p_user: button.dataset.privateUser, p_status: button.dataset.privateDecision }); if (r.error) toast("تعذر تحديث طلب الدخول"); else renderAdmin(); }; });
-    layer.querySelectorAll("[data-private-visibility]").forEach(function (select) { select.onchange = async function () { if (!window.confirm("هل تريد تغيير رؤية هذا الملف؟")) { renderAdmin(); return; } var r = await sb.rpc("admin_set_provider_visibility", { p_provider: select.dataset.privateVisibility, p_visibility: select.value }); if (r.error) { toast("تعذر تحديث رؤية الملف"); renderAdmin(); } else toast("تم تحديث رؤية الملف", "success"); }; });
+    layer.querySelectorAll("[data-private-visibility]").forEach(function (select) { select.onclick = async function () {
+      var value = select.dataset.visibilityValue;
+      if (value === "public" && (select.dataset.women === "1" || select.dataset.audience === "women" || !select.dataset.audience)) { toast("ممنوع: ملف خدمات نسائية أو غير محدد الجمهور لا يُجعل ظاهراً للجميع حفاظاً على خصوصية النساء"); renderAdmin(); return; }
+      var msg = value === "public"
+        ? "جعل ملف «" + (select.dataset.name || "") + "» ظاهراً للجميع يُخرجه من دليل القسم الخاص. ظهوره في «الكل»/الخدمات العامة يحكمه جمهور خدماته. متابعة؟"
+        : "جعل ملف «" + (select.dataset.name || "") + "» خاصاً يُبقيه داخل دليل القسم الخاص فقط. متابعة؟";
+      if (!window.confirm(msg)) { renderAdmin(); return; }
+      var r = await sb.rpc("admin_set_provider_visibility", { p_provider: select.dataset.privateVisibility, p_visibility: value });
+      if (r.error) { toast("تعذر تحديث رؤية الملف"); renderAdmin(); } else toast("تم تحديث رؤية الملف", "success");
+    }; });
   }
   async function render() {
     var u = user();
