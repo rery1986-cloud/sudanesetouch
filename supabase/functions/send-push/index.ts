@@ -6,7 +6,7 @@ const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const pushSecret = Deno.env.get("PUSH_WEBHOOK_SECRET") || "";
 const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY") || "";
 const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "";
-const vapidPublicKey = "BIgk55fwEx0aFsjEKpAMd2bianAqkGPZwZFso9VkTXCGDYVi8ij4B_JwoSAa3YttnSv80Z0sSZskQJ58-j8Kd44";
+const vapidPublicKey = "BMKyb8QVecMF4ty4uY_OgzibfPMwgEx1lr-ioqUjGkfYN8JmLpG-RNaX9NNx2V0rnGMmgM3o7Dvn1F_CHflcjnM";
 const dashboardUrl = "https://www.sudanesetouch.com/dashboard";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {

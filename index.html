@@ -4370,7 +4370,7 @@ async function showDisputeDetail(id, box) {
       usagePing();
     }
     // G52: Web Push. Service worker registration + phone-notification opt-in on user gesture.
-    const pushVapidPublicKey = "BIgk55fwEx0aFsjEKpAMd2bianAqkGPZwZFso9VkTXCGDYVi8ij4B_JwoSAa3YttnSv80Z0sSZskQJ58-j8Kd44";
+    const pushVapidPublicKey = "BMKyb8QVecMF4ty4uY_OgzibfPMwgEx1lr-ioqUjGkfYN8JmLpG-RNaX9NNx2V0rnGMmgM3o7Dvn1F_CHflcjnM";
     if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); }
     function pushUrlB64ToU8(base64String) {
       const padding = "=".repeat((4 - base64String.length % 4) % 4);
