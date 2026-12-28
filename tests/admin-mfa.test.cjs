@@ -85,3 +85,16 @@ test("build copies assets recursively (new module ships without build change)", 
   const build = fs.readFileSync(path.join(root, "build-public.sh"), "utf8");
   assert.ok(build.includes("cp -r assets _site/assets"));
 });
+
+test("backup factor: challenge can choose the backup device", () => {
+  const primary = { id: "f1", factor_type: "totp", status: "verified", friendly_name: "Sudanese Touch Admin" };
+  const backup = { id: "f9", factor_type: "totp", status: "verified", friendly_name: "Sudanese Touch Admin (backup)" };
+  assert.equal(MFA.selectChallengeFactor([primary, backup], "f9").id, "f9");
+  assert.equal(MFA.selectChallengeFactor([primary, backup], "missing").id, "f1");
+  assert.equal(MFA.selectChallengeFactor([unverified], "f2"), null);
+  assert.equal(MFA.factorLabel(backup, 1), "النسخة الاحتياطية");
+  assert.equal(MFA.factorLabel(primary, 0), "الجهاز الأساسي");
+  assert.ok(mfaSrc.includes("أضيفي نسخة احتياطية"), "عرض إضافة نسخة احتياطية");
+  assert.ok(mfaSrc.includes("من أي جهاز ستأخذين الرمز؟"), "اختيار الجهاز عند التحدي");
+  assert.ok(mfaSrc.includes("تأكدي أنك تستطيعين فتح لوحة Supabase"), "تحذير الاستعادة قبل التفعيل");
+});
