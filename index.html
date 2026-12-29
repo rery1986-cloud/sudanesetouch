@@ -307,6 +307,7 @@
   <script src="/assets/js/admin-marketing.js"></script>
   <script src="/assets/js/admin-finance.js"></script>
   <script src="/assets/js/admin-pages.js"></script>
+  <script src="/assets/js/auth-entry.js"></script>
   <script>
     // =========================================================================
     // 1. EMBEDDED ASSETS & INITIAL SEED DATA (SEPARATED FROM REAL USERS)
@@ -1733,7 +1734,7 @@ async function rtDecorate() {
     row.innerHTML = h; b.parentNode.insertBefore(row, b);
   });
   grid.querySelectorAll("[data-rtp]").forEach(b => { b.onclick = async () => {
-    if (!rtUser()) { showToast("سجّل الدخول أولاً لتقييم المتجر", "warn"); return showLoginModal(); }
+    if (!rtUser()) { showToast("سجّل الدخول أولاً لتقييم المتجر", "warn"); return showAuthModal(); }
     const r = await supabaseClient.rpc("save_product_rating", { p_product_id: b.dataset.rtp, p_rating: Number(b.dataset.v) });
     if (r.error) return showToast(rtErr(r.error), "error");
     showToast("✓ تم حفظ تقييمك"); drawShop();
@@ -1760,10 +1761,10 @@ async function rtDrawStoreBox(box, sel, mine, all) {
   if (!all && (d.items || []).length > 5) h += '<button type="button" id="rtMore" class="text-xs font-bold underline">عرض المزيد</button>';
   box.innerHTML = h;
   if (mine && mine.comment && document.getElementById("rtComment")) document.getElementById("rtComment").value = mine.comment;
-  box.querySelectorAll("[data-rts]").forEach(b => { b.onclick = () => { if (!rtUser()) { showToast("سجّل الدخول أولاً لتقييم المتجر", "warn"); return showLoginModal(); } rtSt.pick = Number(b.dataset.rts); const c = document.getElementById("rtComment"); const v = c ? c.value : ""; rtDrawStoreBox(box, sel, mine, all).then(() => { const c2 = document.getElementById("rtComment"); if (c2) c2.value = v; }); }; });
+  box.querySelectorAll("[data-rts]").forEach(b => { b.onclick = () => { if (!rtUser()) { showToast("سجّل الدخول أولاً لتقييم المتجر", "warn"); return showAuthModal(); } rtSt.pick = Number(b.dataset.rts); const c = document.getElementById("rtComment"); const v = c ? c.value : ""; rtDrawStoreBox(box, sel, mine, all).then(() => { const c2 = document.getElementById("rtComment"); if (c2) c2.value = v; }); }; });
   const send = document.getElementById("rtSend");
   if (send) send.onclick = async () => {
-    if (!rtUser()) { showToast("سجّل الدخول أولاً لتقييم المتجر", "warn"); return showLoginModal(); }
+    if (!rtUser()) { showToast("سجّل الدخول أولاً لتقييم المتجر", "warn"); return showAuthModal(); }
     if (!rtSt.pick) return showToast("اختر عدد النجوم أولاً", "warn");
     send.disabled = true;
     const r = await supabaseClient.rpc("save_store_review", { p_merchant_id: sel, p_rating: rtSt.pick, p_comment: (document.getElementById("rtComment").value || "").trim() });
@@ -1771,7 +1772,7 @@ async function rtDrawStoreBox(box, sel, mine, all) {
     if (r.error) return showToast(rtErr(r.error), "error");
     showToast("✓ شكراً، تم حفظ تقييمك"); rtSt.pick = 0; drawShop();
   };
-  const lg = document.getElementById("rtLogin"); if (lg) lg.onclick = () => showLoginModal();
+  const lg = document.getElementById("rtLogin"); if (lg) lg.onclick = () => showAuthModal();
   const mr = document.getElementById("rtMore"); if (mr) mr.onclick = () => rtDrawStoreBox(box, sel, mine, true);
   const md = document.getElementById("rtMod"); if (md) md.onclick = () => rtModModal();
   box.querySelectorAll("[data-rtrep]").forEach(b => { b.onclick = async () => {
@@ -2308,7 +2309,7 @@ function purgeDemoProv() {
     async function showMerchantContact(merchantId, name, prod) {
       const user = currentUser();
       const isAdm = !!(user && user.role === "admin" && supabaseClient && user.auth_user_id);
-      if (!user) { showToast("سجّل الدخول للتواصل مع البائع", "warn"); return showLoginModal(); }
+      if (!user) { showToast("سجّل الدخول للتواصل مع البائع", "warn"); return showAuthModal(); }
       if (!supabaseClient || !user.auth_user_id) { showToast("سجّل الدخول بحسابك الحقيقي للتواصل", "warn"); return; }
       // Product purchase: save the order on the server before WhatsApp (like booking).
       if (prod && prod.id && !isAdm) return showPurchaseOrderForm(merchantId, name, prod, user);
@@ -4550,6 +4551,7 @@ async function showDisputeDetail(id, box) {
               }
               renderHeader();
               navigate("dashboard");
+              returnToSavedPath();
               return;
             }
             const mfaCancelled = window.LamsaAdminMfa?.consumeCancelled?.(nextSession.user.id);
@@ -4582,6 +4584,7 @@ async function showDisputeDetail(id, box) {
               await handleGoogleSignedIn(session.user, appUser);
               renderHeader();
               navigate("dashboard");
+              returnToSavedPath();
             } else {
               renderHeader();
               renderMain();
@@ -5147,6 +5150,7 @@ async function showDisputeDetail(id, box) {
       renderMain();
       window.scrollTo({ top: 0, behavior: "smooth" });
       navPush();
+      if (window.LamsaSignupNudge) { try { window.LamsaSignupNudge.onSection(route); } catch (e) {} }
     }
     window.__storeDirectoryNavigate = function (merchantId) {
       navigate("shop", { shopMerchant: String(merchantId) });
@@ -5984,7 +5988,7 @@ async function showDisputeDetail(id, box) {
     }
     async function openPlatformReviewModal() {
       const u = currentUser();
-      if (!u || u.is_demo || !supabaseClient) { showToast("سجّل الدخول بحسابك أولاً لتقييم لمسة", "warn"); return showLoginModal(); }
+      if (!u || u.is_demo || !supabaseClient) { showToast("سجّل الدخول بحسابك أولاً لتقييم لمسة", "warn"); return showAuthModal(); }
       if (!["client", "provider", "merchant"].includes(u.role)) return showToast("التقييم متاح للعملاء ومقدمي الخدمات والبائعين", "warn");
       let rating = 0, comment = "", status = "";
       const mine = await supabaseClient.rpc("get_my_platform_review");
@@ -7303,6 +7307,7 @@ function merchantDashboardView() {
     // 7. MODALS (AUTH, BOOKING, REVIEW, REPORT, NOTIFICATIONS, CHAT)
     // =========================================================================
     async function startGoogleOAuth() {
+      rememberReturnPath();
       try {
         localStorage.setItem("st_google_flow", "1");
         const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + "/" } });
@@ -7314,23 +7319,50 @@ function merchantDashboardView() {
       }
     }
 
+    function rememberReturnPath() {
+      try {
+        const path = window.location.pathname + window.location.search;
+        if (path && path !== "/" && path !== "/index.html") localStorage.setItem("st_return_path", path);
+      } catch (e) {}
+    }
+
+    function returnToSavedPath() {
+      let saved = "";
+      try { saved = localStorage.getItem("st_return_path") || ""; localStorage.removeItem("st_return_path"); } catch (e) { return false; }
+      if (!saved) return false;
+      if (saved === window.location.pathname + window.location.search) return false;
+      const clean = saved.split("#")[0].split("?")[0];
+      if (!routeFromPath(clean)) return false;
+      try { history.replaceState(null, "", saved); } catch (e) { return false; }
+      applyInitialPathRoute();
+      renderMain();
+      showToast("عدت إلى نفس الصفحة");
+      return true;
+    }
+
+    // بوابة الحساب: التسجيل أولاً، والدخول متاح من أسفلها
+    function showAuthModal() {
+      rememberReturnPath();
+      return showRegisterModal();
+    }
+
     function showLoginModal() {
       openModal(`
-        <h2 class="text-xl font-extrabold text-[#4A332A] mb-4">تسجيل الدخول إلى لَمْسَة</h2>
+        <h2 class="text-xl font-extrabold text-[#4A332A] mb-1">تسجيل الدخول إلى سودانيز تاتش</h2>
+        <p class="text-[11px] leading-5 text-[#735447] mb-3">إن سجّلت بحساب جوجل فاضغط المتابعة بجوجل. نسيت كلمة المرور؟ اضغط نسيت كلمة المرور وستصلك رسالة على بريدك.</p>
+        <button type="button" id="googleLoginBtn" class="w-full py-3 rounded-xl border border-[#C89D54] bg-white text-[#4A332A] font-extrabold text-sm">المتابعة بحساب Google</button>
+<div class="flex items-center gap-2 my-3 text-[11px] text-[#735447]"><span class="h-px bg-[#E8DACA] flex-1"></span><span>أو بالبريد</span><span class="h-px bg-[#E8DACA] flex-1"></span></div>
         <form id="loginForm" class="space-y-3">
           <input name="email" type="text" inputmode="email" autocomplete="email" dir="ltr" required placeholder="البريد الإلكتروني" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <input name="password" type="password" autocomplete="current-password" required placeholder="كلمة المرور" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
-          <button type="submit" class="btn-primary w-full py-2.5 rounded-xl font-bold text-sm">دخول</button>
+          <button type="submit" class="btn-primary w-full py-3 rounded-xl font-extrabold text-sm">دخول</button>
           <button type="button" id="adminForgotPasswordBtn" class="hidden w-full text-xs font-bold text-[#A96B65] hover:underline">نسيت كلمة المرور؟ إرسال رابط إعادة التعيين</button>
           <button type="button" id="publicForgotPasswordBtn" class="w-full text-xs font-bold text-[#A96B65] hover:underline">نسيت كلمة المرور؟</button>
           <button type="button" id="publicResendConfirmationBtn" class="hidden w-full text-xs font-bold text-[#735447] hover:underline">إعادة إرسال رسالة تأكيد البريد الإلكتروني</button>
           <button type="button" id="adminResendConfirmationBtn" class="hidden w-full text-xs font-bold text-[#735447] hover:underline">إعادة إرسال رسالة تأكيد البريد الإلكتروني</button>
           <a id="adminCredentialsLink" href="admin-credentials.html" target="_blank" rel="noopener noreferrer" class="hidden block w-full rounded-xl border border-[#C89D54]/60 bg-[#EFE0C3]/60 px-3 py-2.5 text-center text-xs font-extrabold text-[#4A332A] hover:bg-[#EFE0C3]">تهيئة حساب الإدارة بالبريد</a>
         </form>
-        <p class="text-[11px] leading-5 text-[#735447] mb-3">إن سجّلتِ بحساب جوجل فاضغطي المتابعة بجوجل. نسيتِ كلمة المرور؟ اضغطي نسيت كلمة المرور وستصلك رسالة على بريدك.</p>
-        <div class="flex items-center gap-2 my-3 text-[11px] text-[#735447]"><span class="h-px bg-[#E8DACA] flex-1"></span><span>أو</span><span class="h-px bg-[#E8DACA] flex-1"></span></div>
-        <button type="button" id="googleLoginBtn" class="w-full py-2.5 rounded-xl border border-[#C89D54] bg-white text-[#4A332A] font-bold text-sm">المتابعة بحساب Google</button>
-        <button type="button" id="loginToRegisterBtn" class="mt-3 w-full text-xs font-bold text-[#A96B65] hover:underline">ليس لديك حساب؟ أنشئ حساباً</button>
+        <button type="button" id="loginToRegisterBtn" class="mt-4 w-full py-2.5 rounded-xl border border-[#6D1A36] bg-white text-sm font-extrabold text-[#6D1A36]">ليس لديك حساب؟ إنشاء حساب</button>
       `);
       const emailInput = document.querySelector('#loginForm input[name="email"]');
       const syncAuthControls = () => {
@@ -7418,6 +7450,7 @@ function merchantDashboardView() {
         if (!publicResult.error) {
           closeModal();
           await routePublicUser(publicResult.data);
+          returnToSavedPath();
           return;
         }
         if (publicResult.code === "email_not_confirmed") {
@@ -7445,7 +7478,10 @@ function merchantDashboardView() {
 
     function showRegisterModal(presetRole = "") {
       openModal(`
-        <h2 class="text-xl font-extrabold text-[#4A332A] mb-4">إنشاء حساب جديد في لَمْسَة</h2>
+        <h2 class="text-xl font-extrabold text-[#4A332A] mb-1">إنشاء حساب في سودانيز تاتش</h2>
+        <div class="mb-3 rounded-xl border border-[#C89D54] bg-[#FBF3E4] px-3 py-2 text-[11px] font-bold text-[#6D1A36] text-center">فترة تجريبية مجانية ٣ أشهر من تاريخ التسجيل — الباقة الماسية والإعلانات المميزة</div>
+        <button type="button" id="googleSignupBtn" class="w-full py-3 rounded-xl border border-[#C89D54] bg-white text-[#4A332A] font-extrabold text-sm mb-1">المتابعة بحساب Google</button>
+        <div class="flex items-center gap-2 my-3 text-[11px] text-[#735447]"><span class="h-px bg-[#E8DACA] flex-1"></span><span>أو بالبريد</span><span class="h-px bg-[#E8DACA] flex-1"></span></div>
         <form id="regForm" novalidate class="space-y-3">
           <select name="role" id="regRoleSelect" required class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm font-bold">
             <option value="" disabled selected>اختر نوع الحساب</option>
@@ -7481,10 +7517,13 @@ function merchantDashboardView() {
             <input name="accept_merchant_terms" type="checkbox" value="1" class="mt-1 h-4 w-4 accent-[#6D1A36]" />
             <span>أوافق على <button type="button" data-legal-open="merchant" class="font-bold underline underline-offset-2">اتفاقية التجار والتاجرات</button> أو <button type="button" data-legal-open="provider" class="font-bold underline underline-offset-2">اتفاقية مقدمي ومقدمات الخدمات</button> بحسب نوع الحساب</span>
           </label>
-          <button type="submit" class="btn-rose w-full py-2.5 rounded-xl font-bold text-sm">إنشاء الحساب</button>
+                    <button type="submit" class="btn-primary w-full py-3 rounded-xl font-extrabold text-sm">سجل مجاناً</button>
         </form>
+        <button type="button" id="registerToLoginBtn" class="mt-4 w-full py-2.5 rounded-xl border border-[#4A332A] bg-white text-sm font-extrabold text-[#4A332A]">لديك حساب؟ تسجيل الدخول</button>
       `);
       bindEmailInput(document.querySelector("#regForm input[name=\"email\"]"));
+      document.getElementById("googleSignupBtn").onclick = () => startGoogleOAuth();
+      document.getElementById("registerToLoginBtn").onclick = () => { closeModal(); showLoginModal(); };
       document.querySelectorAll("#regForm [data-legal-open]").forEach(button => {
         button.onclick = event => { event.preventDefault(); window.LAMSA_LEGAL?.open(button.dataset.legalOpen); };
       });
@@ -7559,6 +7598,7 @@ function merchantDashboardView() {
             await claimMerchantStoreOnce(appUser);
             closeModal();
             navigate("dashboard");
+            returnToSavedPath();
             showToast(role === "provider" ? "تم تسجيلك! حسابك بانتظار اعتماد الإدارة" : "تم إنشاء حسابك بنجاح");
           } else {
             closeModal();
@@ -7575,7 +7615,7 @@ function merchantDashboardView() {
 
     function showBookingModal(serviceId) {
       const user = currentUser();
-      if (!user) { showToast("يرجى تسجيل الدخول كعميل لإتمام الحجز", "warn"); return showLoginModal(); }
+      if (!user) { showToast("يرجى تسجيل الدخول كعميل لإتمام الحجز", "warn"); return showAuthModal(); }
       if (user.role !== "client") return showToast("الحجز متاح لحسابات العملاء فقط", "error");
       const svc = db.services.find(s => s.id === serviceId);
       const prov = db.providerProfiles.find(p => p.id === svc.provider_id);
@@ -7984,7 +8024,7 @@ function merchantDashboardView() {
     }
     async function openChatWithProvider(providerSbId) {
       const user = currentUser();
-      if (!user) { showToast("سجّل الدخول للتواصل مع مقدم الخدمة", "warn"); return showLoginModal(); }
+      if (!user) { showToast("سجّل الدخول للتواصل مع مقدم الخدمة", "warn"); return showAuthModal(); }
       if (!supabaseClient || !user.auth_user_id) { showToast("سجّل الدخول بحسابك الحقيقي للمراسلة", "warn"); return; }
       if (!providerSbId) { showToast("المراسلة غير متاحة لهذا الحساب التجريبي", "warn"); return; }
       const r = await supabaseClient.rpc("start_conversation", { p_provider_id: providerSbId });
@@ -8172,7 +8212,7 @@ function merchantDashboardView() {
     }
     async function showChatInbox() {
       const me = chatMe();
-      if (!currentUser()) return showLoginModal();
+      if (!currentUser()) return showAuthModal();
       if (!supabaseClient || !me) { showToast("سجّل الدخول بحسابك الحقيقي لرؤية الرسائل", "warn"); return; }
       openModal('<h2 class="text-xl font-extrabold text-[#4A332A] mb-4">رسائلي</h2><div id="chatInboxList" class="space-y-2"><p class="text-sm text-[#735447]">جارٍ التحميل...</p></div>');
       const r = await supabaseClient.from("conversations").select("id, customer_user_id, provider_user_id, provider_id, last_message_at, kind").order("last_message_at", { ascending: false }).limit(50);
@@ -8196,7 +8236,7 @@ function merchantDashboardView() {
 
     function openWaitlistModal(providerId) {
       const user = currentUser();
-      if (!user) { showToast("يرجى تسجيل الدخول للانضمام لقائمة الانتظار.", "warn"); return showLoginModal(); }
+      if (!user) { showToast("يرجى تسجيل الدخول للانضمام لقائمة الانتظار.", "warn"); return showAuthModal(); }
       const p = db.providerProfiles.find(x => x.id === Number(providerId));
       const svcs = db.services.filter(s => s.provider_id === p.id);
       openModal(`
@@ -8288,7 +8328,7 @@ function merchantDashboardView() {
 
     function showReportModal(targetType, targetId) {
       const user = currentUser();
-      if (!user) { showToast("يرجى تسجيل الدخول للإبلاغ", "warn"); return showLoginModal(); }
+      if (!user) { showToast("يرجى تسجيل الدخول للإبلاغ", "warn"); return showAuthModal(); }
       openModal(`
         <h2 class="text-lg font-extrabold text-[#4A332A] mb-3">إرسال بلاغ للإدارة</h2>
         <form id="reportForm" class="space-y-3">
@@ -8624,7 +8664,7 @@ function merchantDashboardView() {
           const u = currentUser();
           if (b.dataset.action === "complaints") {
             if (!u) {
-              showLoginModal(); showToast("لفتح شكوى أو نزاع، سجّل الدخول ثم افتح صفحة حجوزاتك.", "warn");
+              showAuthModal(); showToast("لفتح شكوى أو نزاع، سجّل الدخول ثم افتح صفحة حجوزاتك.", "warn");
               return;
             }
             openModal(`
@@ -8663,7 +8703,7 @@ function merchantDashboardView() {
           }
           if (b.dataset.action === "support") {
             if (u) { navigate("messages"); return; }
-            showLoginModal(); showToast("الدعم متاح عبر رسائل المنصة بعد تسجيل الدخول.", "warn");
+            showAuthModal(); showToast("الدعم متاح عبر رسائل المنصة بعد تسجيل الدخول.", "warn");
             return;
           }
           openModal(`
@@ -9674,10 +9714,13 @@ function merchantDashboardView() {
     }
 
     // Boot
+    window.__stAuth = { signup: showRegisterModal, login: showLoginModal, gate: showAuthModal, restore: returnToSavedPath, isLoggedIn: () => !!currentUser(), route: () => appState.route };
+
     captureReferralHash();
     applyInitialPathRoute();
     renderHeader();
     renderMain();
+    if (window.LamsaSignupNudge) { try { window.LamsaSignupNudge.onSection(appState.route); } catch (e) {} }
     if (window.__routeLoginPending) { window.__routeLoginPending = false; setTimeout(() => showLoginModal(), 0); }
     void syncCoreDataFromSupabase().then(changed => {
       if (window.__PROVIDER_PUBLIC_ID) {
