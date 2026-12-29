@@ -917,6 +917,7 @@
       (canReceipt ? receiptUploadHtml(o.id) : "") +
       '<div class="flex flex-wrap gap-2">' +
       '<button type="button" data-invoice-order="' + E(o.id) + '" class="' + BTN2 + ' !py-2 text-xs">🧾 الفاتورة</button>' +
+      (window.LamsaReturns && window.LamsaReturns.canRequestReturn(o) ? '<button type="button" data-return-order="' + E(o.id) + '" class="' + BTN2 + ' !py-2 text-xs">↩️ طلب إرجاع</button>' : '') +
       (canConfirm ? '<button type="button" data-confirm-delivery="' + E(o.id) + '" class="' + BTN + ' !py-2 text-xs">✅ تأكيد استلام الطلب</button>' : "") +
       "</div></section>";
   }
@@ -946,6 +947,12 @@
           b.disabled = false;
           toast(rpcErrorText(err, "تعذر تأكيد الاستلام"), "error");
         }
+      };
+    });
+    document.querySelectorAll("[data-return-order]").forEach(function (b) {
+      b.onclick = function () {
+        var row = (myOrdersState.rows || []).filter(function (x) { return String(x.id) === String(b.dataset.returnOrder); })[0] || { id: b.dataset.returnOrder };
+        if (window.LamsaReturns) window.LamsaReturns.openRequest(row, client(), function () { void openMyOrders(true); });
       };
     });
     var more = byId("commerceOrdersMore");
@@ -1257,6 +1264,7 @@
           (rows.length ? rows.map(merchantOrderCardHtml).join("")
             : '<p class="text-sm text-[#735447] text-center py-6">لا توجد طلبات بعد — ستظهر هنا طلبات السلة وإتمام الطلب فور وصولها.</p>');
         bindMerchantOrders();
+        if (window.LamsaReturns) window.LamsaReturns.mountMerchant(ordersBox, client(), toast);
       } catch (err) {
         if (el.isConnected) ordersBox.innerHTML = isMissingRpc(err) ? activatingHtml() : errorHtml(rpcErrorText(err, "تعذر تحميل الطلبات"));
       }

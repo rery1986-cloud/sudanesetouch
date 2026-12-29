@@ -23,9 +23,9 @@ test("fifteen sections in owner order with honest status", () => {
     assert.ok(["working", "partial", "unavailable"].includes(s.status), s.id);
   }
   const returns = SA.sectionById("returns");
-  assert.equal(returns.status, "unavailable");
-  assert.deepEqual(returns.tabs, []);
-  assert.ok(returns.note.includes("ليست دليلاً على تنفيذ رد مالي"));
+  assert.equal(returns.status, "working");
+  assert.deepEqual(returns.tabs, ["returns"]);
+  assert.ok(returns.note.includes("لا تُحرَّك أموال من المنصة"));
   assert.ok(SA.sectionById("sales").note.includes("ليس عملية بيع مؤكدة"));
   assert.ok(SA.sectionById("security").note.includes("التحقق بخطوتين (MFA) متاح"));
 });
