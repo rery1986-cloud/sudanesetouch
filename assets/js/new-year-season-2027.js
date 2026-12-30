@@ -19,6 +19,20 @@
   var startsAt = localDate(config.start);
   var countdownAt = localDate(config.countdownTarget);
   var endsAt = localDate(config.end);
+  var celebrationEndsAt = new Date(countdownAt.getTime() + (config.celebrationMinutes || 60) * 60000);
+  var fireworksStarted = false;
+  var adTimer = null;
+  var adIndex = 0;
+
+  function phaseAt(now) {
+    var t = now.getTime();
+    if (t < startsAt.getTime()) return "before";
+    if (t < countdownAt.getTime()) return "countdown";
+    if (t < celebrationEndsAt.getTime()) return "celebration";
+    if (t < endsAt.getTime()) return "new-year-day";
+    return "ads";
+  }
+  window.__ST_SEASON_PHASE__ = phaseAt;
 
   function isPreviewAllowed() {
     if (!window.location.hostname.toLowerCase().endsWith(".vercel.app")) return false;
@@ -162,10 +176,113 @@
     if (!countdown) return;
     if (now.getTime() >= countdownAt.getTime()) {
       countdown.innerHTML = '<div class="st-season-greeting st-season-greeting-final">' + config.copy.greeting + '</div>';
-      stopTimer("tick");
+      maybeCelebrate(banner, now);
       return;
     }
     countdown.innerHTML = countdownMarkup(now);
+  }
+
+  function maybeCelebrate(banner, now) {
+    var phase = phaseAt(now);
+    var firstVisitToday = false;
+    try {
+      if (phase === "new-year-day" && !window.localStorage.getItem("st-ny2027-celebrated")) firstVisitToday = true;
+    } catch (error) {}
+    if (fireworksStarted || (phase !== "celebration" && !firstVisitToday)) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    fireworksStarted = true;
+    try { window.localStorage.setItem("st-ny2027-celebrated", "1"); } catch (error) {}
+    var canvas = document.createElement("canvas");
+    canvas.className = "st-season-fireworks-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    banner.appendChild(canvas);
+    var ctx = canvas.getContext("2d");
+    if (!ctx) { canvas.remove(); return; }
+    var width = canvas.width = banner.clientWidth || 800;
+    var height = canvas.height = banner.clientHeight || 300;
+    var colors = ["#f6d58c", "#e8a4b7", "#ffffff", "#8eb9ad", "#ffc52e"];
+    var particles = [];
+    var started = Date.now();
+    function burst() {
+      var cx = width * (0.15 + Math.random() * 0.7);
+      var cy = height * (0.15 + Math.random() * 0.45);
+      var color = colors[Math.floor(Math.random() * colors.length)];
+      for (var i = 0; i < 42; i++) {
+        var angle = (Math.PI * 2 * i) / 42;
+        var speed = 1 + Math.random() * 2.6;
+        particles.push({ x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1, color: color });
+      }
+    }
+    burst();
+    var burstTimer = window.setInterval(burst, 900);
+    (function frame() {
+      ctx.clearRect(0, 0, width, height);
+      particles = particles.filter(function (p) { return p.life > 0; });
+      particles.forEach(function (p) {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.02; p.life -= 0.012;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+      if (Date.now() - started < 18000) window.requestAnimationFrame(frame);
+      else { window.clearInterval(burstTimer); canvas.remove(); }
+    })();
+  }
+
+  function createAdBanner() {
+    var slides = config.adSlides || [];
+    var banner = document.createElement("section");
+    banner.id = "st-ad-banner";
+    banner.className = "st-ad-banner";
+    banner.setAttribute("dir", "rtl");
+    banner.setAttribute("lang", "ar");
+    banner.setAttribute("aria-label", "إعلانات سودانيز تاتش");
+    banner.innerHTML = '<div class="st-ad-slides">' + slides.map(function (slide, index) {
+      var media = slide.type === "video"
+        ? '<video class="st-ad-media" src="' + slide.src + '" poster="' + (slide.poster || "") + '" muted loop playsinline preload="metadata"></video><img class="st-ad-media st-ad-fallback" src="' + (slide.poster || "") + '" alt="" loading="lazy">'
+        : '<img class="st-ad-media" src="' + slide.src + '" alt="" loading="lazy">';
+      return '<article class="st-ad-slide' + (index === 0 ? " is-active" : "") + '" data-audience="' + (slide.audience || "") + '">' + media +
+        '<div class="st-ad-copy"><h2>' + slide.title + '</h2><p>' + slide.text + '</p>' +
+        '<a class="st-ad-cta" href="' + slide.href + '">' + slide.cta + '</a></div></article>';
+    }).join("") + '</div><div class="st-ad-dots" role="tablist" aria-label="شرائح الإعلانات">' +
+      slides.map(function (_, index) {
+        return '<button type="button" class="st-ad-dot' + (index === 0 ? " is-active" : "") + '" data-ad-index="' + index + '" aria-label="شريحة ' + (index + 1) + '"></button>';
+      }).join("") + '</div>';
+    function show(index) {
+      adIndex = (index + slides.length) % slides.length;
+      banner.querySelectorAll(".st-ad-slide").forEach(function (el, i) {
+        el.classList.toggle("is-active", i === adIndex);
+        var video = el.querySelector("video");
+        if (video) { if (i === adIndex) { var p = video.play(); if (p && p.catch) p.catch(function () {}); } else video.pause(); }
+      });
+      banner.querySelectorAll(".st-ad-dot").forEach(function (el, i) { el.classList.toggle("is-active", i === adIndex); });
+    }
+    function startAuto() {
+      stopAuto();
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      adTimer = window.setInterval(function () { show(adIndex + 1); }, 5000);
+    }
+    function stopAuto() { if (adTimer !== null) { window.clearInterval(adTimer); adTimer = null; } }
+    banner.querySelectorAll(".st-ad-dot").forEach(function (dot) {
+      dot.addEventListener("click", function () { show(Number(dot.getAttribute("data-ad-index"))); startAuto(); });
+    });
+    banner.addEventListener("pointerdown", stopAuto);
+    banner.addEventListener("pointerup", startAuto);
+    banner.addEventListener("mouseenter", stopAuto);
+    banner.addEventListener("mouseleave", startAuto);
+    var touchX = null;
+    banner.addEventListener("touchstart", function (e) { touchX = e.touches[0].clientX; stopAuto(); }, { passive: true });
+    banner.addEventListener("touchend", function (e) {
+      if (touchX !== null) {
+        var dx = e.changedTouches[0].clientX - touchX;
+        if (Math.abs(dx) > 40) show(adIndex + (dx < 0 ? 1 : -1));
+      }
+      touchX = null; startAuto();
+    }, { passive: true });
+    show(0);
+    startAuto();
+    return banner;
   }
 
   function queueRender() {
@@ -184,8 +301,18 @@
     }
     var now = new Date();
     var preview = isPreviewAllowed();
-    if (!preview && (now.getTime() < startsAt.getTime() || now.getTime() >= endsAt.getTime())) {
+    if (!preview && now.getTime() < startsAt.getTime()) {
       removeBanner(); scheduleBoundaries(now); return;
+    }
+    if (!preview && now.getTime() >= endsAt.getTime()) {
+      removeBanner();
+      if (window.location.pathname === "/") {
+        if (!root.querySelector("#st-ad-banner")) root.prepend(createAdBanner());
+      } else {
+        var ad = root.querySelector("#st-ad-banner");
+        if (ad) ad.remove();
+      }
+      scheduleBoundaries(now); return;
     }
     var banner = root.querySelector("#st-new-year-season-2027");
     if (!banner) {
@@ -204,8 +331,8 @@
       startTimer = window.setTimeout(queueRender, Math.max(0, startsAt.getTime() - now.getTime() + 50));
     if (!preview && now.getTime() < endsAt.getTime())
       endTimer = window.setTimeout(queueRender, Math.max(0, endsAt.getTime() - now.getTime() + 50));
-    if ((preview && now.getTime() < countdownAt.getTime()) ||
-        (!preview && now.getTime() >= startsAt.getTime() && now.getTime() < countdownAt.getTime())) {
+    if ((preview && now.getTime() < celebrationEndsAt.getTime()) ||
+        (!preview && now.getTime() >= startsAt.getTime() && now.getTime() < celebrationEndsAt.getTime())) {
       if (tickTimer === null) {
         tickTimer = window.setInterval(function () {
           var current = new Date();
@@ -214,7 +341,7 @@
             stopTimer("tick"); queueRender(); return;
           }
           if (currentBanner) updateBanner(currentBanner, current);
-          if (current.getTime() >= countdownAt.getTime()) stopTimer("tick");
+          if (current.getTime() >= celebrationEndsAt.getTime()) stopTimer("tick");
         }, 1000);
       }
     } else stopTimer("tick");
