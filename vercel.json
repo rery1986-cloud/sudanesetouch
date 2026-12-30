@@ -12,6 +12,10 @@
       "destination": "/api/provider-og?id=:id"
     },
     {
+      "source": "/restaurants/:slug",
+      "destination": "/restaurant.html?slug=:slug"
+    },
+    {
       "source": "/experts",
       "destination": "/"
     },
