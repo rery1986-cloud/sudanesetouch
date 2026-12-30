@@ -878,3 +878,106 @@
   .st-season-banner-compact .st-season-offers-cta,
   .st-season-banner-compact .st-season-offers-cta-letter { animation: none; }
 }
+
+/* Midnight celebration fireworks canvas — overlays the banner only, never blocks content. */
+.st-season-fireworks-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Ad banner carousel — replaces the New Year banner from Jan 2, street-screen style. */
+.st-ad-banner {
+  position: relative;
+  overflow: hidden;
+  width: min(100% - 24px, 1180px);
+  margin: 18px auto 24px;
+  border: 1px solid rgba(226, 190, 120, .58);
+  border-radius: 28px;
+  color: #fff7eb;
+  background: linear-gradient(132deg, #260b1c 0%, #4b102b 55%, #210918 100%);
+  box-shadow: 0 18px 48px rgba(43, 8, 26, .22);
+}
+.st-ad-slides { position: relative; min-height: 270px; }
+.st-ad-slide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: stretch;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .7s ease;
+}
+.st-ad-slide.is-active { position: relative; opacity: 1; pointer-events: auto; }
+.st-ad-media {
+  width: 100%;
+  height: 100%;
+  min-height: 270px;
+  object-fit: cover;
+  display: block;
+}
+.st-ad-slide video.st-ad-media + .st-ad-fallback { display: none; }
+.st-ad-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+  padding: clamp(20px, 4vw, 44px);
+}
+.st-ad-copy h2 {
+  margin: 0;
+  color: #f6d58c;
+  font-size: clamp(26px, 4vw, 44px);
+  font-weight: 900;
+  line-height: 1.15;
+}
+.st-ad-copy p {
+  margin: 0;
+  color: #fff8ed;
+  font-size: clamp(15px, 2vw, 20px);
+  font-weight: 700;
+  line-height: 1.7;
+}
+.st-ad-cta {
+  display: inline-block;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #b85a3a, #d49a3a);
+  color: #fff;
+  font-weight: 900;
+  text-decoration: none;
+}
+.st-ad-dots {
+  position: absolute;
+  bottom: 14px;
+  inset-inline-start: 50%;
+  transform: translateX(50%);
+  display: flex;
+  gap: 8px;
+  z-index: 2;
+}
+.st-ad-dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 248, 237, .45);
+  cursor: pointer;
+}
+.st-ad-dot.is-active { background: #f6d58c; width: 26px; border-radius: 999px; }
+@media (max-width: 680px) {
+  .st-ad-banner { width: calc(100% - 20px); margin: 12px auto 18px; border-radius: 22px; }
+  .st-ad-slides { min-height: 0; }
+  .st-ad-slide { grid-template-columns: 1fr; }
+  .st-ad-media { min-height: 170px; max-height: 210px; }
+  .st-ad-copy { padding: 18px 18px 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-ad-slide { transition: none; }
+}
