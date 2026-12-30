@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 rm -rf _site && mkdir _site
-cp index.html privacy.html terms.html faq.html contact.html support.html complaints.html sw.js manifest.json apple-touch-icon.png _site/
+cp index.html privacy.html terms.html faq.html contact.html support.html complaints.html restaurants.html restaurant.html live.html sw.js manifest.json apple-touch-icon.png _site/
 cp -r assets _site/assets
 cp robots.txt sitemap.xml _site/
 

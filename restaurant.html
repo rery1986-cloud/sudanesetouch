@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>صفحة مطعم | سودانيز تاتش – Sudanese Touch</title>
+  <meta name="description" content="صفحة مطعم في سودانيز تاتش: المنيو بصور الأكل والشراب والأسعار، حجز طاولة، دليفري واتساب، الموقع على الخريطة، وباركود QR.">
+  <link rel="stylesheet" href="/assets/css/sections.css">
+</head>
+<body>
+  <main class="sec-page">
+    <a class="sec-brand" href="/"><img src="/assets/logo.jpg" alt="شعار سودانيز تاتش"><span><strong>سودانيز تاتش</strong><span>SUDANESE TOUCH</span></span></a>
+    <nav class="sec-nav" aria-label="أقسام سودانيز تاتش">
+      <a href="/store">المتاجر</a>
+      <a href="/experts">الخدمات</a>
+      <a href="/restaurants" aria-current="page">المطاعم</a>
+      <a href="/live">🔴 لايف الآن</a>
+      <a href="/offers">العروض والبازارات</a>
+    </nav>
+    <div data-restaurant-root></div>
+    <div class="sec-foot">
+      <a href="/restaurants">كل المطاعم</a> · <a href="/faq">الأسئلة الشائعة</a> · <a href="/">الرئيسية</a>
+      <p>© <span data-current-year>2026</span> سودانيز تاتش – Sudanese Touch. جميع الحقوق محفوظة.</p>
+    </div>
+  </main>
+  <script src="/assets/js/restaurants.js"></script>
+  <script>document.querySelectorAll("[data-current-year]").forEach(function(el){el.textContent=new Date().getFullYear();});</script>
+</body>
+</html>
