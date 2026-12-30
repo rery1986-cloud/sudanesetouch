@@ -236,8 +236,6 @@
         <a href="/experts" data-nav="explore" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">استكشاف مقدمي الخدمات</a>
         <a href="/offers" data-nav="offers" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">العروض</a>
         <a href="/store" data-nav="shop" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">المتجر</a>
-        <a href="/restaurants" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">المطاعم</a>
-        <a href="/live" class="nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">🔴 لايف الآن</a>
         <a href="/dashboard" data-nav="dashboard" id="navDashboardBtn" class="hidden nav-btn px-3 py-2 rounded-xl hover:bg-[#F3EAE0] transition">لوحة التحكم</a>
       </nav>
 
@@ -251,8 +249,6 @@
       <a href="/experts" data-nav="explore" class="nav-btn px-2 py-1 rounded-lg">مقدمو الخدمات</a>
       <a href="/offers" data-nav="offers" class="nav-btn px-2 py-1 rounded-lg">العروض</a>
       <a href="/store" data-nav="shop" class="nav-btn px-2 py-1 rounded-lg">المتجر</a>
-      <a href="/restaurants" class="nav-btn px-2 py-1 rounded-lg">المطاعم</a>
-      <a href="/live" class="nav-btn px-2 py-1 rounded-lg">🔴 لايف</a>
       <a href="/dashboard" data-nav="dashboard" id="mobileDashboardBtn" class="hidden nav-btn px-2 py-1 rounded-lg text-[#B3746E]">لوحتي</a>
     </div>
   </header>
@@ -281,8 +277,6 @@
         <a href="/faq#faq-start" class="block py-1 text-[#E8DACA] hover:text-[#E6C98A] underline-offset-4 hover:underline">من نحن</a>
         <a href="/faq" class="block py-1 text-[#E8DACA] hover:text-[#E6C98A] underline-offset-4 hover:underline">الأسئلة الشائعة</a>
         <a href="/contact" class="block py-1 text-[#E8DACA] hover:text-[#E6C98A] underline-offset-4 hover:underline">تواصل معنا</a>
-        <a href="/restaurants" class="block py-1 text-[#E8DACA] hover:text-[#E6C98A] underline-offset-4 hover:underline">المطاعم</a>
-        <a href="/live" class="block py-1 text-[#E8DACA] hover:text-[#E6C98A] underline-offset-4 hover:underline">🔴 لايف الآن</a>
       </div>
       <div>
         <h4 class="font-bold text-[#E6C98A] mb-2">للبائعين ومقدمي الخدمات</h4>
@@ -323,9 +317,6 @@
   <script src="/assets/js/admin-pages.js"></script>
   <script src="/assets/js/auth-entry.js"></script>
   <script src="/assets/js/faq.js"></script>
-  <script src="/assets/js/restaurants.js"></script>
-  <script src="/assets/js/live.js"></script>
-  <script src="/assets/js/home-restaurants-live.js"></script>
   <script>
     // =========================================================================
     // 1. EMBEDDED ASSETS & INITIAL SEED DATA (SEPARATED FROM REAL USERS)
@@ -5243,21 +5234,10 @@ async function showDisputeDetail(id, box) {
               <strong class="mt-1 block text-xs sm:text-sm text-[#4A332A]">البازارات والعروض</strong>
               <span class="mt-1 block text-[10px] sm:text-xs text-[#735447]">اكتشف الجديد</span>
             </a>
-            <a href="/restaurants" class="glass-card rounded-2xl p-3 sm:p-4 text-center hover:border-[#C98E88] transition">
-              <span class="text-xl sm:text-2xl" aria-hidden="true">🍽️</span>
-              <strong class="mt-1 block text-xs sm:text-sm text-[#4A332A]">المطاعم</strong>
-              <span class="mt-1 block text-[10px] sm:text-xs text-[#735447]">منيو وحجز ودليفري</span>
-            </a>
-            <a href="/live" class="glass-card rounded-2xl p-3 sm:p-4 text-center hover:border-[#C98E88] transition">
-              <span class="text-xl sm:text-2xl" aria-hidden="true">🔴</span>
-              <strong class="mt-1 block text-xs sm:text-sm text-[#4A332A]">لايف الآن</strong>
-              <span class="mt-1 block text-[10px] sm:text-xs text-[#735447]">بث التجار المباشر</span>
-            </a>
           </div>
         </section>
 
         <div id="homeMarket"></div>
-        <div id="homeRestaurantsLive">${(setTimeout(() => window.homeRestaurantsLiveInit && window.homeRestaurantsLiveInit(), 0), "")}</div>
 
         <!-- Categories Section -->
         <section class="max-w-7xl mx-auto px-4 py-10">
