@@ -43,8 +43,9 @@
 
     <div class="foot">
       <a href="/contact">تواصل معنا</a> · <a href="/support">الدعم الفني</a> · <a href="/faq">الأسئلة الشائعة</a> · <a href="/privacy">سياسة الخصوصية</a> · <a href="/terms">شروط الاستخدام</a> · <a href="/">الرئيسية</a>
-      <p>© 2026 سودانيز تاتش – Sudanese Touch. جميع الحقوق محفوظة.</p>
+      <p>© <span data-current-year>2026</span> سودانيز تاتش – Sudanese Touch. جميع الحقوق محفوظة.</p>
     </div>
   </article></main>
+<script>document.querySelectorAll("[data-current-year]").forEach(function(el){el.textContent=new Date().getFullYear();});</script>
 </body>
 </html>
