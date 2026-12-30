@@ -24,6 +24,18 @@
       "destination": "/"
     },
     {
+      "source": "/messages",
+      "destination": "/"
+    },
+    {
+      "source": "/shop",
+      "destination": "/"
+    },
+    {
+      "source": "/admin",
+      "destination": "/"
+    },
+    {
       "source": "/dashboard",
       "destination": "/"
     },
