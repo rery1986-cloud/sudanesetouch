@@ -8,13 +8,17 @@ const TESTCFG = { env: "preview", url: "https://exampletest.supabase.co", key: "
 const LOCAL = { env: "local", url: "http://127.0.0.1:54321", key: "sb_publishable_LOCALKEY" };
 
 test("production host uses explicit production config", () => {
-  for (const h of ["sudanesetouch.com", "www.sudanesetouch.com"]) {
+  for (const h of ["sudanesetouch.com", "www.sudanesetouch.com", "sudanesetouch.vercel.app", "sudanesetouch-rery1986-2759.vercel.app", "sudanesetouch-git-main-rery1986-2759.vercel.app"]) {
     const r = resolveSupabaseConfig({ hostname: h, injected: null, production: PROD });
     assert.equal(r.ok, true); assert.equal(r.env, "production"); assert.equal(r.url, PROD.url);
   }
 });
 test("preview host without config is blocked, never falls back to prod", () => {
   const r = resolveSupabaseConfig({ hostname: "sudanesetouch-git-x.vercel.app", injected: null, production: PROD });
+  assert.equal(r.ok, false); assert.equal(r.reason, "non_production_config_missing");
+});
+test("preview deployment hash host without config is blocked", () => {
+  const r = resolveSupabaseConfig({ hostname: "sudanesetouch-abc123-rery1986-2759.vercel.app", injected: null, production: PROD });
   assert.equal(r.ok, false); assert.equal(r.reason, "non_production_config_missing");
 });
 test("preview host with production URL injected is blocked", () => {

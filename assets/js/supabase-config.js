@@ -15,7 +15,16 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.STSupabaseConfig = api;
 })(typeof window !== "undefined" ? window : null, function () {
-  const PRODUCTION_HOSTS = new Set(["sudanesetouch.com", "www.sudanesetouch.com"]);
+  // Exact production domains only, including this project's production
+  // Vercel aliases. Preview deployment hostnames (with a deployment hash or
+  // a non-main branch) are deliberately absent and remain fail-closed.
+  const PRODUCTION_HOSTS = new Set([
+    "sudanesetouch.com",
+    "www.sudanesetouch.com",
+    "sudanesetouch.vercel.app",
+    "sudanesetouch-rery1986-2759.vercel.app",
+    "sudanesetouch-git-main-rery1986-2759.vercel.app"
+  ]);
   const PRODUCTION_REF = "gjoybqpjmiobsoskzlgf";
   const NON_PROD_ENVS = new Set(["preview", "development", "test", "local"]);
 
