@@ -16,6 +16,11 @@ assert.deepStrictEqual(audiences.slice(0, 3), ["merchants", "providers", "custom
 assert.match(engine, /st-season-fireworks-canvas/);
 assert.match(engine, /createAdBanner/);
 assert.match(engine, /prefers-reduced-motion/);
+// Same fireworks over the first-visit welcome card, which covers the banner.
+assert.match(engine, /getElementById\("welcomeSplash"\)/);
+assert.match(engine, /maybeCelebrateWelcome/);
+assert.match(engine, /runFireworks\(welcome\)/);
+assert.match(engine, /runFireworks\(banner\)/);
 assert.doesNotMatch(engine, /restaurants|live\.html/);
 
 // Phase boundaries simulated with the same dates as the config.

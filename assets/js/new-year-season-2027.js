@@ -21,6 +21,9 @@
   var endsAt = localDate(config.end);
   var celebrationEndsAt = new Date(countdownAt.getTime() + (config.celebrationMinutes || 60) * 60000);
   var fireworksStarted = false;
+  var welcomeFireworksStarted = false;
+  var welcomeObserver = null;
+  var welcomeTimer = null;
   var adTimer = null;
   var adIndex = 0;
 
@@ -182,24 +185,30 @@
     countdown.innerHTML = countdownMarkup(now);
   }
 
-  function maybeCelebrate(banner, now) {
+  function celebrationEligible(now, storageKey) {
     var phase = phaseAt(now);
-    var firstVisitToday = false;
+    if (phase === "celebration") return true;
+    if (phase !== "new-year-day") return false;
     try {
-      if (phase === "new-year-day" && !window.localStorage.getItem("st-ny2027-celebrated")) firstVisitToday = true;
-    } catch (error) {}
-    if (fireworksStarted || (phase !== "celebration" && !firstVisitToday)) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    fireworksStarted = true;
-    try { window.localStorage.setItem("st-ny2027-celebrated", "1"); } catch (error) {}
+      return !window.localStorage.getItem(storageKey);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function reducedMotion() {
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  function runFireworks(host) {
     var canvas = document.createElement("canvas");
     canvas.className = "st-season-fireworks-canvas";
     canvas.setAttribute("aria-hidden", "true");
-    banner.appendChild(canvas);
+    host.appendChild(canvas);
     var ctx = canvas.getContext("2d");
     if (!ctx) { canvas.remove(); return; }
-    var width = canvas.width = banner.clientWidth || 800;
-    var height = canvas.height = banner.clientHeight || 300;
+    var width = canvas.width = host.clientWidth || 800;
+    var height = canvas.height = host.clientHeight || 300;
     var colors = ["#f6d58c", "#e8a4b7", "#ffffff", "#8eb9ad", "#ffc52e"];
     var particles = [];
     var started = Date.now();
@@ -228,6 +237,39 @@
       if (Date.now() - started < 18000) window.requestAnimationFrame(frame);
       else { window.clearInterval(burstTimer); canvas.remove(); }
     })();
+  }
+
+  function maybeCelebrate(banner, now) {
+    if (fireworksStarted || !celebrationEligible(now, "st-ny2027-celebrated")) return;
+    if (reducedMotion()) return;
+    fireworksStarted = true;
+    try { window.localStorage.setItem("st-ny2027-celebrated", "1"); } catch (error) {}
+    runFireworks(banner);
+  }
+
+  /* The first-visit welcome card covers the whole screen, so a visitor who
+     arrives around midnight would miss the banner fireworks behind it. Run
+     the same celebration over the card itself; the canvas never blocks taps. */
+  function maybeCelebrateWelcome() {
+    if (welcomeFireworksStarted) return;
+    var welcome = document.getElementById("welcomeSplash");
+    if (!welcome) return;
+    if (!celebrationEligible(new Date(), "st-ny2027-welcome-celebrated")) return;
+    if (reducedMotion()) return;
+    welcomeFireworksStarted = true;
+    try { window.localStorage.setItem("st-ny2027-welcome-celebrated", "1"); } catch (error) {}
+    runFireworks(welcome);
+  }
+
+  function watchWelcome() {
+    maybeCelebrateWelcome();
+    if (welcomeObserver || !document.body) return;
+    welcomeObserver = new MutationObserver(maybeCelebrateWelcome);
+    welcomeObserver.observe(document.body, { childList: true });
+    var now = new Date();
+    if (now.getTime() >= startsAt.getTime() && now.getTime() < countdownAt.getTime()) {
+      welcomeTimer = window.setTimeout(maybeCelebrateWelcome, countdownAt.getTime() - now.getTime() + 50);
+    }
   }
 
   function createAdBanner() {
@@ -350,6 +392,7 @@
   function refresh() { queueRender(); }
 
   function init() {
+    watchWelcome();
     root = document.querySelector(config.mountSelector);
     if (!root) return;
     if (observer) observer.disconnect();
