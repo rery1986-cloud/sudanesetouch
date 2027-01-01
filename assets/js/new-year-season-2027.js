@@ -281,9 +281,21 @@
     banner.setAttribute("lang", "ar");
     banner.setAttribute("aria-label", "إعلانات سودانيز تاتش");
     banner.innerHTML = '<div class="st-ad-slides">' + slides.map(function (slide, index) {
-      var media = slide.type === "video"
-        ? '<video class="st-ad-media" src="' + slide.src + '" poster="' + (slide.poster || "") + '" muted loop playsinline preload="metadata"></video><img class="st-ad-media st-ad-fallback" src="' + (slide.poster || "") + '" alt="" loading="lazy">'
-        : '<img class="st-ad-media" src="' + slide.src + '" alt="" loading="lazy">';
+      var media;
+      if (slide.type === "video") {
+        media = '<video class="st-ad-media" src="' + slide.src + '" poster="' + (slide.poster || "") + '" muted loop playsinline preload="metadata"></video><img class="st-ad-media st-ad-fallback" src="' + (slide.poster || "") + '" alt="" loading="lazy">';
+      } else if (slide.layout === "sections") {
+        // Homepage main-sections cards, same copy/icons as the homepage.
+        media = '<div class="st-ad-media st-ad-sections" aria-hidden="true">' +
+          '<div class="st-ad-section-card"><span class="st-ad-section-icon">🛍️</span><strong>المتجر والمنتجات</strong><small>تسوّق من المتاجر</small></div>' +
+          '<div class="st-ad-section-card"><span class="st-ad-section-icon">✨</span><strong>الخدمات</strong><small>اعثر على خدمة</small></div>' +
+          '<div class="st-ad-section-card"><span class="st-ad-section-icon">🎪</span><strong>البازارات والعروض</strong><small>اكتشف الجديد</small></div></div>';
+      } else if (slide.images && slide.images.length > 1) {
+        media = '<div class="st-ad-media st-ad-collage st-ad-collage-' + slide.layout + '" aria-hidden="true">' +
+          slide.images.map(function (src) { return '<img src="' + src + '" alt="" loading="lazy">'; }).join("") + '</div>';
+      } else {
+        media = '<img class="st-ad-media" src="' + slide.src + '" alt="" loading="lazy">';
+      }
       return '<article class="st-ad-slide' + (index === 0 ? " is-active" : "") + '" data-audience="' + (slide.audience || "") + '">' + media +
         '<div class="st-ad-copy"><h2>' + slide.title + '</h2><p>' + slide.text + '</p>' +
         '<a class="st-ad-cta" href="' + slide.href + '">' + slide.cta + '</a></div></article>';
