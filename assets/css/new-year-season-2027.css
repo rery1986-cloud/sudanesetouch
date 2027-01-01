@@ -906,7 +906,7 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
+  grid-template-columns: 62% 38%;
   align-items: stretch;
   opacity: 0;
   pointer-events: none;
@@ -921,6 +921,28 @@
   display: block;
 }
 .st-ad-slide video.st-ad-media + .st-ad-fallback { display: none; }
+/* Approved v5 collages: tiles fill the 62% media panel, gold seams. */
+.st-ad-collage { display: grid; direction: ltr; min-height: 270px; }
+.st-ad-collage img { width: 100%; height: 100%; min-height: 0; object-fit: cover; display: block; outline: 1px solid rgba(226, 190, 120, .8); }
+.st-ad-collage-quad { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.st-ad-collage-trio { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.st-ad-collage-trio img:first-child { grid-row: 1 / span 2; }
+/* Customers slide: homepage main-sections cards on the homepage cream. */
+.st-ad-sections {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(10px, 1.6vw, 18px);
+  align-items: center; padding: clamp(16px, 3vw, 30px);
+  background: #FBF7F2 radial-gradient(rgba(200, 157, 84, .22) 1.5px, transparent 1.6px);
+  background-size: auto, 28px 28px; box-sizing: border-box;
+}
+.st-ad-section-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: clamp(150px, 22vw, 240px); padding: 14px 8px; text-align: center;
+  background: #fff; border: 2px solid rgba(226, 201, 160, .9); border-radius: 24px;
+  box-shadow: 0 8px 18px rgba(115, 84, 71, .14);
+}
+.st-ad-section-icon { font-size: clamp(40px, 5.5vw, 72px); line-height: 1.1; }
+.st-ad-section-card strong { color: #4A332A; font-size: clamp(16px, 2.2vw, 26px); font-weight: 900; line-height: 1.35; }
+.st-ad-section-card small { color: #735447; font-size: clamp(12px, 1.5vw, 18px); font-weight: 700; }
 .st-ad-copy {
   display: flex;
   flex-direction: column;
@@ -976,6 +998,8 @@
   .st-ad-slides { min-height: 0; }
   .st-ad-slide { grid-template-columns: 1fr; }
   .st-ad-media { min-height: 170px; max-height: 210px; }
+  .st-ad-collage, .st-ad-sections { height: 210px; }
+  .st-ad-section-card { min-height: 0; height: 100%; box-sizing: border-box; }
   .st-ad-copy { padding: 18px 18px 42px; }
 }
 @media (prefers-reduced-motion: reduce) {
