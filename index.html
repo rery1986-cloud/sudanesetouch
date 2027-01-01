@@ -158,6 +158,7 @@
   <script src="/assets/js/admin-finance.js"></script>
   <script src="/assets/js/admin-pages.js"></script>
   <script src="/assets/js/auth-entry.js"></script>
+  <script src="/assets/js/signup-validation.js?v=20270101"></script>
   <script src="/assets/js/faq.js"></script>
   <script>
     // =========================================================================
@@ -7343,10 +7344,10 @@ function merchantDashboardView() {
           <input name="email" type="text" inputmode="email" autocomplete="email" dir="ltr" required placeholder="البريد الإلكتروني" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <input name="phone" required placeholder="رقم الجوال (محفوظ بسرية ولا يظهر للعامة)" class="w-full px-4 py-2.5 rounded-xl bg-white border text-sm" />
           <div class="grid grid-cols-2 gap-2">
-            <select id="regCountrySelect" name="country" class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm font-semibold">
+            <select id="regCountrySelect" name="country" required class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm font-semibold">
               ${renderCountryOptions(db.selectedCountry || "SA", false)}
             </select>
-            <select id="regCitySelect" name="city" class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm">
+            <select id="regCitySelect" name="city" required class="w-full px-3 py-2.5 rounded-xl bg-white border text-sm">
               ${renderCityOptions(db.selectedCountry || "SA", db.selectedCity, false)}
             </select>
           </div>
@@ -7372,6 +7373,7 @@ function merchantDashboardView() {
         <button type="button" id="registerToLoginBtn" class="mt-4 w-full py-2.5 rounded-xl border border-[#4A332A] bg-white text-sm font-extrabold text-[#4A332A]">لديك حساب؟ تسجيل الدخول</button>
       `);
       bindEmailInput(document.querySelector("#regForm input[name=\"email\"]"));
+      window.STSignupValidation?.bind(document.getElementById("regForm"), value => !!readEmail(value));
       document.getElementById("googleSignupBtn").onclick = () => startGoogleOAuth();
       document.getElementById("registerToLoginBtn").onclick = () => { closeModal(); showLoginModal(); };
       document.querySelectorAll("#regForm [data-legal-open]").forEach(button => {
@@ -7402,23 +7404,18 @@ function merchantDashboardView() {
         const form = e.target;
         const fd = new FormData(form);
         const role = String(fd.get("role") || "");
-        if (!["client", "provider", "merchant"].includes(role)) {
-          showToast("اختر نوع الحساب أولاً (عميل أو مقدم خدمة أو تاجر)", "error");
-          document.getElementById("regRoleSelect")?.focus();
-          return;
-        }
-        const acceptsTerms = form.querySelector('input[name="accept_terms"]')?.checked;
-        const acceptsMerchantTerms = form.querySelector('input[name="accept_merchant_terms"]')?.checked;
-        if (!acceptsTerms || (["provider", "merchant"].includes(role) && !acceptsMerchantTerms)) {
-          showToast("يجب الموافقة على الشروط للتسجيل", "error");
-          return;
-        }
+        // خانة إلزامية فاضية أو غير صالحة: علامة حمراء ورسالة جنبها،
+        // والتركيز على أول خانة ناقصة، والتسجيل ما يكتمل.
+        const regErrors = window.STSignupValidation
+          ? window.STSignupValidation.validateForm(form, value => !!readEmail(value))
+          : {};
+        const firstRegError = window.STSignupValidation?.ORDER.map(name => regErrors[name]).find(Boolean);
+        if (firstRegError) return showToast(firstRegError, "error");
         const email = readEmail(fd.get("email"));
         const password = String(fd.get("password") || "");
         if (!email) return showToast("تأكد من صيغة البريد الإلكتروني", "error");
         const referredBy = localStorage.getItem("st_referrer") || null;
         const registrationSource = referredBy ? "referral" : "direct";
-        if (password !== String(fd.get("confirm_password") || "")) return showToast("كلمة المرور وتأكيدها غير متطابقين", "error");
         if (!["client", "provider", "merchant"].includes(role)) return showToast("نوع الحساب غير مسموح", "error");
         if (!supabaseClient) return showToast("خدمة التسجيل غير متاحة حالياً", "error");
         if (db.users.some(u => u.email === email && u.is_demo)) return showToast("استخدمي بريداً إلكترونياً مختلفاً عن الحساب التجريبي", "error");
