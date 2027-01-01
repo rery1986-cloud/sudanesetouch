@@ -2562,7 +2562,7 @@ function purgeDemoProv() {
     async function loadPlacedAds() {
       if (!supabaseClient) return [];
       if (placedAdsCache && Date.now() - placedAdsAt < 60000) return placedAdsCache;
-      const r = await supabaseClient.from("advertisements").select("id, title, description, image_url, target_url, starts_at, ends_at, meta").eq("status", "active").limit(100);
+      const r = await supabaseClient.from("advertisements").select("id, title, description, image_url, target_url, starts_at, ends_at, meta").eq("status", "active").order("created_at", { ascending: true }).limit(100);
       placedAdsCache = r.error ? [] : (r.data || []).filter(x => x.meta && Array.isArray(x.meta.placements) && (!x.ends_at || new Date(x.ends_at) > new Date()) && (!x.starts_at || new Date(x.starts_at) <= new Date()));
       placedAdsAt = Date.now();
       return placedAdsCache;
