@@ -2063,8 +2063,8 @@ function purgeDemoProv() {
     function storeLink(mid) { return SITE_URL + "#store=" + mid; }
     function storeShareLink(mid) {
       const id = String(mid || "");
-      if (window.STORE_RICH_CARDS_ENABLED === true) return window.location.origin + "/s/" + encodeURIComponent(id);
-      return window.location.origin + "/#store=" + encodeURIComponent(id);
+      if (window.STORE_RICH_CARDS_ENABLED === true) return SITE_URL + "s/" + encodeURIComponent(id);
+      return SITE_URL + "#store=" + encodeURIComponent(id);
     }
     function moderatorLink(id) { return SITE_URL.replace(/\/$/, "") + "/#ref=" + id; }
     async function openChatWithMerchant(merchantId, name) {
@@ -6317,7 +6317,7 @@ async function showDisputeDetail(id, box) {
             <div class="space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-2xl font-extrabold text-[#4A332A]">📋 ملفي</h2>
-                ${p.supabase_id ? '<button type="button" data-copy-provider-link="'+esc(p.supabase_id)+'" class="px-3 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">🔗 شاركي ملفك</button>' : ''}
+                ${p.supabase_id && p.approval_status === "approved" && p.subscription_paused !== true ? '<button type="button" data-copy-provider-link="'+esc(p.supabase_id)+'" class="px-3 py-2 rounded-xl bg-[#6D1A36] text-white text-xs font-bold">🔗 شاركي ملفك</button>' : '<span class="px-3 py-2 rounded-xl bg-[#F3EAE0] text-[#735447] text-xs font-bold">رابط المشاركة متاح بعد اعتماد الملف</span>'}
                 <span class="text-sm font-bold text-[#735447]">ملفك مكتمل بنسبة <strong>${providerProfileCompletion(p, mySvcs, myWorks)}%</strong></span>
               </div>
               <div class="h-3 w-full rounded-full bg-[#F3EAE0] overflow-hidden" role="progressbar" aria-label="اكتمال الملف" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${providerProfileCompletion(p, mySvcs, myWorks)}">

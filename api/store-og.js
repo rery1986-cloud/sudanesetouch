@@ -1,8 +1,8 @@
 "use strict";
 
-const { resolveServerConfig } = require("../assets/js/supabase-config.js");
+const { resolveServerConfig, PRODUCTION_HOSTS } = require("../assets/js/supabase-config.js");
 const PRODUCTION_CONFIG = { url: "https://gjoybqpjmiobsoskzlgf.supabase.co", key: "sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R" };
-const PRODUCTION_HOSTS = new Set(["www.sudanesetouch.com","sudanesetouch.com"]);
+// PRODUCTION_HOSTS includes the official Vercel aliases; preview hosts stay rejected.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const richCardsEnabled = require("../assets/js/store-rich-cards-config.js");
 

@@ -1,10 +1,12 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const {resolveServerConfig}=require("../assets/js/supabase-config.js");
+const {resolveServerConfig,PRODUCTION_HOSTS}=require("../assets/js/supabase-config.js");
 const PRODUCTION_CONFIG={url:"https://gjoybqpjmiobsoskzlgf.supabase.co",key:"sb_publishable_mtkJj_XSu4GhwQWUII1YYw_w51HcU_R"};
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const HOSTS=new Set(["www.sudanesetouch.com","sudanesetouch.com"]);
+// All official production hosts (incl. Vercel aliases), same list as the
+// fail-closed environment guard; preview hosts stay rejected.
+const HOSTS=PRODUCTION_HOSTS;
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function originFor(req){const h=String(req.headers.host||"").toLowerCase();try{const u=new URL("https://"+h);if(HOSTS.has(u.hostname))return u.origin;const v=String(process.env.VERCEL_URL||"").toLowerCase();if(process.env.VERCEL_ENV!=="production"&&v&&u.host===v)return u.origin;}catch(_){}return null;}
 function setMeta(html,selector,tag,attrs,value){const re=new RegExp("<"+tag+"\\b(?=[^>]*"+selector+")[^>]*>","i");const safe=esc(value);if(re.test(html))return html.replace(re, m=>m.replace(/content="[^"]*"/i,'content="'+safe+'"').replace(/content='[^']*'/i,'content="'+safe+'"'));return html.replace("</head>",'<'+tag+' '+selector+' content="'+safe+'"></head>');}
