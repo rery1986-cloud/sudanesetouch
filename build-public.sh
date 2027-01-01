@@ -4,6 +4,13 @@ rm -rf _site && mkdir _site
 cp index.html privacy.html terms.html faq.html contact.html support.html complaints.html sw.js manifest.json apple-touch-icon.png _site/
 cp -r assets _site/assets
 rm -f _site/assets/js/restaurants.js _site/assets/js/live.js _site/assets/js/home-restaurants-live.js _site/assets/css/sections.css
+# Platform banner ad images are stored base64-encoded in the repo
+# (assets/ads/*.jpg.b64); decode them into real JPGs for the site.
+for f in _site/assets/ads/*.jpg.b64; do
+  [ -e "$f" ] || continue
+  base64 -d "$f" > "${f%.b64}"
+  rm -f "$f"
+done
 cp robots.txt sitemap.xml _site/
 
 # P3 fail-closed environment injection.
