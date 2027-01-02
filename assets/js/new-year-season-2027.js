@@ -296,6 +296,10 @@
       } else {
         media = '<img class="st-ad-media" src="' + slide.src + '" alt="" loading="lazy">';
       }
+      if (slide.layout === "full") {
+        return '<article class="st-ad-slide st-ad-slide-full' + (index === 0 ? " is-active" : "") + '" data-audience="' + (slide.audience || "") + '">' +
+          '<a class="st-ad-full-link" href="' + slide.href + '" aria-label="' + slide.title + ' — ' + slide.cta + '">' + media + '</a></article>';
+      }
       return '<article class="st-ad-slide' + (index === 0 ? " is-active" : "") + '" data-audience="' + (slide.audience || "") + '">' + media +
         '<div class="st-ad-copy"><h2>' + slide.title + '</h2><p>' + slide.text + '</p>' +
         '<a class="st-ad-cta" href="' + slide.href + '">' + slide.cta + '</a></div></article>';
@@ -315,7 +319,7 @@
     function startAuto() {
       stopAuto();
       if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      adTimer = window.setInterval(function () { show(adIndex + 1); }, 5000);
+      adTimer = window.setInterval(function () { show(adIndex + 1); }, 8000);
     }
     function stopAuto() { if (adTimer !== null) { window.clearInterval(adTimer); adTimer = null; } }
     banner.querySelectorAll(".st-ad-dot").forEach(function (dot) {

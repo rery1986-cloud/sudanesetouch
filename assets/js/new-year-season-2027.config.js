@@ -10,23 +10,13 @@
     end: Object.freeze({ year: 2027, month: 1, day: 2, hour: 0, minute: 0, second: 0 }),
     celebrationMinutes: 60,
     adSlides: Object.freeze([
-      // Approved v5 (2027-01-01): collage of real platform store covers/logos
-      // (جرتق الملكة، Marwa Khalifa، تفاصيل للعطور الذهبية، Wehad Majdi),
-      // chosen without visible phone numbers.
-      Object.freeze({ type: "image", layout: "quad", audience: "merchants", src: "https://gjoybqpjmiobsoskzlgf.supabase.co/storage/v1/object/public/media/da828711-dbfa-4437-a589-8d9d6c98602a/cover1796023575094.jpg", images: Object.freeze([
-        "https://gjoybqpjmiobsoskzlgf.supabase.co/storage/v1/object/public/media/da828711-dbfa-4437-a589-8d9d6c98602a/cover1796023575094.jpg",
-        "https://gjoybqpjmiobsoskzlgf.supabase.co/storage/v1/object/public/media/5a8a2d2c-6954-49ed-b759-b66a8a377c7c/cover1797312694904.jpg",
-        "https://gjoybqpjmiobsoskzlgf.supabase.co/storage/v1/object/public/media/e5bcbc14-8824-4a3d-be5d-46d06062fec2/logo1798207284235.jpg",
-        "https://gjoybqpjmiobsoskzlgf.supabase.co/storage/v1/object/public/media/c15a5329-a5f8-447b-956c-479335598069/cover1798228554647.jpg"
-      ]), title: "لأصحاب المتاجر", text: "سجل متجرك مجانًا واعرض منتجاتك لزبائن سودانيين حول العالم", href: "/store", cta: "افتح متجرك" }),
-      Object.freeze({ type: "image", layout: "trio", audience: "providers", src: "/assets/people/harim_avatar.jpg", images: Object.freeze([
-        "/assets/people/harim_avatar.jpg", "/assets/people/mawada_1.jpg", "/assets/people/shireen_1.jpg"
-      ]), title: "لمقدمي الخدمات", text: "قدم خدمتك واستقبل حجوزاتك وأكمل مع عميلك عبر واتساب", href: "/providers", cta: "قدم خدمتك" }),
-      Object.freeze({ type: "image", layout: "sections", audience: "customers", src: "/assets/community.png", title: "للعملاء", text: "سوق ومساحة رقمية من السودان إلى كل العالم، لمتنا واحدة وين ما كنا", href: "/store", cta: "تصفح وتسوق" }),
-      Object.freeze({ type: "image", layout: "trio", audience: "offers", src: "/assets/people/harim_bride.jpg", images: Object.freeze([
-        "/assets/people/harim_bride.jpg", "/assets/hero.jpg", "/assets/makeup.jpg"
-      ]), title: "العروض والبازارات", text: "اكتشف عروض التجار والبازارات السودانية", href: "/offers", cta: "شوف العروض" }),
-      Object.freeze({ type: "image", audience: "platform", src: "/assets/community.png", title: "سودانيز تاتش", text: "دليل السودانيين في كل مكان، يرحب بالجميع", href: "/faq", cta: "اعرف أكثر" })
+      // Rua swap (2027-01-02): top banner shows the five ready-made platform
+      // ad images full-frame, text and CTA inside each image, 8s rotation.
+      Object.freeze({ type: "image", layout: "full", audience: "merchants", src: "/assets/ads/st-banner-1-final.jpg", title: "سوقك ومتجرك في مكان واحد", text: "افتحي متجرك مجانًا واعرضي منتجاتك لكل العالم", href: "/", cta: "سجل الآن مجانًا" }),
+      Object.freeze({ type: "image", layout: "full", audience: "providers", src: "/assets/ads/st-banner-2-final.jpg", title: "شغلك يوصل لكل العالم", text: "قدم خدمتك وخلي السودانيين يلقوك وين ما كانوا", href: "/", cta: "سجل الآن مجانًا" }),
+      Object.freeze({ type: "image", layout: "full", audience: "customers", src: "/assets/ads/st-banner-3-final.jpg", title: "من السودان إلى كل العالم", text: "تسوقي وتواصلي مع السودانيين في أي بلد", href: "/", cta: "سجل الآن مجانًا" }),
+      Object.freeze({ type: "image", layout: "full", audience: "merchants", src: "/assets/ads/st-banner-4-final.jpg", title: "للرجال والنساء في كل الدول", text: "افتح متجرك، اعرض منتجاتك، وخلي الناس تلقاك", href: "/", cta: "سجل الآن مجانًا" }),
+      Object.freeze({ type: "image", layout: "full", audience: "platform", src: "/assets/ads/st-banner-5-final.jpg", title: "السودان واحد يجمعنا", text: "تجار ومقدمو خدمات وعملاء في لمة واحدة", href: "/", cta: "سجل الآن مجانًا" })
     ]),
     previewQuery: "season-preview",
     previewValue: "new-year-2027",

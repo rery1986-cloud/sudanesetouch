@@ -913,6 +913,10 @@
   transition: opacity .7s ease;
 }
 .st-ad-slide.is-active { position: relative; opacity: 1; pointer-events: auto; }
+/* Full-frame ready-made ad images (text/CTA inside the image). */
+.st-ad-slide-full { grid-template-columns: 1fr; }
+.st-ad-full-link { display: block; }
+.st-ad-slide-full .st-ad-media { min-height: 0; height: auto; aspect-ratio: 1916 / 821; object-fit: cover; }
 .st-ad-media {
   width: 100%;
   height: 100%;
@@ -998,6 +1002,7 @@
   .st-ad-slides { min-height: 0; }
   .st-ad-slide { grid-template-columns: 1fr; }
   .st-ad-media { min-height: 170px; max-height: 210px; }
+  .st-ad-slide-full .st-ad-media { min-height: 0; max-height: none; }
   .st-ad-collage, .st-ad-sections { height: 210px; }
   .st-ad-section-card { min-height: 0; height: 100%; box-sizing: border-box; }
   .st-ad-copy { padding: 18px 18px 42px; }

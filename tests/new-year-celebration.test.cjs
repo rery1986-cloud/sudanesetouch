@@ -43,16 +43,15 @@ assert.strictEqual(phaseAt(new Date(2027, 0, 1, 12, 0)), "new-year-day");
 assert.strictEqual(phaseAt(new Date(2027, 0, 2, 0, 0, 0)), "ads");
 assert.strictEqual(phaseAt(new Date(2027, 0, 5)), "ads");
 
-// Approved v5 slides: real store collage, provider trio, homepage sections,
-// offers trio, community platform image; media panel is 62% on wide screens.
+// Rua swap (2027-01-02): top banner shows the five ready-made full-frame
+// platform ad images rotating every 8 seconds.
 const css = fs.readFileSync(path.join(root, "assets/css/new-year-season-2027.css"), "utf8");
-assert.match(config, /layout: "quad", audience: "merchants"/);
-assert.match(config, /layout: "trio", audience: "providers"/);
-assert.match(config, /layout: "sections", audience: "customers"/);
-assert.match(config, /layout: "trio", audience: "offers"/);
-assert.match(config, /audience: "platform", src: "\/assets\/community\.png"/);
-assert.match(engine, /st-ad-collage/);
-assert.match(engine, /المتجر والمنتجات/);
-assert.match(css, /grid-template-columns: 62% 38%/);
+for (let i = 1; i <= 5; i++) {
+  assert.match(config, new RegExp('layout: "full"[^}]*st-banner-' + i + '-final\\.jpg'));
+}
+assert.match(engine, /st-ad-slide-full/);
+assert.match(engine, /\}, 8000\);/);
+assert.match(css, /aspect-ratio: 1916 \/ 821/);
+assert.doesNotMatch(config, /nails|henna/);
 
 console.log("new-year-celebration: ok");
