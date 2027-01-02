@@ -90,10 +90,10 @@ test("index wires settlements/reports tabs admin-only; section notes honest", ()
   assert.deepEqual(SA.sectionById("revenue").tabs, ["revenue", "settlements", "subs"]);
   assert.deepEqual(SA.sectionById("reports").tabs, ["activity", "reports", "summary"]);
   assert.ok(SA.sectionById("revenue").note.includes("إقرار/تسجيل لا تحصيل"));
-  assert.ok(SA.sectionById("revenue").note.includes("بموافقة رؤي"));
-  assert.ok(SA.sectionById("reports").note.includes("cron-ready"));
+  assert.ok(SA.sectionById("revenue").note.includes("مطبقة حية على الإنتاج"));
+  assert.ok(SA.sectionById("reports").note.includes("لا جدولة تلقائية مفعّلة على الإنتاج بعد"));
   assert.ok(SA.sectionById("reports").note.includes("لا بريد ولا واتساب"));
-  assert.equal(SA.sectionById("revenue").status, "partial");
+  assert.equal(SA.sectionById("revenue").status, "working");
   assert.equal(SA.sectionById("reports").status, "partial");
 });
 

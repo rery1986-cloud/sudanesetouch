@@ -62,8 +62,8 @@ test("index wires support module with legacy fallback; section note honest", () 
   assert.ok(index.includes("sup.missing"));
   // العرض القديم باقٍ: إرسال/قائمة/تحديث حالة مباشرة
   assert.ok(index.includes('from("support_tickets").select("id, ticket_no'));
-  assert.ok(SA.sectionById("support").note.includes("بموافقة رؤي"));
-  assert.equal(SA.sectionById("support").status, "partial");
+  assert.ok(SA.sectionById("support").note.includes("مطبقة حية على الإنتاج"));
+  assert.equal(SA.sectionById("support").status, "working");
   assert.deepEqual(SA.sectionById("support").tabs, ["disputes", "complaints", "reviews"]);
 });
 
