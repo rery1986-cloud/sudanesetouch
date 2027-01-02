@@ -33,7 +33,7 @@ test("phase 2: navigation and footer moved verbatim to own files, same positions
 test("phase 2: red lines untouched", () => {
   const index = read("index.html");
   for (const marker of ['key: "all"', 'key: "women"', 'key: "men"', 'key: "general"', "providerIsWomenOnly"]) {
-    assert.ok(index.includes(marker), marker);
+    assert.ok(read("assets/js/services.js").includes(marker), marker); // moved in phase 7
   }
   assert.ok(read("assets/js/auth-entry.js").includes('SECTION_MODE = "mandatory"'));
   assert.ok(index.includes("/assets/js/bottom-nav.js"), "bottom navigation still linked");
