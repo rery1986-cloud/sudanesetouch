@@ -49,6 +49,6 @@ test("store share link is generated on the canonical site URL", () => {
   assert.match(html, /STORE_RICH_CARDS_ENABLED === true\) return SITE_URL \+ "s\/"/);
 });
 test("provider dashboard share button is gated on approval", () => {
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = fs.readFileSync(path.join(__dirname, "..", "assets/js/dashboard.js"), "utf8"); // phase 9
   assert.match(html, /p\.approval_status === "approved" && p\.subscription_paused !== true \? '<button type="button" data-copy-provider-link=/);
 });
