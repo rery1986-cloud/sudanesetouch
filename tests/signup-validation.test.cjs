@@ -83,11 +83,12 @@ fields.phone.fire("input");
 assert.strictEqual(fields.phone.style.borderColor, "", "mark cleared when filled");
 assert.ok(fields.phone.after.removed, "message removed when filled");
 
-// الربط في index.html موجود وبوابة التسجيل كما هي
+// الربط موجود وبوابة التسجيل كما هي (نموذج التسجيل في auth.js منذ مرحلة التفكيك 6)
 const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const authJs = fs.readFileSync(path.join(root, "assets/js/auth.js"), "utf8");
 assert.ok(index.includes("/assets/js/signup-validation.js"), "script included");
-assert.ok(index.includes("STSignupValidation.validateForm"), "submit validates");
-assert.ok(index.includes("STSignupValidation?.bind"), "live clearing bound");
+assert.ok(authJs.includes("STSignupValidation.validateForm"), "submit validates");
+assert.ok(authJs.includes("STSignupValidation?.bind"), "live clearing bound");
 assert.ok(fs.readFileSync(path.join(root, "assets/js/auth-entry.js"), "utf8").includes('SECTION_MODE = "mandatory"'), "signup gate unchanged");
 
 console.log("signup-validation: all assertions passed");
