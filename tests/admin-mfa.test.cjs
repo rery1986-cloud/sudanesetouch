@@ -75,8 +75,8 @@ test("module uses Supabase MFA API and never logs secrets/codes", () => {
 });
 
 test("security section note is honest about MFA availability/enforcement", () => {
-  assert.ok(superAdmin.includes("التحقق بخطوتين (MFA) متاح للإدارة والمشرفات"));
-  assert.ok(superAdmin.includes("يُفرض تلقائياً على كل حساب بعد تسجيله فيه"));
+  assert.ok(superAdmin.includes("التحقق بخطوتين (MFA) متاح ويُفرض على كل حساب بعد تسجيله فيه"));
+  assert.ok(superAdmin.includes("غير مفعّل بعد على حساب الإدارة الرئيسي بانتظار إعادة تسجيل موجهة"));
   assert.ok(superAdmin.includes("data-sa-mfa"), "زر إدارة MFA في قسم الأمن");
   assert.ok(!superAdmin.includes("MFA وحماية كشف أرقام التجار ليست حية بعد"));
 });

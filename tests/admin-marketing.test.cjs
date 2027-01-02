@@ -64,7 +64,7 @@ test("index wires marketing tabs; moderator perm manage_ads; section note honest
   assert.ok(index.includes("renderCoupons") && index.includes("LamsaAdminNotifications"));
   assert.deepEqual(SA.sectionById("marketing").tabs,
     ["ads", "bazaars", "discounts", "coupons", "announcements", "subs"]);
-  assert.ok(SA.sectionById("marketing").note.includes("بموافقة رؤي"));
+  assert.ok(SA.sectionById("marketing").note.includes("الجزئي بصدق"));
   assert.ok(SA.sectionById("marketing").note.includes("غير مربوط بإتمام الشراء بعد"));
   assert.equal(SA.sectionById("marketing").status, "partial");
 });

@@ -63,14 +63,14 @@ test("P2 migration: guards, audit, reviewer, no anon execute, no contact exposur
   assert.ok(migP2.includes("NOT applied to production"));
 });
 
-test("section notes honest: pending prod migration, merchant-contact live, MFA available", () => {
-  assert.ok(SA.sectionById("users").note.includes("بموافقة رؤي"));
-  assert.ok(SA.sectionById("products").note.includes("بموافقة رؤي"));
+test("section notes honest: applied live, merchant-contact live, MFA available", () => {
+  assert.ok(SA.sectionById("users").note.includes("مطبقة حية على الإنتاج"));
+  assert.ok(SA.sectionById("products").note.includes("مطبقة حية على الإنتاج"));
   assert.deepEqual(SA.sectionById("products").tabs, ["product-review", "all-products"]);
-  assert.ok(SA.sectionById("security").note.includes("حماية كشف أرقام التجار حية على الإنتاج"));
+  assert.ok(SA.sectionById("security").note.includes("حماية كشف أرقام التجار حية"));
   assert.ok(SA.sectionById("security").note.includes("MFA"));
-  assert.equal(SA.sectionById("users").status, "partial");
-  assert.equal(SA.sectionById("products").status, "partial");
+  assert.equal(SA.sectionById("users").status, "working");
+  assert.equal(SA.sectionById("products").status, "working");
 });
 
 const migP3 = fs.readFileSync(path.join(root, "supabase/migrations/20261228000004_admin_booking_p3.sql"), "utf8");
@@ -97,7 +97,7 @@ test("P3 migration: history table RLS/no grants, guards, both-party notification
   assert.ok(!migP3.includes("contact_phone") && !migP3.includes("sp.audience") && !migP3.includes("sp.visibility"));
   assert.ok(migP3.includes("NOT applied to production"));
   assert.ok(index.includes("attachBookingButtons") && index.includes("bookingActions"));
-  assert.ok(SA.sectionById("services").note.includes("بموافقة رؤي"));
+  assert.ok(SA.sectionById("services").note.includes("مطبقة حية على الإنتاج"));
   assert.ok(SA.sectionById("services").note.includes("مقدمات النساء لا يظهرن خارج قسمهن"));
-  assert.equal(SA.sectionById("services").status, "partial");
+  assert.equal(SA.sectionById("services").status, "working");
 });
