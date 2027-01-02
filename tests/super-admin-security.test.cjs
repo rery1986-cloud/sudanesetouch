@@ -48,11 +48,12 @@ test("merchant claim happens only after is_active check in password login", () =
 
 // --- صلاحيات المشرفات: كل صلاحية خادمية قابلة للمنح من الواجهة ---
 test("moderator invite UI offers every server-checked permission", () => {
+  const adminDash = fs.readFileSync(path.join(root, "assets/js/admin-dashboard.js"), "utf8"); // phase 10
   for (const perm of ["manage_ads", "manage_providers", "manage_reports", "manage_merchants", "approve_registrations"]) {
-    assert.ok(index.includes('name="mod_perm" value="' + perm + '"'), perm + " لها خانة منح");
+    assert.ok(adminDash.includes('name="mod_perm" value="' + perm + '"'), perm + " لها خانة منح");
   }
-  assert.ok(index.includes('approve_registrations: "اعتماد التسجيلات الجديدة"'), "لها اسم عربي");
-  assert.ok(index.includes("غير مفعّلة خادمياً بعد"), "manage_categories موسومة بصدق");
+  assert.ok(adminDash.includes('approve_registrations: "اعتماد التسجيلات الجديدة"'), "لها اسم عربي");
+  assert.ok(adminDash.includes("غير مفعّلة خادمياً بعد"), "manage_categories موسومة بصدق");
 });
 
 // --- خصوصية النساء ---
@@ -68,11 +69,12 @@ test("visual ad strip cannot target a women provider", () => {
   assert.ok(guards >= 4, "حارس في الإنشاء والتعديل والتفعيل: " + guards);
 });
 test("admin add-provider draft requires audience and stays pending/local", () => {
-  assert.ok(index.includes('id="admNewProvAudience" required'));
-  assert.ok(index.includes('audience: audience'));
-  assert.ok(index.includes('specialties: [spec]'));
-  assert.ok(index.includes('approval_status: "pending"'));
-  assert.ok(index.includes("مسودة في لوحة الإدارة فقط"));
+  const adminDash = index + fs.readFileSync(path.join(root, "assets/js/admin-dashboard.js"), "utf8"); // phase 10
+  assert.ok(adminDash.includes('id="admNewProvAudience" required'));
+  assert.ok(adminDash.includes('audience: audience'));
+  assert.ok(adminDash.includes('specialties: [spec]'));
+  assert.ok(adminDash.includes('approval_status: "pending"'));
+  assert.ok(adminDash.includes("مسودة في لوحة الإدارة فقط"));
   assert.ok(!index.includes('showToast("تمت إضافة مقدم الخدمة الجديدة بنجاح'));
 });
 

@@ -22,6 +22,6 @@ test("phase 9: dashboards moved verbatim to dashboard.js", () => {
   // Boot-time executable lines stay inline in original position/order.
   assert.ok(index.includes('document.addEventListener("click", ev => { if (ev.target && ev.target.closest && ev.target.closest("#writePlatformReviewBtn"))'));
   assert.ok(index.includes("if (supabaseClient) {"));
-  assert.ok(index.includes("function renderAdminDashboard()"), "admin dashboard stays for phase 10");
+  assert.ok(read("assets/js/admin-dashboard.js").includes("function renderAdminDashboard()"), "admin dashboard in admin-dashboard.js since phase 10");
   assert.ok(read("assets/js/auth-entry.js").includes('SECTION_MODE = "mandatory"'));
 });
