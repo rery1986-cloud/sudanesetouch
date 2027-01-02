@@ -556,9 +556,14 @@
       const pc = await supabaseClient.from("products").select("merchant_id").limit(5000);
       const cnt = {}; (pc.data || []).forEach(p => { cnt[p.merchant_id] = (cnt[p.merchant_id] || 0) + 1; });
       const ar = await supabaseClient.rpc("admin_store_activity"); const act = {}; (ar.data || []).forEach(a => { act[a.merchant_id] = a; });
-      body.innerHTML = '<button type="button" id="admStoreNew" class="mb-3 px-3 py-2 rounded-xl btn-primary text-xs font-extrabold">➕ إضافة متجر</button><p class="mb-2 text-[11px] font-bold">عدد المتاجر: ' + r.data.length + '</p>' + (r.data.map(x =>
+      const trialRows = r.data.map(x => ({ x, t: trialInfo(x.created_at) })).filter(o => o.t);
+      const expiredN = trialRows.filter(o => o.t.expired).length;
+      const soonN = trialRows.filter(o => !o.t.expired && o.t.daysLeft <= 30).length;
+      const nearest = trialRows.filter(o => !o.t.expired).sort((a, b) => a.t.daysLeft - b.t.daysLeft)[0];
+      const trialSummary = '<div class="mb-3 p-3 rounded-2xl bg-[#FFF8E7] border border-[#C89D54] text-xs font-bold text-[#4A332A]">⏳ عداد الفترة التجريبية (3 شهور من دخول كل متجر): انتهت مدة ' + expiredN + ' متجر، وتنتهي خلال 30 يومًا مدة ' + soonN + ' متجر' + (nearest ? '، وأقرب انتهاء: ' + esc(nearest.x.business_name || nearest.x.display_name || "-") + ' فضل له ' + nearest.t.daysLeft + ' يوم (' + esc(trialDateText(nearest.t.end)) + ')' : '') + '</div>';
+      body.innerHTML = '<button type="button" id="admStoreNew" class="mb-3 px-3 py-2 rounded-xl btn-primary text-xs font-extrabold">➕ إضافة متجر</button>' + trialSummary + '<p class="mb-2 text-[11px] font-bold">عدد المتاجر: ' + r.data.length + '</p>' + (r.data.map(x =>
         '<div class="flex flex-wrap items-center justify-between gap-2 py-2 border-t border-[#E8DACA]">' +
-        '<div><span class="font-bold">' + esc(x.business_name || x.display_name || "-") + '</span> <span class="text-[11px]">' + esc(x.city || "") + " · " + esc(MERCHANT_STATUS[x.verification_status] || x.verification_status) + " · منتجات: " + (cnt[x.id] || 0) + (x.user_id ? "" : " · بدون حساب") + "</span>" + admActLine(act[x.id], !!x.user_id) + "</div>" +
+        '<div><span class="font-bold">' + esc(x.business_name || x.display_name || "-") + '</span> <span class="text-[11px]">' + esc(x.city || "") + " · " + esc(MERCHANT_STATUS[x.verification_status] || x.verification_status) + " · منتجات: " + (cnt[x.id] || 0) + (x.user_id ? "" : " · بدون حساب") + "</span>" + '<div class="text-[11px] font-bold ' + ((trialInfo(x.created_at) || {}).expired ? "text-rose-700" : "text-[#735447]") + '">' + esc(trialLine(x.created_at)) + "</div>" + admActLine(act[x.id], !!x.user_id) + "</div>" +
         '<button type="button" data-store-edit="' + esc(x.id) + '" class="adm-store-edit px-3 py-1 rounded-lg bg-[#4A332A] text-white text-[11px] font-bold">فتح وتعديل</button></div>').join("") || '<p class="mt-2 text-xs">لا توجد متاجر بعد.</p>');
       const nsb = document.getElementById("admStoreNew"); if (nsb) nsb.onclick = () => { void openAdmStoreNew(body); };
       body.querySelectorAll(".adm-store-edit").forEach(b => { b.onclick = () => { void openAdmStore(b.dataset.storeEdit); }; });

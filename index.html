@@ -98,8 +98,9 @@
   <script src="/assets/js/booking.js?v=20270102-split7"></script>
   <script src="/assets/js/services.js?v=20270102-split7"></script>
   <script src="/assets/js/store.js?v=20270102-split8"></script>
-  <script src="/assets/js/dashboard.js?v=20270102-split9"></script>
-  <script src="/assets/js/admin-dashboard.js?v=20270102-split10"></script>
+  <script src="/assets/js/trial-countdown.js?v=20270102-trial"></script>
+  <script src="/assets/js/dashboard.js?v=20270102-trial"></script>
+  <script src="/assets/js/admin-dashboard.js?v=20270102-trial"></script>
   <script>
     // =========================================================================
     // 1. EMBEDDED ASSETS & INITIAL SEED DATA (SEPARATED FROM REAL USERS)
@@ -5315,6 +5316,7 @@ async function showDisputeDetail(id, box) {
       };
       if (referralInput && waReferralBtn) waReferralBtn.onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent("انضمي إلى لمسة عبر رابط دعواتي: " + referralInput.value), "_blank", "noopener");
       if (document.getElementById("referralStats")) void loadReferralStats();
+      if (document.getElementById("trialCountdown")) void loadTrialCountdown();
       document.querySelectorAll(".nav-btn").forEach(b => {
         b.onclick = ev => {
           if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
