@@ -8,7 +8,7 @@ const read = f => fs.readFileSync(path.join(root, f), "utf8");
 
 test("phase 5: messages moved verbatim to messages.js", () => {
   const index = read("index.html");
-  const at = index.indexOf("/assets/js/messages.js?v=20270102-split5");
+  const at = index.indexOf("/assets/js/messages.js?v=20270102-msgname");
   const mainAt = index.indexOf("// 1. EMBEDDED ASSETS");
   assert.ok(at > -1 && at < mainAt, "messages.js before main inline script");
   assert.ok(!index.includes("function renderMessagesPage()"), "renderMessagesPage no longer inline");

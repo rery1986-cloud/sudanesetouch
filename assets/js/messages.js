@@ -1,3 +1,18 @@
+// Admins see every conversation (RLS), but my_chat_names only names chats the
+// admin takes part in. For the rest, admin_list_conversations (server-guarded,
+// platform-admin only) supplies both parties' names; non-admins get an error
+// and an empty map, so nothing extra is exposed.
+async function adminChatNameMap(convs, nameMap) {
+  const missing = (convs || []).filter(c => c.kind !== "staff" && !(nameMap[c.id] && nameMap[c.id].other_name));
+  if (!missing.length) return {};
+  try {
+    const r = await supabaseClient.rpc("admin_list_conversations", { p_limit: 300, p_search: null });
+    if (r.error || !Array.isArray(r.data)) return {};
+    const m = {};
+    r.data.forEach(x => { m[x.id] = (x.customer_name || "حساب") + " ↔ " + (x.provider_name || "حساب"); });
+    return m;
+  } catch (e) { return {}; }
+}
 async function renderMessagesPage() {
   const root = document.getElementById("msgPage"); if (!root) return;
   const me = chatMe();
@@ -16,12 +31,14 @@ async function renderMessagesPage() {
   if (!cv.data.length) { list.innerHTML = '<p class="text-sm text-[#735447]">لا توجد محادثات بعد. افتح صفحة خبيرة واضغط مراسلة.</p>'; return; }
   const nameMap = {}; (Array.isArray(nm.data) ? nm.data : []).forEach(x => { nameMap[x.id] = x; });
   const staffMap = {}; (Array.isArray(sc.data) ? sc.data : []).forEach(x => { staffMap[x.id] = x.other_name; });
+  const adminNames = await adminChatNameMap(cv.data, nameMap);
+  if (document.getElementById("msgPage") !== root || appState.msgCid) return;
   const last = {}, unread = {};
   (ms.data || []).forEach(m => { if (!last[m.conversation_id]) last[m.conversation_id] = m; if (!m.read_at && m.sender_id !== me) unread[m.conversation_id] = (unread[m.conversation_id] || 0) + 1; });
   list.innerHTML = "";
   cv.data.forEach(c => {
     const nmx = nameMap[c.id];
-    const name = c.kind === "staff" ? "💼 " + (staffMap[c.id] || "فريق العمل") : (nmx && nmx.other_name ? nmx.other_name + (nmx.other_city ? " (" + nmx.other_city + ")" : "") : "محادثة");
+    const name = c.kind === "staff" ? "💼 " + (staffMap[c.id] || "فريق العمل") : (nmx && nmx.other_name ? nmx.other_name + (nmx.other_city ? " (" + nmx.other_city + ")" : "") : (adminNames[c.id] || "محادثة بدون اسم ظاهر"));
     const lm = last[c.id]; const un = unread[c.id] || 0;
     const b = document.createElement("button"); b.type = "button";
     b.className = "w-full text-right p-3 rounded-2xl bg-white border border-[#E8DACA] hover:bg-[#F3EAE0] flex items-center gap-3";
@@ -138,11 +155,12 @@ async function showChatInbox() {
   if (!r.data.length) { list.innerHTML = '<p class="text-sm text-[#735447]">لا توجد محادثات بعد. افتح صفحة خبيرة واضغط مراسلة.</p>'; return; }
   const nm = await supabaseClient.rpc("my_chat_names"); const nameMap = {}; (Array.isArray(nm.data) ? nm.data : []).forEach(x => { nameMap[x.id] = x; });
     const sc = await supabaseClient.rpc("my_staff_chats"); const staffMap = {}; (sc.data || []).forEach(x => { staffMap[x.id] = x.other_name; });
+  const adminNames = await adminChatNameMap(r.data, nameMap);
   list.innerHTML = "";
   r.data.forEach(c => {
     const mineAsCustomer = c.customer_user_id === me;
     const other = mineAsCustomer ? db.providerProfiles.find(x => x.supabase_id === c.provider_id || x.auth_user_id === c.provider_user_id) : db.users.find(x => x.auth_user_id === c.customer_user_id);
-    const nmx = nameMap[c.id]; const name = c.kind === "staff" ? "💼 " + (staffMap[c.id] || "فريق العمل") : (nmx && nmx.other_name ? nmx.other_name + (nmx.other_city ? " (" + nmx.other_city + ")" : "") : other ? (other.display_name || other.full_name) : (mineAsCustomer ? "مقدم الخدمة" : "عميل"));
+    const nmx = nameMap[c.id]; const name = c.kind === "staff" ? "💼 " + (staffMap[c.id] || "فريق العمل") : (nmx && nmx.other_name ? nmx.other_name + (nmx.other_city ? " (" + nmx.other_city + ")" : "") : adminNames[c.id] ? adminNames[c.id] : other ? (other.display_name || other.full_name) : (mineAsCustomer ? "مقدم الخدمة" : "عميل"));
     const b = document.createElement("button");
     b.className = "w-full text-right p-3 rounded-xl bg-white border text-sm hover:bg-[#F3EAE0]";
     b.textContent = "💬 " + name + " · " + chatTime(c.last_message_at);
