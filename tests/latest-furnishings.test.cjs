@@ -1,0 +1,11 @@
+const assert = require('node:assert');
+const fs = require('node:fs');
+const home = fs.readFileSync('assets/js/home-market.js', 'utf8');
+const index = fs.readFileSync('index.html', 'utf8');
+assert(home.includes('"الثوب السوداني", "مفروشات"'), 'مفروشات بعد الثوب السوداني');
+assert(home.includes('dynamicCats'), 'مجموعات ديناميكية لكل تصنيف');
+assert(home.includes('"جديد المتاجر"'), 'منتجات أخرى تظهر في جديد المتاجر');
+assert(home.indexOf('addBlock("الأسر المنتجة"') > home.indexOf('dynamicCats.slice'), 'الأسر المنتجة أخيرة');
+assert(index.includes('"مفروشات"'), 'مفروشات في تصنيفات المتجر');
+assert(index.includes('home-market.js?v=20270102-latest'), 'كسر كاش');
+console.log('latest-furnishings ok');

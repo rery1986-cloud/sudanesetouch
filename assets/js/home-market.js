@@ -76,7 +76,7 @@
       '<div class="hm-card-content"><h3>' + escapeValue(product.name) + '</h3>' + priceHtml(product) + '</div></a>';
   }
 
-  var HOME_GROUP_ORDER = ["عطور وبخور", "أزياء وعبايات", "الثوب السوداني"];
+  var HOME_GROUP_ORDER = ["عطور وبخور", "أزياء وعبايات", "الثوب السوداني", "مفروشات"];
   var HOME_PRODUCER_CATS = ["أكل وأسر منتجة", "أطعمة سودانية", "هاند ميد"];
   function homeCatOf(product) {
     return String((product && product.category) || "").trim() || "أخرى";
@@ -85,14 +85,26 @@
     if (!products.length) return "";
     var used = {};
     var blocks = [];
-    HOME_GROUP_ORDER.forEach(function (category) {
-      var items = products.filter(function (product) { return !used[String(product.id)] && homeCatOf(product) === category; }).slice(0, 4);
+    function addBlock(title, items) {
       if (!items.length) return;
       items.forEach(function (product) { used[String(product.id)] = 1; });
-      blocks.push({ title: category, items: items });
+      blocks.push({ title: title, items: items });
+    }
+    HOME_GROUP_ORDER.forEach(function (category) {
+      addBlock(category, products.filter(function (product) { return !used[String(product.id)] && homeCatOf(product) === category; }).slice(0, 4));
     });
-    var producers = products.filter(function (product) { return !used[String(product.id)] && HOME_PRODUCER_CATS.indexOf(homeCatOf(product)) >= 0; }).slice(0, 4);
-    if (producers.length) blocks.push({ title: "الأسر المنتجة", items: producers });
+    /* أي تصنيف آخر له منتجات منشورة يظهر له قسمه، مرتبًا بأحدث منتج فيه،
+       فالمنتج الجديد يظهر فورًا مهما كان تصنيفه ولا يبقى القسم ثابتًا. */
+    var dynamicCats = [];
+    products.forEach(function (product) {
+      var category = homeCatOf(product);
+      if (HOME_GROUP_ORDER.indexOf(category) < 0 && HOME_PRODUCER_CATS.indexOf(category) < 0 && dynamicCats.indexOf(category) < 0) dynamicCats.push(category);
+    });
+    dynamicCats.slice(0, 8).forEach(function (category) {
+      addBlock(category === "أخرى" ? "جديد المتاجر" : category,
+        products.filter(function (product) { return !used[String(product.id)] && homeCatOf(product) === category; }).slice(0, 4));
+    });
+    addBlock("الأسر المنتجة", products.filter(function (product) { return !used[String(product.id)] && HOME_PRODUCER_CATS.indexOf(homeCatOf(product)) >= 0; }).slice(0, 4));
     var html = blocks.map(function (block) {
       return '<div class="hm-subhead" style="font-size:13px;font-weight:800;color:#4A332A;margin:12px 0 6px">' + escapeValue(block.title) + '</div>' +
         '<div class="hm-product-grid">' + block.items.map(productCard).join('') + '</div>';
