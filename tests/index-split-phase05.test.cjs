@@ -24,7 +24,7 @@ test("phase 5: messages moved verbatim to messages.js", () => {
 test("phase 5: red lines untouched", () => {
   const index = read("index.html");
   for (const marker of ['key: "all"', 'key: "women"', 'key: "men"', 'key: "general"', "providerIsWomenOnly"]) {
-    assert.ok(index.includes(marker), marker);
+    assert.ok(read("assets/js/services.js").includes(marker), marker); // moved in phase 7
   }
   assert.ok(read("assets/js/auth-entry.js").includes('SECTION_MODE = "mandatory"'));
 });

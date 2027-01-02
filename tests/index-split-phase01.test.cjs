@@ -39,7 +39,7 @@ test("phase 0 baseline: script load order and red lines untouched", () => {
   }
   // Women's privacy tabs and signup gate markers stay exactly as built.
   for (const marker of ['key: "all"', 'key: "women"', 'key: "men"', 'key: "general"', "providerIsWomenOnly"]) {
-    assert.ok(index.includes(marker), marker);
+    assert.ok(read("assets/js/services.js").includes(marker), marker); // moved in phase 7
   }
   assert.ok(read("assets/js/auth-entry.js").includes('SECTION_MODE = "mandatory"'));
 });

@@ -62,8 +62,9 @@ test("private section disables public visibility for women audience", () => {
   assert.ok(privateSection.includes('select.dataset.audience === "women"'));
 });
 test("visual ad strip cannot target a women provider", () => {
-  assert.ok(index.includes("function adTargetsWomenProvider(targetType, targetValue)"));
-  const guards = index.split("adTargetsWomenProvider(").length - 1;
+  const servicesJs = fs.readFileSync(path.join(root, "assets/js/services.js"), "utf8"); // phase 7
+  assert.ok(servicesJs.includes("function adTargetsWomenProvider(targetType, targetValue)"));
+  const guards = (index + servicesJs).split("adTargetsWomenProvider(").length - 1;
   assert.ok(guards >= 4, "حارس في الإنشاء والتعديل والتفعيل: " + guards);
 });
 test("admin add-provider draft requires audience and stays pending/local", () => {
@@ -104,9 +105,10 @@ test("private section is fail-closed on unknown audience / women specialty", () 
 });
 
 test("ad approval paths guard women/unknown provider targets", () => {
-  assert.match(index, /adMetaTargetsWomenProvider/);
-  assert.match(index, /Fail-closed: an unknown provider target/);
-  const guards = index.match(/adMetaTargetsWomenProvider\(/g) || [];
+  const servicesJs = fs.readFileSync(path.join(root, "assets/js/services.js"), "utf8"); // phase 7
+  assert.match(index + servicesJs, /adMetaTargetsWomenProvider/);
+  assert.match(servicesJs, /Fail-closed: an unknown provider target/);
+  const guards = (index + servicesJs).match(/adMetaTargetsWomenProvider\(/g) || [];
   assert.ok(guards.length >= 4, "definition + admAdOpen + pending list + pushAds");
 });
 

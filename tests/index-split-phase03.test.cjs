@@ -23,7 +23,7 @@ test("phase 3: home view moved verbatim to home.js, loaded before main script", 
 test("phase 3: red lines untouched", () => {
   const index = read("index.html");
   for (const marker of ['key: "all"', 'key: "women"', 'key: "men"', 'key: "general"', "providerIsWomenOnly", "function renderExplore()"]) {
-    assert.ok(index.includes(marker), marker);
+    assert.ok(read("assets/js/services.js").includes(marker), marker); // moved in phase 7
   }
   assert.ok(read("assets/js/auth-entry.js").includes('SECTION_MODE = "mandatory"'));
 });

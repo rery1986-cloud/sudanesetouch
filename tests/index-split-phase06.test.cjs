@@ -14,7 +14,7 @@ test("phase 6: auth forms moved verbatim to auth.js", () => {
   for (const fn of ["showLoginModal", "showRegisterModal", "showAuthModal", "startGoogleOAuth", "rememberReturnPath", "returnToSavedPath"]) {
     assert.ok(!index.includes(`function ${fn}(`), `${fn} no longer inline`);
   }
-  assert.ok(index.includes("function showBookingModal(serviceId)"), "booking modal untouched inline");
+  assert.ok(read("assets/js/booking.js").includes("function showBookingModal(serviceId)"), "booking modal in booking.js since phase 7");
   assert.ok(!/auth\.js[^>]*\b(async|defer)\b/.test(index), "synchronous load");
   const auth = read("assets/js/auth.js");
   for (const marker of ["async function startGoogleOAuth()", "function showLoginModal()", "function showRegisterModal(presetRole", "function returnToSavedPath()"]) {
@@ -26,6 +26,6 @@ test("phase 6: signup gate and red lines untouched", () => {
   const index = read("index.html");
   assert.ok(read("assets/js/auth-entry.js").includes('SECTION_MODE = "mandatory"'));
   for (const marker of ['key: "all"', 'key: "women"', 'key: "men"', 'key: "general"', "providerIsWomenOnly"]) {
-    assert.ok(index.includes(marker), marker);
+    assert.ok(read("assets/js/services.js").includes(marker), marker); // moved in phase 7
   }
 });
